@@ -251,10 +251,10 @@ summary(fit.est)
 #> karno_scaled    2.542  2.542  1.745 3.332
 ```
 
-We again use the `summary()` function to obtain information about the
-fitted model. We find out that the experimental treatment led to notably
-shorter survival times with the mean model-averaged log(AF) = -0.19, 95%
-CI\[-0.56, -0.19\]. Furthermore, we observe an enormous effect of the
+The mean model-averaged log(AF) for the experimental treatment was -0.181
+(95% credible interval \[-0.555, 0.192\]). The posterior mean favors
+shorter survival, but the interval includes both shorter and longer survival
+relative to the standard treatment. Furthermore, we observe an enormous effect of the
 scaled Karnofsky performance score, showing that moving from 0 to 1
 increases the survival times with the mean model-averaged log(AF) =
 2.54, 95% CI \[1.75, 3.33\].
