@@ -16,6 +16,7 @@
 #' for details regarding the RoBSA methodology.
 #'
 #' @references \insertAllCited{}
+#' @importFrom BayesTools JAGS_fit
 #' @importFrom survival Surv
 #' @importFrom Rdpack reprompt
 #' @importFrom rlang .data

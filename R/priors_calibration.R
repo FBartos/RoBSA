@@ -298,7 +298,7 @@ calibrate_meta_analytic  <- function(datasets, distributions = c("exp-aft", "wei
         }
         }"
 
-  fit <- BayesTools::JAGS_fit(
+  fit <- JAGS_fit(
     model_syntax = model_syntax,
     data         = list(y = y, se = se, K = length(y)),
     prior_list   = list(mu = prior_mu, tau = prior_tau),
