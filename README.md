@@ -3,10 +3,10 @@ README
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 <!-- badges: start -->
-[![R-CMD-check](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-check.yaml/badge.svg?branch=development)](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-check.yaml)
-[![R-unit-tests](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-tests.yaml/badge.svg?branch=development)](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-tests.yaml)
-[![test-coverage](https://github.com/FBartos/RoBSA/actions/workflows/test-coverage.yaml/badge.svg?branch=development)](https://github.com/FBartos/RoBSA/actions/workflows/test-coverage.yaml)
-[![Codecov](https://codecov.io/gh/FBartos/RoBSA/branch/development/graph/badge.svg)](https://app.codecov.io/gh/FBartos/RoBSA?branch=development)
+[![R-CMD-check](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-check.yaml/badge.svg?branch=master)](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-check.yaml)
+[![R-unit-tests](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-tests.yaml/badge.svg?branch=master)](https://github.com/FBartos/RoBSA/actions/workflows/R-CMD-tests.yaml)
+[![test-coverage](https://github.com/FBartos/RoBSA/actions/workflows/test-coverage.yaml/badge.svg?branch=master)](https://github.com/FBartos/RoBSA/actions/workflows/test-coverage.yaml)
+[![Codecov](https://codecov.io/gh/FBartos/RoBSA/branch/master/graph/badge.svg)](https://app.codecov.io/gh/FBartos/RoBSA?branch=master)
 [![CRAN status](https://www.r-pkg.org/badges/version/RoBSA)](https://CRAN.R-project.org/package=RoBSA)
 <!-- badges: end -->
 
