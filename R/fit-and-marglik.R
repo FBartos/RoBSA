@@ -31,7 +31,7 @@
     fit_priors <- .fit_priors(priors)
 
     # fit the model
-    fit <- BayesTools::JAGS_fit(
+    fit <- JAGS_fit(
       model_syntax       = model_syntax,
       data               = fit_data,
       prior_list         = fit_priors,
