@@ -173,32 +173,32 @@ summary(fit.test)
 #> Robust Bayesian survival analysis
 #> Distributions summary:
 #>             Models Prior prob. Post. prob. Inclusion BF
-#> exp-aft       2/10       0.200       0.321        1.894
+#> exp-aft       2/10       0.200       0.322        1.896
 #> weibull-aft   2/10       0.200       0.026        0.105
 #> lnorm-aft     2/10       0.200       0.149        0.699
-#> llogis-aft    2/10       0.200       0.499        3.991
+#> llogis-aft    2/10       0.200       0.499        3.988
 #> gamma-aft     2/10       0.200       0.005        0.019
 #> 
 #> Components summary:
 #>           Models Prior prob. Post. prob. Inclusion BF
-#> treatment   5/10       0.500       0.129        0.148
+#> treatment   5/10       0.500       0.128        0.146
 #> 
 #> Model-averaged estimates:
 #>                 Mean Median 0.025 0.975
-#> treatment[new] 0.019  0.000 0.000 0.224
-#> karno_scaled   2.499  2.508 1.647 3.336
+#> treatment[new] 0.020  0.000 0.000 0.233
+#> karno_scaled   2.497  2.502 1.657 3.300
 ```
 
 In the first table, we see that most posterior model probability is
-retained by the log-logistic (0.499), exponential (0.321), and
+retained by the log-logistic (0.499), exponential (0.322), and
 log-normal (0.149) family, with the inclusion Bayes factors quantifying
 the change from prior to posterior model probabilities.
 
 The second table then summarizes information about hypothesis tests of
 the model components. Here, in the RoBSA ensemble intended for testing,
 we are interested in the inclusion Bayes factor for the treatment
-effect. We find Bayes factor 0.148, indicating that there is moderate
-evidence in favor of no treatment effect (1/0.148 = 6.76) in comparison
+effect. We find Bayes factor 0.146, indicating that there is moderate
+evidence in favor of no treatment effect (1/0.1465 = 6.83) in comparison
 to our informed hypothesis of a positive treatment effect.
 
 ### Parameter Estimation
@@ -241,23 +241,23 @@ summary(fit.est)
 #>             Models Prior prob. Post. prob. Inclusion BF
 #> exp-aft        1/5       0.200       0.254        1.360
 #> weibull-aft    1/5       0.200       0.021        0.086
-#> lnorm-aft      1/5       0.200       0.206        1.036
-#> llogis-aft     1/5       0.200       0.515        4.252
+#> lnorm-aft      1/5       0.200       0.206        1.037
+#> llogis-aft     1/5       0.200       0.515        4.251
 #> gamma-aft      1/5       0.200       0.004        0.016
 #> 
 #> Model-averaged estimates:
 #>                  Mean Median  0.025 0.975
-#> treatment[new] -0.179 -0.176 -0.561 0.193
-#> karno_scaled    2.539  2.544  1.715 3.336
+#> treatment[new] -0.181 -0.180 -0.555 0.192
+#> karno_scaled    2.542  2.542  1.745 3.332
 ```
 
-We again use the `summary()` function to obtain information about the
-fitted model. We find out that the experimental treatment led to notably
-shorter survival times with the mean model-averaged log(AF) = -0.19, 95%
-CI\[-0.56, -0.19\]. Furthermore, we observe an enormous effect of the
+The mean model-averaged log(AF) for the experimental treatment was -0.181
+(95% credible interval \[-0.555, 0.192\]). The posterior mean favors
+shorter survival, but the interval includes both shorter and longer survival
+relative to the standard treatment. Furthermore, we observe an enormous effect of the
 scaled Karnofsky performance score, showing that moving from 0 to 1
 increases the survival times with the mean model-averaged log(AF) =
-2.54, 95% CI \[1.72, 3.34\].
+2.54, 95% CI \[1.75, 3.33\].
 
 ### MCMC Diagnostics
 
@@ -285,11 +285,11 @@ summary(fit.est, type = "diagnostics")
 #>      4   llogis-aft treatment contrast: Normal(0, 1)       Normal(0, 1)
 #>      5    gamma-aft treatment contrast: Normal(0, 1)       Normal(0, 1)
 #>  max[error(MCMC)] max[error(MCMC)/SD] min(ESS) max(R-hat)
-#>           0.01473               0.037      712      1.002
-#>           0.01706               0.040      625      1.002
-#>           0.01486               0.037      745      1.001
-#>           0.01486               0.038      694      1.003
-#>           0.01500               0.041      589      1.008
+#>           0.01421               0.036      750      1.004
+#>           0.01533               0.037      748      1.002
+#>           0.01502               0.036      780      1.002
+#>           0.01353               0.036      793      1.003
+#>           0.01548               0.041      601      1.002
 ```
 
 We find that while the R-hat and max MCMC error is satisfactory for all
