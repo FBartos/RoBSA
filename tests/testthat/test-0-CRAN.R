@@ -37,6 +37,10 @@ test_that("Basic functionality works", {
 
 test_that("BayesTools version check accepts development versions", {
 
+  expect_true(RoBSA:::.check_BayesTools(package_version("1.2.0"), package_version("0.5.0")))
+  expect_warning(ok <- RoBSA:::.check_BayesTools(package_version("1.2.0"), package_version("0.4.0.9028")),
+                 "higher or equal 0.5.0", fixed = TRUE)
+  expect_false(ok)
   expect_true(RoBSA:::.check_BayesTools(package_version("1.1.0"),      package_version("0.4.0")))
   expect_true(RoBSA:::.check_BayesTools(package_version("1.1.0.9001"), package_version("0.4.0.9001")))
   expect_true(RoBSA:::.check_BayesTools(package_version("1.1.0"),      package_version("0.10.0")))
