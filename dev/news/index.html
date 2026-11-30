@@ -17,7 +17,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">RoBSA</a>
-        <span class="version label label-danger" data-toggle="tooltip" data-placement="bottom" title="In-development version">1.1.0.9005</span>
+        <span class="version label label-danger" data-toggle="tooltip" data-placement="bottom" title="In-development version">1.2.0</span>
       </span>
     </div>
 
@@ -47,6 +47,21 @@
       <small>Source: <a href="https://github.com/FBartos/RoBSA/blob/development/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="page-header" data-toc-text="1.2.0" id="version-120">version 1.2.0<a class="anchor" aria-label="anchor" href="#version-120"></a></h2>
+<div class="section level3">
+<h3 id="changes-1-2-0">changes<a class="anchor" aria-label="anchor" href="#changes-1-2-0"></a></h3>
+<ul><li>fit models directly with rjags and require JAGS 5 or later (seeded draws differ from earlier versions)</li>
+<li>
+<code>adapt</code> and <code>burnin</code> are counted at the fit’s thinning like <code>sample</code>, so fits with <code>thin</code> above 1 run <code>thin</code> times as many warm-up iterations and their draws can differ from earlier versions</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-1-2-0">fixes<a class="anchor" aria-label="anchor" href="#fixes-1-2-0"></a></h3>
+<ul><li>
+<code>parallel = TRUE</code> on machines with fewer cores than chains</li>
+<li>spurious BayesTools version warning with development versions of BayesTools</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="page-header" data-toc-text="1.1.0" id="version-110">version 1.1.0<small>2026-11-07</small><a class="anchor" aria-label="anchor" href="#version-110"></a></h2>
 <div class="section level3">
