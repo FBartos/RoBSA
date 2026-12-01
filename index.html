@@ -33,7 +33,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="index.html">RoBSA</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="Released version">1.1.0</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="Released version">1.2.0</span>
       </span>
     </div>
 
@@ -81,9 +81,10 @@
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<p>The package requires <a href="https://mcmc-jags.sourceforge.io/" class="external-link">JAGS 4.3.1</a> to be installed. The development version of the package can be installed from GitHub:</p>
+<p>The package requires <a href="https://mcmc-jags.sourceforge.io/" class="external-link">JAGS 5 or later</a> to be installed. The development version of the package can be installed from GitHub:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"FBartos/RoBSA"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"FBartos/BayesTools@development"</span><span class="op">)</span></span>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"FBartos/RoBSA@development"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
@@ -91,7 +92,6 @@
 <p>To illustrate the package’s functionality, we use the <code>veteran</code> data set from the <code>survival</code> package containing 137 survival times of patients from a randomized trial of two treatment regimens for lung cancer. We start by loading the package and data set.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://fbartos.github.io/RoBSA/">"RoBSA"</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; Loading required namespace: runjags</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">cancer</span>, package <span class="op">=</span> <span class="st">"survival"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">veteran</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   trt celltype time status karno diagtime age prior</span></span>
@@ -175,22 +175,22 @@
 <span><span class="co">#&gt; Robust Bayesian survival analysis</span></span>
 <span><span class="co">#&gt; Distributions summary:</span></span>
 <span><span class="co">#&gt;             Models Prior prob. Post. prob. Inclusion BF</span></span>
-<span><span class="co">#&gt; exp-aft       2/10       0.200       0.321        1.894</span></span>
+<span><span class="co">#&gt; exp-aft       2/10       0.200       0.322        1.896</span></span>
 <span><span class="co">#&gt; weibull-aft   2/10       0.200       0.026        0.105</span></span>
 <span><span class="co">#&gt; lnorm-aft     2/10       0.200       0.149        0.699</span></span>
-<span><span class="co">#&gt; llogis-aft    2/10       0.200       0.499        3.991</span></span>
+<span><span class="co">#&gt; llogis-aft    2/10       0.200       0.499        3.988</span></span>
 <span><span class="co">#&gt; gamma-aft     2/10       0.200       0.005        0.019</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Components summary:</span></span>
 <span><span class="co">#&gt;           Models Prior prob. Post. prob. Inclusion BF</span></span>
-<span><span class="co">#&gt; treatment   5/10       0.500       0.129        0.148</span></span>
+<span><span class="co">#&gt; treatment   5/10       0.500       0.128        0.146</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Model-averaged estimates:</span></span>
 <span><span class="co">#&gt;                 Mean Median 0.025 0.975</span></span>
-<span><span class="co">#&gt; treatment[new] 0.019  0.000 0.000 0.224</span></span>
-<span><span class="co">#&gt; karno_scaled   2.499  2.508 1.647 3.336</span></span></code></pre></div>
-<p>In the first table, we see that most posterior model probability is retained by the log-logistic (0.499), exponential (0.321), and log-normal (0.149) family, with the inclusion Bayes factors quantifying the change from prior to posterior model probabilities.</p>
-<p>The second table then summarizes information about hypothesis tests of the model components. Here, in the RoBSA ensemble intended for testing, we are interested in the inclusion Bayes factor for the treatment effect. We find Bayes factor 0.148, indicating that there is moderate evidence in favor of no treatment effect (1/0.148 = 6.76) in comparison to our informed hypothesis of a positive treatment effect.</p>
+<span><span class="co">#&gt; treatment[new] 0.020  0.000 0.000 0.233</span></span>
+<span><span class="co">#&gt; karno_scaled   2.497  2.502 1.657 3.300</span></span></code></pre></div>
+<p>In the first table, we see that most posterior model probability is retained by the log-logistic (0.499), exponential (0.322), and log-normal (0.149) family, with the inclusion Bayes factors quantifying the change from prior to posterior model probabilities.</p>
+<p>The second table then summarizes information about hypothesis tests of the model components. Here, in the RoBSA ensemble intended for testing, we are interested in the inclusion Bayes factor for the treatment effect. We find Bayes factor 0.146, indicating that there is moderate evidence in favor of no treatment effect (1/0.1465 = 6.83) in comparison to our informed hypothesis of a positive treatment effect.</p>
 </div>
 <div class="section level3">
 <h3 id="parameter-estimation">Parameter Estimation<a class="anchor" aria-label="anchor" href="#parameter-estimation"></a>
@@ -225,15 +225,15 @@
 <span><span class="co">#&gt;             Models Prior prob. Post. prob. Inclusion BF</span></span>
 <span><span class="co">#&gt; exp-aft        1/5       0.200       0.254        1.360</span></span>
 <span><span class="co">#&gt; weibull-aft    1/5       0.200       0.021        0.086</span></span>
-<span><span class="co">#&gt; lnorm-aft      1/5       0.200       0.206        1.036</span></span>
-<span><span class="co">#&gt; llogis-aft     1/5       0.200       0.515        4.252</span></span>
+<span><span class="co">#&gt; lnorm-aft      1/5       0.200       0.206        1.037</span></span>
+<span><span class="co">#&gt; llogis-aft     1/5       0.200       0.515        4.251</span></span>
 <span><span class="co">#&gt; gamma-aft      1/5       0.200       0.004        0.016</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Model-averaged estimates:</span></span>
 <span><span class="co">#&gt;                  Mean Median  0.025 0.975</span></span>
-<span><span class="co">#&gt; treatment[new] -0.179 -0.176 -0.561 0.193</span></span>
-<span><span class="co">#&gt; karno_scaled    2.539  2.544  1.715 3.336</span></span></code></pre></div>
-<p>We again use the <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> function to obtain information about the fitted model. We find out that the experimental treatment led to notably shorter survival times with the mean model-averaged log(AF) = -0.19, 95% CI[-0.56, -0.19]. Furthermore, we observe an enormous effect of the scaled Karnofsky performance score, showing that moving from 0 to 1 increases the survival times with the mean model-averaged log(AF) = 2.54, 95% CI [1.72, 3.34].</p>
+<span><span class="co">#&gt; treatment[new] -0.181 -0.180 -0.555 0.192</span></span>
+<span><span class="co">#&gt; karno_scaled    2.542  2.542  1.745 3.332</span></span></code></pre></div>
+<p>The mean model-averaged log(AF) for the experimental treatment was -0.181 (95% credible interval [-0.555, 0.192]). The posterior mean favors shorter survival, but the interval includes both shorter and longer survival relative to the standard treatment. Furthermore, we observe an enormous effect of the scaled Karnofsky performance score, showing that moving from 0 to 1 increases the survival times with the mean model-averaged log(AF) = 2.54, 95% CI [1.75, 3.33].</p>
 </div>
 <div class="section level3">
 <h3 id="mcmc-diagnostics">MCMC Diagnostics<a class="anchor" aria-label="anchor" href="#mcmc-diagnostics"></a>
@@ -258,11 +258,11 @@
 <span><span class="co">#&gt;      4   llogis-aft treatment contrast: Normal(0, 1)       Normal(0, 1)</span></span>
 <span><span class="co">#&gt;      5    gamma-aft treatment contrast: Normal(0, 1)       Normal(0, 1)</span></span>
 <span><span class="co">#&gt;  max[error(MCMC)] max[error(MCMC)/SD] min(ESS) max(R-hat)</span></span>
-<span><span class="co">#&gt;           0.01473               0.037      712      1.002</span></span>
-<span><span class="co">#&gt;           0.01706               0.040      625      1.002</span></span>
-<span><span class="co">#&gt;           0.01486               0.037      745      1.001</span></span>
-<span><span class="co">#&gt;           0.01486               0.038      694      1.003</span></span>
-<span><span class="co">#&gt;           0.01500               0.041      589      1.008</span></span></code></pre></div>
+<span><span class="co">#&gt;           0.01421               0.036      750      1.004</span></span>
+<span><span class="co">#&gt;           0.01533               0.037      748      1.002</span></span>
+<span><span class="co">#&gt;           0.01502               0.036      780      1.002</span></span>
+<span><span class="co">#&gt;           0.01353               0.036      793      1.003</span></span>
+<span><span class="co">#&gt;           0.01548               0.041      601      1.002</span></span></code></pre></div>
 <p>We find that while the R-hat and max MCMC error is satisfactory for all models from the RoBSA estimation ensemble, we might wish for a larger ESS. To achieve that, we would simply increase the number of sampling MCMC iterations by using the <code>iter</code> argument in the <code><a href="reference/RoBSA.html">RoBSA()</a></code> function. Furthermore detailed diagnostics such as trace plot, autocorrelation plots, and density plot for each parameter/model are provided via the <code><a href="reference/diagnostics.html">diagnostics_trace()</a></code>, <code><a href="reference/diagnostics.html">diagnostics_autocorrelation()</a></code>, and <code><a href="reference/diagnostics.html">diagnostics_density()</a></code> functions.</p>
 </div>
 <div class="section level3">
