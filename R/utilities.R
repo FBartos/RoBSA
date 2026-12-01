@@ -50,25 +50,38 @@ RoBSA.get_option <- function(name){
 	return(eval(RoBSA.private[[name]]))
 }
 
-# export the function directly to suppress import warnings
-.runjags__findjags <- function() runjags::findjags()
+# Report the executable belonging to the JAGS installation used by rjags.
+.RoBSA_jags_path <- function(){
+  root <- rjags::pkg.compile.flags("JAGS_ROOT", print = FALSE)
+  if(.Platform$OS.type == "windows"){
+    path <- file.path(root, .Platform$r_arch, "bin", "jags-terminal.exe")
+  }else{
+    path <- file.path(root, "bin", "jags")
+  }
+  if(file.exists(path)) path else "JAGS not found"
+}
 
 # adapted from the runjags package version 2.2.0
 RoBSA.private <- new.env()
 # Use 'expression' for functions to avoid having to evaluate before the package is fully loaded:
-assign("JAGS_path",       expression(.runjags__findjags()),           envir = RoBSA.private)
+assign("JAGS_path",       expression(.RoBSA_jags_path()),             envir = RoBSA.private)
 assign("RoBSA_version",   utils::packageVersion("RoBSA"),             envir = RoBSA.private)
-assign("min_jags_major",  4,                                          envir = RoBSA.private)
-assign("max_jags_major",  4,                                          envir = RoBSA.private)
+assign("min_jags_major",  5,                                          envir = RoBSA.private)
+assign("max_jags_major",  Inf,                                        envir = RoBSA.private)
 assign("max_cores",       parallel::detectCores(logical = TRUE) - 1,  envir = RoBSA.private)
 assign("check_scaling",   TRUE,                                       envir = RoBSA.private)
 assign("distributions",   .distributions,                             envir = RoBSA.private)
 
-# check proper BayesTools package version
-.check_BayesTools <- function(){
+# each worker fits whole models, one chain per core; machines with fewer cores
+# than chains still get one worker
+.parallel_workers <- function(max_cores, chains){
+  return(max(1, floor(max_cores / chains)))
+}
 
-  RoBSA.version      <- try(utils::packageVersion("RoBSA"))
-  BayesTools.version <- try(utils::packageVersion("BayesTools"))
+# check proper BayesTools package version
+.check_BayesTools <- function(
+    RoBSA.version      = try(utils::packageVersion("RoBSA")),
+    BayesTools.version = try(utils::packageVersion("BayesTools"))){
 
   if(inherits(RoBSA.version, "try-error") | inherits(BayesTools.version, "try-error")){
     return(invisible(FALSE))
@@ -78,21 +91,22 @@ assign("distributions",   .distributions,                             envir = Ro
     return(invisible(FALSE))
   }
 
+  RoBSA.release <- paste0(unlist(RoBSA.version)[1:3], collapse = ".")
+
   BayesTools_required <- switch(
-    paste0(RoBSA.version, collapse = "."),
+    RoBSA.release,
     "1.0.0" = c("0.2.10", "0.2.13"),
     "1.0.1" = c("0.2.10", "0.2.13"),
     "1.0.2" = c("0.2.14", "0.2.23"),
     "1.0.3" = c("0.2.14", "0.2.23"),
     "1.0.4" = c("0.3.0", "999.999.999"),
-    "1.1.0" = c("0.4.0", "999.999.999"),
+    "1.1.0" = c(if(RoBSA.version >= "1.1.0.9003") "0.4.0.9020" else "0.4.0", "999.999.999"),
+    "1.2.0" = c("0.5.0", "999.999.999"),
     stop("New RoBSA version needs to be defined in '.check_BayesTools' function!")
   )
 
-  min_OK <- sum(as.numeric(strsplit(BayesTools_required[1], ".", fixed = TRUE)[[1]]) * c(1e9, 1e6, 1e3)) <=
-    sum(unlist(BayesTools.version) * c(1e9, 1e6, 1e3))
-  max_OK <- sum(as.numeric(strsplit(BayesTools_required[2], ".", fixed = TRUE)[[1]]) * c(1e9, 1e6, 1e3)) >=
-    sum(unlist(BayesTools.version) * c(1e9, 1e6, 1e3))
+  min_OK <- BayesTools.version >= BayesTools_required[1]
+  max_OK <- BayesTools.version <= BayesTools_required[2]
 
   if(min_OK && max_OK){
     return(invisible(TRUE))

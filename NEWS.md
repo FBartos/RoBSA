@@ -1,3 +1,12 @@
+## version 1.2.0
+### changes
+- fit models directly with rjags and require JAGS 5 or later (seeded draws differ from earlier versions)
+- `adapt` and `burnin` are counted at the fit's thinning like `sample`, so fits with `thin` above 1 run `thin` times as many warm-up iterations and their draws can differ from earlier versions
+
+### fixes
+- `parallel = TRUE` on machines with fewer cores than chains
+- spurious BayesTools version warning with development versions of BayesTools
+
 ## version 1.1.0
 ### changes
 - update to BayesTools 0.4.0 (seeded results differ from earlier versions and models fitted with earlier versions need to be refitted)
