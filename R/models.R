@@ -1,0 +1,138 @@
+# Resolve names and hypothesis labels once, before compiling a model.
+# The same grid indexes prior odds, evidence, samples and predictions.
+.model_grid <- function(plan, families, weights) {
+  if (!is.numeric(weights) || !is.null(dim(weights)) || length(weights)!=length(families) ||
+      any(!is.finite(weights) | weights<0) || !any(weights>0)) {
+    .fail("Supply one nonnegative finite weight per family, with positive total mass.")
+  }
+  if (!is.null(names(weights))) {
+    .named(weights,"distributions_weights",families)
+    weights <- weights[families]
+  }
+  size <- length(families)*2^length(plan$tests)
+  if (size>100000) .fail("The grid exceeds 100000 models. Specify fewer 'test_predictors'.")
+  if (size>50) .warn(sprintf("%d models were requested. Narrow 'test_predictors' to reduce the grid.",size))
+  n <- as.integer(size)
+  family <- rep(families, length.out=n)
+  terms <- names(plan$choices)
+  included <- matrix(TRUE,n,length(terms),dimnames=list(NULL,terms))
+  log_weight <- log(rep(unname(weights), length.out=n))
+  index <- (seq_len(n)-1L) %/% length(families)
+  for (j in seq_along(plan$tests)) {
+    key <- plan$tests[j]
+    on <- (index %/% 2^(j-1L)) %% 2L == 1
+    included[,key] <- on
+    law <- plan$choices[[key]]
+    log_weight <- log_weight + log(ifelse(on,law$alt$weight,law$null$weight))
+  }
+  list(family=family, included=included, log_weight=log_weight)
+}
+
+.priors_for <- function(plan, i) {
+  family <- plan$grid$family[i]
+  priors <- list(intercept=plan$intercept[[family]])
+  for (term in names(plan$choices)) {
+    side <- if (plan$grid$included[i,term]) "alt" else "null"
+    priors[[term]] <- plan$choices[[term]][[side]]
+  }
+  if (family!="exp-aft") priors$aux <- plan$aux[[family]]
+  priors
+}
+
+.model <- function(plan, i) {
+  family <- plan$grid$family[i]
+  aux <- if (family=="exp-aft") "1" else "aux"
+  observation <- sprintf("for(i in 1:N){ time[i] ~ drobsa_aft(eta[i], %s, family, status[i], end[i]) }",aux)
+  data <- c(as.list(plan$outcomes),list(family=match(family,.families)))
+  BayesTools::bt_regression(plan$design,observation,data,.priors_for(plan,i))
+}
+
+.weights <- function(log_weights) {
+  x <- exp(log_weights-max(log_weights))
+  if (any(is.finite(log_weights) & x==0)) .fail("The range of model prior weights exceeds numerical precision.")
+  x/sum(x)
+}
+
+.plan <- function(formula, data, priors, tests, families, weights, defaults, scale) {
+  families <- .check_families(families)
+  outcomes <- .outcomes(formula,data)
+  plan <- .term_plan(formula,data,priors,tests,defaults,.flag(scale,"rescale_data"))
+  plan$outcomes <- outcomes
+  plan$grid <- .model_grid(plan,families,weights)
+  plan$intercept <- plan$aux <- list()
+  for (family in families) {
+    plan$intercept[[family]] <- .prior_for(priors[["intercept"]],defaults$intercept,family)
+    if (family!="exp-aft") {
+      plan$aux[[family]] <- .prior_for(priors[["aux"]],defaults$aux,family,TRUE)
+    }
+  }
+  # Validate both sides of each term's declarations even if its family
+  # has zero mass. A misspelled or structurally invalid prior is an input
+  # error and must never be treated as a failed numerical fit.
+  plan$models <- lapply(seq_along(plan$grid$family),function(i) .model(plan,i))
+  environment(formula) <- baseenv()
+  plan$formula <- formula
+  plan$data <- data
+  plan$defaults <- defaults
+  plan$scale <- scale
+  plan
+}
+
+# Whole-model events are separate from atom membership. A nonzero
+# point null is still the declared null, never an included coefficient.
+.events <- function(grid) {
+  families <- unique(grid$family)
+  by_family <- outer(grid$family,families,"==")
+  colnames(by_family) <- paste0("family:",families)
+  cbind(grid$included,by_family)
+}
+
+.grid_table <- function(grid) {
+  tab <- data.frame(model=seq_along(grid$family), family=grid$family,
+                    prior_prob=.weights(grid$log_weight))
+  labels <- grid$included
+  if (ncol(labels)) {
+    colnames(labels) <- paste0("include:",colnames(labels))
+    tab <- cbind(tab,as.data.frame(labels,check.names=FALSE))
+  }
+  tab
+}
+
+# Existing components retain their original likelihood declarations.
+# A new predictor is absent from earlier components, so its contribution
+# is the structural zero. Different coordinate systems cannot be joined.
+.append_plan <- function(old, extra) {
+  if (!identical(old$outcomes,extra$outcomes)) .fail("Additional models must use the same observed outcomes.")
+  keys <- union(names(old$choices),names(extra$choices))
+  design <- old$design
+  if (length(keys)) {
+    contrast <- old$design$contrast
+    added <- extra$design$contrast
+    contrast <- c(contrast,added[setdiff(names(added),names(contrast))])
+    design <- BayesTools::bt_design(stats::reformulate(keys),old$data,scale=old$scale,
+                                   contrast=if (length(contrast)) contrast else "treatment")
+  }
+  for (part in list(old,extra)) {
+    ids <- part$design$ids
+    if (!all(ids %in% design$ids) || !identical(unname(design$matrix[,ids,drop=FALSE]),
+                                                unname(part$design$matrix))) {
+      .fail("Additional models must use the same predictor scaling and factor coding.")
+    }
+  }
+  expand <- function(grid) {
+    out <- matrix(FALSE,nrow(grid$included),length(keys),dimnames=list(NULL,keys))
+    out[,colnames(grid$included)] <- grid$included
+    out
+  }
+  old$grid <- list(family=c(old$grid$family,extra$grid$family),
+                   included=rbind(expand(old$grid),expand(extra$grid)),
+                   log_weight=c(old$grid$log_weight,extra$grid$log_weight))
+  old$design <- design
+  old$models <- c(old$models,extra$models)
+  old$tests <- keys[vapply(keys,function(id) !all(old$grid$included[,id]),logical(1))]
+  old$choices[names(extra$choices)] <- extra$choices
+  old$intercept[names(extra$intercept)] <- extra$intercept
+  old$aux[names(extra$aux)] <- extra$aux
+  old$formula <- extra$formula
+  old
+}

@@ -1,0 +1,243 @@
+# Names on the R side and integer codes at the module boundary share this
+# single ordering. The exponential has no auxiliary coordinate.
+.score <- function(t, eta, aux, family, status, end = 0) {
+  n <- max(length(t), length(eta), length(aux), length(status), length(end))
+  args <- list(t, eta, aux, status, end)
+  if (any(!lengths(args) %in% c(1L,n))) .fail("AFT inputs must be scalar or have a common length.")
+  if (anyNA(t) || any(t<0) || any(!is.finite(eta)) || any(!is.finite(aux) | aux<=0)) {
+    .fail("Supply nonnegative times, finite predictors and positive finite auxiliary parameters.")
+  }
+  args <- lapply(args, function(x) rep_len(as.numeric(x), n))
+  infinite <- is.infinite(args[[1L]])
+  args[[1L]][infinite] <- 1
+  value <- tryCatch(.Call(C_aft_log,args[[1L]],args[[2L]],args[[3L]],match(family,.families),
+                          as.integer(args[[4L]]),args[[5L]]),
+                    error=function(e) .fail(conditionMessage(e),"RoBSA_score_error"))
+  value[infinite] <- ifelse(args[[4L]][infinite]==2L, 0, -Inf)
+  if (anyNA(value)) .fail("The AFT score exceeds numerical range.", "RoBSA_score_error")
+  value
+}
+
+.aft <- function(family, type, eta, a = 1, t = NULL) {
+  if (!is.numeric(eta) || !is.numeric(a) || !length(eta) || !length(a) ||
+      any(!is.finite(eta)) || any(!is.finite(a) | a<=0)) {
+    .fail("Use finite predictors and strictly positive auxiliary parameters.")
+  }
+  if (type %in% c("mean","sd")) {
+    if (family=="exp-aft") return(exp(eta))
+    if (family=="gamma-aft") return(exp(eta) * if (type=="mean") a else sqrt(a))
+    if (family=="lnorm-aft") {
+      m <- exp(eta + a^2/2)
+      return(if (type=="mean") m else m * sqrt(expm1(a^2)))
+    }
+    if (family=="weibull-aft") {
+      m <- exp(eta + lgamma(1+1/a))
+      return(if (type=="mean") m else m * sqrt(expm1(lgamma(1+2/a)-2*lgamma(1+1/a))))
+    }
+    # The kth log-logistic moment is finite only when a > k.
+    m <- pi / a
+    z <- m/sin(m)
+    if (type=="mean") return(exp(eta) * ifelse(a>1,z,NA_real_))
+    v <- rep(NA_real_,length(a))
+    ok <- a>2
+    v[ok] <- sqrt(2*m[ok]/sin(2*m[ok]) - z[ok]^2)
+    return(exp(eta)*v)
+  }
+  if (!is.numeric(t) || anyNA(t)) .fail("Use numeric probabilities, counts or times.")
+  if (type=="r") {
+    t <- stats::runif(.count(t,"n",0L))
+    type <- "q"
+  }
+  if (type=="q") {
+    if (any(t<0 | t>1)) .fail("Quantiles require probabilities in [0,1].")
+    return(switch(family,
+      "exp-aft"=stats::qexp(t, rate=exp(-eta)),
+      "weibull-aft"=stats::qweibull(t, shape=a, scale=exp(eta)),
+      "lnorm-aft"=stats::qlnorm(t, meanlog=eta, sdlog=a),
+      "llogis-aft"=exp(eta + stats::qlogis(t)/a),
+      "gamma-aft"=stats::qgamma(t, shape=a, scale=exp(eta))))
+  }
+  if (!length(t)) return(numeric())
+  if (type=="p") return(exp(.score(t,eta,a,family,2L)))
+  if (type %in% c("hazard","log_hazard")) {
+    value <- switch(family,
+      "exp-aft"=rep_len(-eta,max(length(eta),length(t))),
+      "weibull-aft"=log(a)-eta+ifelse(rep_len(a,max(length(t),length(eta),length(a)))==1,
+                                    0,(a-1)*(log(t)-eta)),
+      .score(t,eta,a,family,1L) - .score(t,eta,a,family,0L))
+  } else {
+    status <- if (type %in% c("survival","log_survival")) 0L else 1L
+    value <- .score(t,eta,a,family,status)
+  }
+  if (startsWith(type,"log_")) value else exp(value)
+}
+
+exp_aft_density <- function(t, eta) {
+  .aft("exp-aft", "density", eta, t=t)
+}
+exp_aft_hazard <- function(t, eta) {
+  .aft("exp-aft", "hazard", eta, t=t)
+}
+exp_aft_survival <- function(t, eta) {
+  .aft("exp-aft", "survival", eta, t=t)
+}
+exp_aft_log_density <- function(t, eta) {
+  .aft("exp-aft", "log_density", eta, t=t)
+}
+exp_aft_log_hazard <- function(t, eta) {
+  .aft("exp-aft", "log_hazard", eta, t=t)
+}
+exp_aft_log_survival <- function(t, eta) {
+  .aft("exp-aft", "log_survival", eta, t=t)
+}
+exp_aft_mean <- function(eta) {
+  .aft("exp-aft", "mean", eta)
+}
+exp_aft_sd <- function(eta) {
+  .aft("exp-aft", "sd", eta)
+}
+exp_aft_r <- function(n, eta) {
+  .aft("exp-aft", "r", eta, t=n)
+}
+exp_aft_q <- function(p, eta) {
+  .aft("exp-aft", "q", eta, t=p)
+}
+exp_aft_p <- function(q, eta) {
+  .aft("exp-aft", "p", eta, t=q)
+}
+
+weibull_aft_density <- function(t, eta, shape) {
+  .aft("weibull-aft", "density", eta, shape, t=t)
+}
+weibull_aft_hazard <- function(t, eta, shape) {
+  .aft("weibull-aft", "hazard", eta, shape, t=t)
+}
+weibull_aft_survival <- function(t, eta, shape) {
+  .aft("weibull-aft", "survival", eta, shape, t=t)
+}
+weibull_aft_log_density <- function(t, eta, shape) {
+  .aft("weibull-aft", "log_density", eta, shape, t=t)
+}
+weibull_aft_log_hazard <- function(t, eta, shape) {
+  .aft("weibull-aft", "log_hazard", eta, shape, t=t)
+}
+weibull_aft_log_survival <- function(t, eta, shape) {
+  .aft("weibull-aft", "log_survival", eta, shape, t=t)
+}
+weibull_aft_mean <- function(eta, shape) {
+  .aft("weibull-aft", "mean", eta, shape)
+}
+weibull_aft_sd <- function(eta, shape) {
+  .aft("weibull-aft", "sd", eta, shape)
+}
+weibull_aft_r <- function(n, eta, shape) {
+  .aft("weibull-aft", "r", eta, shape, t=n)
+}
+weibull_aft_q <- function(p, eta, shape) {
+  .aft("weibull-aft", "q", eta, shape, t=p)
+}
+weibull_aft_p <- function(q, eta, shape) {
+  .aft("weibull-aft", "p", eta, shape, t=q)
+}
+
+lnorm_aft_density <- function(t, eta, sd) {
+  .aft("lnorm-aft", "density", eta, sd, t=t)
+}
+lnorm_aft_hazard <- function(t, eta, sd) {
+  .aft("lnorm-aft", "hazard", eta, sd, t=t)
+}
+lnorm_aft_survival <- function(t, eta, sd) {
+  .aft("lnorm-aft", "survival", eta, sd, t=t)
+}
+lnorm_aft_log_density <- function(t, eta, sd) {
+  .aft("lnorm-aft", "log_density", eta, sd, t=t)
+}
+lnorm_aft_log_hazard <- function(t, eta, sd) {
+  .aft("lnorm-aft", "log_hazard", eta, sd, t=t)
+}
+lnorm_aft_log_survival <- function(t, eta, sd) {
+  .aft("lnorm-aft", "log_survival", eta, sd, t=t)
+}
+lnorm_aft_mean <- function(eta, sd) {
+  .aft("lnorm-aft", "mean", eta, sd)
+}
+lnorm_aft_sd <- function(eta, sd) {
+  .aft("lnorm-aft", "sd", eta, sd)
+}
+lnorm_aft_r <- function(n, eta, sd) {
+  .aft("lnorm-aft", "r", eta, sd, t=n)
+}
+lnorm_aft_q <- function(p, eta, sd) {
+  .aft("lnorm-aft", "q", eta, sd, t=p)
+}
+lnorm_aft_p <- function(q, eta, sd) {
+  .aft("lnorm-aft", "p", eta, sd, t=q)
+}
+
+llogis_aft_density <- function(t, eta, shape) {
+  .aft("llogis-aft", "density", eta, shape, t=t)
+}
+llogis_aft_hazard <- function(t, eta, shape) {
+  .aft("llogis-aft", "hazard", eta, shape, t=t)
+}
+llogis_aft_survival <- function(t, eta, shape) {
+  .aft("llogis-aft", "survival", eta, shape, t=t)
+}
+llogis_aft_log_density <- function(t, eta, shape) {
+  .aft("llogis-aft", "log_density", eta, shape, t=t)
+}
+llogis_aft_log_hazard <- function(t, eta, shape) {
+  .aft("llogis-aft", "log_hazard", eta, shape, t=t)
+}
+llogis_aft_log_survival <- function(t, eta, shape) {
+  .aft("llogis-aft", "log_survival", eta, shape, t=t)
+}
+llogis_aft_mean <- function(eta, shape) {
+  .aft("llogis-aft", "mean", eta, shape)
+}
+llogis_aft_sd <- function(eta, shape) {
+  .aft("llogis-aft", "sd", eta, shape)
+}
+llogis_aft_r <- function(n, eta, shape) {
+  .aft("llogis-aft", "r", eta, shape, t=n)
+}
+llogis_aft_q <- function(p, eta, shape) {
+  .aft("llogis-aft", "q", eta, shape, t=p)
+}
+llogis_aft_p <- function(q, eta, shape) {
+  .aft("llogis-aft", "p", eta, shape, t=q)
+}
+
+gamma_aft_density <- function(t, eta, shape) {
+  .aft("gamma-aft", "density", eta, shape, t=t)
+}
+gamma_aft_hazard <- function(t, eta, shape) {
+  .aft("gamma-aft", "hazard", eta, shape, t=t)
+}
+gamma_aft_survival <- function(t, eta, shape) {
+  .aft("gamma-aft", "survival", eta, shape, t=t)
+}
+gamma_aft_log_density <- function(t, eta, shape) {
+  .aft("gamma-aft", "log_density", eta, shape, t=t)
+}
+gamma_aft_log_hazard <- function(t, eta, shape) {
+  .aft("gamma-aft", "log_hazard", eta, shape, t=t)
+}
+gamma_aft_log_survival <- function(t, eta, shape) {
+  .aft("gamma-aft", "log_survival", eta, shape, t=t)
+}
+gamma_aft_mean <- function(eta, shape) {
+  .aft("gamma-aft", "mean", eta, shape)
+}
+gamma_aft_sd <- function(eta, shape) {
+  .aft("gamma-aft", "sd", eta, shape)
+}
+gamma_aft_r <- function(n, eta, shape) {
+  .aft("gamma-aft", "r", eta, shape, t=n)
+}
+gamma_aft_q <- function(p, eta, shape) {
+  .aft("gamma-aft", "q", eta, shape, t=p)
+}
+gamma_aft_p <- function(q, eta, shape) {
+  .aft("gamma-aft", "p", eta, shape, t=q)
+}

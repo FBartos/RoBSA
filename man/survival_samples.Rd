@@ -1,0 +1,79 @@
+\name{survival_samples}
+\alias{survival_samples}
+\alias{summary.RoBSA}
+\alias{predict.RoBSA}
+\alias{print.RoBSA}
+\alias{print.summary.RoBSA}
+\alias{as.data.frame.RoBSA}
+\alias{as.data.frame.summary.RoBSA}
+\title{Weighted posterior estimates, family evidence and predictions}
+\description{Use aligned occurrences from the joint model ensemble.}
+\usage{
+survival_samples(x, event = NULL, n = NULL, seed = NULL)
+
+\method{summary}{RoBSA}(object, type = "ensemble", conditional = FALSE, exp = FALSE,
+  probs = c(.025,.5,.975), logBF = FALSE, BF01 = FALSE,
+  transform_factors = TRUE, ...)
+
+\method{predict}{RoBSA}(object, time = NULL, new_data = NULL, predictor = NULL,
+  covariates_data = NULL, type = "survival", summarize = TRUE,
+  averaged = TRUE, conditional = FALSE, samples = NULL, ...)
+
+\method{print}{RoBSA}(x, ...)
+
+\method{print}{summary.RoBSA}(x, ...)
+
+\method{as.data.frame}{RoBSA}(x, row.names = NULL, optional = FALSE,
+  stringsAsFactors = FALSE, ...)
+
+\method{as.data.frame}{summary.RoBSA}(x, row.names = NULL, optional = FALSE,
+  stringsAsFactors = FALSE, ...)
+}
+\arguments{
+\item{x,object}{A \code{\link{RoBSA}} fit or its summary for print and conversion.}
+\item{event}{A tested term name or \code{"family:"} followed by a distribution name.}
+\item{n,samples,seed}{Optional resampling size and seed. The default uses
+all draws with their posterior weights. Predictions inherit the fit seed.
+Within one prediction the same selected row supplies every quantity.}
+\item{type}{For summary choose \code{ensemble}, \code{models}, \code{individual}
+or \code{diagnostics}. For prediction choose \code{survival}, \code{density},
+\code{hazard}, \code{mean} or \code{sd}.}
+\item{conditional}{Include a separate summary for each term conditional
+on its own alternative, or restrict predictions to the alternative of
+\code{predictor}.}
+\item{exp}{Summarize exponentiated regression coefficients including the
+intercept. Auxiliary parameters stay on their natural scale.}
+\item{probs}{Quantile probabilities for the empirical weighted CDF.}
+\item{logBF,BF01}{Use natural log Bayes factors and/or invert their orientation.}
+\item{transform_factors}{Report level contributions in the fitted contrast basis.
+For interactions the numeric slope is per fitted design unit.}
+\item{time}{Finite nonnegative times. Omit for a mean or SD.}
+\item{new_data}{Complete prediction rows. Alternatively supply a predictor
+and covariate settings.}
+\item{predictor,covariates_data}{Vary a factor over its fitted levels and
+supply any other predictors in a data frame. Defaults are the first level
+of a factor and the observed mean of a continuous predictor.}
+\item{summarize,averaged}{Return weighted summaries or draws, for the
+full ensemble or separately for each model.}
+\item{row.names,optional,stringsAsFactors}{Standard data frame conversion arguments.}
+\item{...}{Print arguments. Other methods reserve these arguments.}
+}
+\details{
+The intercept and auxiliary parameters are summarized within each family.
+Absent auxiliary values are undefined, including the exponential model.
+An undefined log-logistic moment leaves the prediction summary unavailable
+and reports the affected probability mass. Mean hazards and SDs are posterior
+means of the respective conditional functions. The default quantile and
+coefficient summaries and model table remain available under compact storage.
+}
+\value{
+\code{survival_samples} returns a \code{bt_samples} projection. See
+\code{BayesTools::bt_sample_info()} for the selected model, chain,
+iteration and log weight. For this projection, index the fitted table
+through \code{x$rows[info$model]}. Prediction returns a table or a list
+of draws with selected row metadata, time and grid. The matrix has one
+row per draw and one column per prediction, with time varying fastest.
+The returned metadata already use original model indices. Summary returns
+a named collection of tables or an individual table. Data frame methods
+return the model table or a stacked summary.
+}

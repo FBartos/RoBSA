@@ -1,7 +1,7 @@
 Package: RoBSA
 Type: Package
 Title: Robust Bayesian Survival Analysis
-Version: 1.2.0
+Version: 2.0.0.9000
 Maintainer: František Bartoš <f.bartos96@gmail.com>
 Authors@R: c( 
     person("František", "Bartoš", role = c("aut", "cre"),
@@ -28,28 +28,19 @@ BugReports: https://github.com/FBartos/RoBSA/issues
 License: GPL-3
 Encoding: UTF-8
 LazyData: true
-Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.2.3
-SystemRequirements: JAGS (>= 5.0.0) (https://mcmc-jags.sourceforge.io/)
+SystemRequirements: JAGS (>= 5.0.0)
 Depends:
     R (>= 4.3.0)
 Imports:
-    BayesTools (>= 0.5.0),
+    BayesTools (>= 1.0.0.9000),
     survival,
     rjags (>= 5-5),
-    scales,
-    coda, 
-    stats,
-    graphics,
+    coda,
     rlang,
-    Rdpack
+    stats,
+    graphics
 Suggests:
-    parallel,
     ggplot2,
     flexsurv,
-    testthat,
-    vdiffr,
-    knitr,
-    rmarkdown,
-    covr
-RdMacros: Rdpack
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
