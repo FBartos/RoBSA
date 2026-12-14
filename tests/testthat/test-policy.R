@@ -65,3 +65,18 @@ test_that("public controls and prior errors stop before fitting", {
                class="bt_error")
   expect_error(check_setup(Surv(time,status)~g,d,seed=-1),class="RoBSA_input_error")
 })
+
+test_that("a portable model and detached panels declare their own dispatch", {
+  models <- check_setup(Surv(time,status)~1,.toy(),distributions="exp-aft",models=TRUE)
+  model <- unserialize(serialize(models[[1L]],NULL))
+  expect_identical(model$modules,"RoBSA")
+  run <- BayesTools::bt_fit(model,chains=1L,sample=150L,burnin=100L,adapt=500L,seed=82L)
+  expect_true("RoBSA" %in% names(run$execution$modules))
+  score <- BayesTools::bt_jags_target(run)
+  expect_equal(score(c(mu_intercept=0)),-sum(.toy()$time),tolerance=1e-8)
+  fit <- RoBSA(Surv(time,status)~1,.toy(),distributions="exp-aft",
+               prior_intercept=list("exp-aft"=prior("point",list(.1))),seed=82L)
+  panel <- BayesTools::bt_prepare_plot(fit,type="survival",samples=NULL)
+  expect_identical(panel,prepare_survival_plot(fit,type="survival",samples=NULL))
+  expect_identical(BayesTools::bt_draw_plot(unserialize(serialize(panel,NULL)),plot_type="data"),panel)
+})

@@ -78,6 +78,12 @@ test_that("nonzero nulls and explicit model weights are retained through updates
   expect_equal(fit$table$prior_prob,c(.75,.25))
   expect_equal(summary(fit,conditional=TRUE)$conditional$mean[1],.6)
   expect_equal(summary(fit)$estimates$mean[1],sum(fit$table$post_prob*c(.2,.6)))
+  # An intervening estimation-only addition must not erase the null
+  # prior or its prior weight for later tests of the same term.
+  added <- update(fit,distribution="exp-aft")
+  both <- update(added,distribution="exp-aft",test_predictors="x")
+  expect_equal(as.matrix(survival_samples(both))[,"mu_x"],c(.2,.6,.6,.2,.6))
+  expect_equal(both$table$prior_prob,c(3,1,1,3,1)/9)
   compact <- update(fit,model_weights=c(1,2),save="min")
   copy <- unserialize(serialize(compact,NULL))
   expect_null(copy$population)

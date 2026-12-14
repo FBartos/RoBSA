@@ -91,7 +91,6 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   start <- Sys.time()
   elapsed <- function() as.numeric(difftime(Sys.time(),start,units=policy$max_time$unit)) > policy$max_time$time
   settings <- control[c("chains","sample","burnin","adapt","thin","silent")]
-  settings$modules <- "RoBSA"
   settings$cores <- if (control$parallel) min(control$chains,RoBSA.get_option("max_cores")) else 1L
   retries <- if (control$autofit) policy$restarts else 0L
   for (attempt in 0:retries) {

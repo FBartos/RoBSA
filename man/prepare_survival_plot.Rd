@@ -15,6 +15,8 @@
 \description{
 Plot preparation returns a serializable table. Base and ggplot2
 renderers consume this same table without needing a fitted analysis.
+The same operations are available through \code{BayesTools::bt_prepare_plot()}
+and \code{BayesTools::bt_draw_plot()} with RoBSA loaded.
 }
 \usage{
 prepare_survival_plot(x, type = "posterior", parameter = NULL,

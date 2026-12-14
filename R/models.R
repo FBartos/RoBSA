@@ -44,7 +44,8 @@
   aux <- if (family=="exp-aft") "1" else "aux"
   observation <- sprintf("for(i in 1:N){ time[i] ~ drobsa_aft(eta[i], %s, family, status[i], end[i]) }",aux)
   data <- c(as.list(plan$outcomes),list(family=match(family,.families)))
-  BayesTools::bt_regression(plan$design,observation,data,.priors_for(plan,i))
+  model <- BayesTools::bt_regression(plan$design,observation,data,.priors_for(plan,i))
+  BayesTools::bt_model_modules(model,"RoBSA")
 }
 
 .weights <- function(log_weights) {
@@ -130,7 +131,11 @@
   old$design <- design
   old$models <- c(old$models,extra$models)
   old$tests <- keys[vapply(keys,function(id) !all(old$grid$included[,id]),logical(1))]
-  old$choices[names(extra$choices)] <- extra$choices
+  for (term in names(extra$choices)) {
+    choice <- extra$choices[[term]]
+    if (is.null(choice$null)) choice$null <- old$choices[[term]]$null
+    old$choices[[term]] <- choice
+  }
   old$intercept[names(extra$intercept)] <- extra$intercept
   old$aux[names(extra$aux)] <- extra$aux
   old$formula <- extra$formula

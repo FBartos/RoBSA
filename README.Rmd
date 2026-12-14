@@ -28,6 +28,7 @@ predict(fit, time = c(.5, 1), predictor = "group")
 
 panel <- plot_survival(fit, predictor = "group", plot_type = "data")
 draw_survival_plot(panel)
+# BayesTools::bt_prepare_plot() and bt_draw_plot() also dispatch on these classes.
 ```
 
 The exponential, Weibull, log-normal, log-logistic and gamma families

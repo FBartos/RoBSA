@@ -66,7 +66,9 @@ start. Counting-process and multi-state responses are unavailable.}
 \item{test_predictors}{Formula term labels for which to fit both hypotheses.
 By default the initial fit tests all terms. Set to \code{FALSE} to use
 the alternative laws for estimation only. When adding a model, explicitly
-name the terms to test.}
+name the terms to test. When 'priors' is omitted, a new test reuses
+the most recently supplied alternative and the last declared null for
+each term. A term with no earlier null uses the matching default.}
 \item{distributions, distribution}{AFT families. The default fit uses
 \code{exp-aft}, \code{weibull-aft}, \code{lnorm-aft},
 \code{llogis-aft} and \code{gamma-aft}. Supply \code{distribution}

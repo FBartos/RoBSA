@@ -52,7 +52,13 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
     if (is.null(priors)) {
       keys <- attr(stats::terms(formula,data=plan$data),"term.labels")
       active <- intersect(keys,names(plan$choices))
-      priors <- lapply(plan$choices[active],function(x) x$alt)
+      # Retain both declared hypotheses for an existing test. A nonzero
+      # or continuous null must not be silently replaced by the zero spike.
+      tested <- if (is.null(test_predictors) || isTRUE(test_predictors)) keys else test_predictors
+      priors <- setNames(lapply(active,function(term) {
+        choice <- plan$choices[[term]]
+        if (term %in% tested && !is.null(choice$null)) choice else choice$alt
+      }), active)
       priors$intercept <- plan$intercept
       priors$aux <- plan$aux
     }
