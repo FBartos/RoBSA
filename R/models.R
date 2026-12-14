@@ -60,7 +60,12 @@
   plan <- .term_plan(formula,data,priors,tests,defaults,.flag(scale,"rescale_data"))
   plan$outcomes <- outcomes
   plan$grid <- .model_grid(plan,families,weights)
-  plan$intercept <- plan$aux <- list()
+  # Keep explicitly supplied future family laws when adding to an
+  # ensemble. Resolving the current families must not erase them.
+  plan$intercept <- priors[["intercept"]]
+  plan$aux <- priors[["aux"]]
+  if (is.null(plan$intercept)) plan$intercept <- list()
+  if (is.null(plan$aux)) plan$aux <- list()
   for (family in families) {
     plan$intercept[[family]] <- .prior_for(priors[["intercept"]],defaults$intercept,family)
     if (family!="exp-aft") {
@@ -138,6 +143,8 @@
   }
   old$intercept[names(extra$intercept)] <- extra$intercept
   old$aux[names(extra$aux)] <- extra$aux
-  old$formula <- extra$formula
+  # Subsequent additions without a formula use the ensemble's union
+  # of predictors. Individual fits keep their original designs.
+  old$formula[[3L]] <- design$formula[[2L]]
   old
 }

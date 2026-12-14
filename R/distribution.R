@@ -58,13 +58,32 @@
       "gamma-aft"=stats::qgamma(t, shape=a, scale=exp(eta))))
   }
   if (!length(t)) return(numeric())
+  size <- max(length(t),length(eta),length(a))
+  if (any(t<0) || !all(c(length(t),length(eta),length(a)) %in% c(1L,size))) {
+    .fail("Use nonnegative times and scalar or equally long AFT inputs.")
+  }
   if (type=="p") return(exp(.score(t,eta,a,family,2L)))
   if (type %in% c("hazard","log_hazard")) {
-    value <- switch(family,
-      "exp-aft"=rep_len(-eta,max(length(eta),length(t))),
-      "weibull-aft"=log(a)-eta+ifelse(rep_len(a,max(length(t),length(eta),length(a)))==1,
-                                    0,(a-1)*(log(t)-eta)),
-      .score(t,eta,a,family,1L) - .score(t,eta,a,family,0L))
+    eta <- rep_len(eta,size)
+    a <- rep_len(a,size)
+    t <- rep_len(t,size)
+    if (family=="exp-aft") {
+      value <- -eta
+    } else if (family=="weibull-aft") {
+      value <- log(a)-eta
+      variable <- a!=1
+      value[variable] <- value[variable]+(a[variable]-1)*(log(t[variable])-eta[variable])
+    } else {
+      # The gamma hazard approaches its rate. Both heavier-tailed
+      # distributions have zero limiting hazard. Avoid -Inf - (-Inf).
+      value <- if (family=="gamma-aft") -eta else rep(-Inf,size)
+      finite <- is.finite(t)
+      if (any(finite)) {
+        log_score <- function(status) .score(t[finite],eta[finite],a[finite],family,status)
+        value[finite] <- log_score(1L)-log_score(0L)
+      }
+    }
+    if (anyNA(value)) .fail("The AFT hazard exceeds numerical range.", "RoBSA_score_error")
   } else {
     status <- if (type %in% c("survival","log_survival")) 0L else 1L
     value <- .score(t,eta,a,family,status)

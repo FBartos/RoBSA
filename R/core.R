@@ -155,7 +155,7 @@ get_default_prior_aux <- function() {
   }
   initial <- BayesTools::bt_design(rhs,data,scale=scale,contrast="treatment")
   if (!scale && RoBSA.get_option("check_scaling") &&
-      (any(abs(initial$means)>.01) || any(abs(initial$sds-1)>.01))) {
+      (any(abs(initial$means)>.01) || any(abs(initial$sds-1)>.01, na.rm=TRUE))) {
     .warn("Unscaled predictor priors refer to the supplied units. Set 'rescale_data = TRUE' for standardized predictors.",
           "RoBSA_scaling_warning")
   }
@@ -172,7 +172,12 @@ get_default_prior_aux <- function() {
     }
     alt <- if (is.null(entry)) template$alt else if (single) entry else entry$alt
     .check_law(alt,term)
-    if (length(factors)==1L && identical(factors,term) && !is.null(alt$contrast)) coding[term] <- alt$contrast
+    # An interaction can be the sole declaration of a factor's coding.
+    # A main effect, when present, owns it. bt_regression verifies that
+    # every other prior on the same axis uses compatible coordinates.
+    if (length(factors)==1L && (term==factors || !factors %in% terms) && !is.null(alt$contrast)) {
+      coding[factors] <- alt$contrast
+    }
     choices[[term]] <- list(alt=alt)
     if (term %in% tests) {
       null <- if (single) template$null else entry$null

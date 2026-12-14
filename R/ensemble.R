@@ -148,7 +148,9 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
       grid <- unique(grid)
       basis <- BayesTools::bt_design_at(design,grid)[,ids,drop=FALSE]
       block <- block %*% t(basis)
-      axes <- intersect(names(design$levels),design$variables[design$columns[match(term,design$terms),]>0])
+      # The term's contrast axes carry the declared interaction order,
+      # which can differ from the global grid's column order.
+      axes <- names(design$term_contrast[[term]])
       labels <- do.call(paste,c(lapply(grid[axes],as.character),list(sep=":")))
       colnames(block) <- paste0(term,"[",labels,"]")
     }
@@ -213,7 +215,7 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   if (.flag(BF01,"BF01")) inference$log_BF <- -inference$log_BF
   key <- if (BF01) "BF01" else "BF10"
   if (.flag(logBF,"logBF")) {
-    names(inference)[4L] <- paste0("log_",key)
+    names(inference)[names(inference)=="log_BF"] <- paste0("log_",key)
   } else {
     inference[[key]] <- base::exp(inference$log_BF)
     inference$log_BF <- NULL

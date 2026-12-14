@@ -124,6 +124,10 @@ in \code{RoBSA.options}.}
 The data and coefficient roles are compiled once for each component.
 \code{update} accepts new models with the same response and compatible
 predictor axes. A predictor not present in a nested model contributes zero.
+Later additions without a formula use the union of the existing predictors.
+Changing diagnostic limits in \code{update} reassesses the retained draws.
+Sampling settings apply only to new components or retries. Use
+\code{RoBSA()} to fit an existing successful ensemble with new budgets.
 The stored model table identifies \code{exact}, \code{sampled},
 \code{excluded} and \code{failed} states. The latter preserves the stage
 and reason for failure. Inspect them before excluding a model. Earlier

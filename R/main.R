@@ -78,13 +78,26 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
       plan$grid$log_weight <- log(model_weights)
     }
   }
+  # Fitting settings apply to new components or retries. Existing
+  # draws retain their actual per-component settings. Do not silently
+  # accept a request to resample a successful ensemble using update().
+  sampling <- c("chains","sample","burnin","adapt","thin","parallel","autofit","autofit_control")
+  pending <- vapply(components,function(z) is.null(z) || z$status=="excluded" ||
+    (refit_failed && z$status=="failed"),TRUE)
+  if (!any(pending & is.finite(plan$grid$log_weight)) && any(names(changes) %in% sampling)) {
+    .fail("Sampling settings require a new or failed component. Use RoBSA() to refit a successful ensemble.")
+  }
   for (i in seq_along(components)) {
     z <- components[[i]]
     if (!is.finite(plan$grid$log_weight[i])) {
       z$status <- if (is.null(z$fit) && is.null(z$values)) "excluded" else z$status
       if (is.null(z$logml)) z$logml <- NA_real_
       components[[i]] <- z
-    } else if (is.null(z) || z$status=="excluded" || (refit_failed && z$status=="failed")) {
+    } else if (!is.null(z$fit) && (z$status=="sampled" || identical(z$stage,"convergence")) &&
+               ("convergence_checks" %in% names(changes) || !is.finite(object$plan$grid$log_weight[i])) &&
+               !(z$status=="failed" && any(names(changes) %in% sampling))) {
+      components[[i]] <- .assess_sample(z,i,control)
+    } else if (pending[i]) {
       components[[i]] <- .fit_component(plan,i,control)
     }
   }

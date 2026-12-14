@@ -39,8 +39,9 @@ Within one prediction the same selected row supplies every quantity.}
 or \code{diagnostics}. For prediction choose \code{survival}, \code{density},
 \code{hazard}, \code{mean} or \code{sd}.}
 \item{conditional}{Include a separate summary for each term conditional
-on its own alternative, or restrict predictions to the alternative of
-\code{predictor}.}
+on its own alternative. For prediction, use \code{TRUE} to select
+the alternative of \code{predictor} or give a term label such as
+\code{"x:g"} to condition independently of the prediction grid.}
 \item{exp}{Summarize exponentiated regression coefficients including the
 intercept. Auxiliary parameters stay on their natural scale.}
 \item{probs}{Quantile probabilities for the empirical weighted CDF.}
@@ -48,11 +49,13 @@ intercept. Auxiliary parameters stay on their natural scale.}
 \item{transform_factors}{Report level contributions in the fitted contrast basis.
 For interactions the numeric slope is per fitted design unit.}
 \item{time}{Finite nonnegative times. Omit for a mean or SD.}
-\item{new_data}{Complete prediction rows. Alternatively supply a predictor
-and covariate settings.}
-\item{predictor,covariates_data}{Vary a factor over its fitted levels and
-supply any other predictors in a data frame. Defaults are the first level
-of a factor and the observed mean of a continuous predictor.}
+\item{new_data}{Complete prediction rows. When supplied these rows take
+precedence over automatic grid generation, including for conditional predictions.}
+\item{predictor,covariates_data}{For a term name, vary its factors over
+the fitted levels unless already specified in the covariate data frame.
+Supply numeric predictor values in that frame to vary a continuous
+predictor. Remaining defaults are the first level of a factor and the
+observed mean of a continuous predictor.}
 \item{summarize,averaged}{Return weighted summaries or draws, for the
 full ensemble or separately for each model.}
 \item{row.names,optional,stringsAsFactors}{Standard data frame conversion arguments.}

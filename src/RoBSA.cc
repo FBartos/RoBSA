@@ -4,6 +4,7 @@
 #include <module/Module.h>
 #include <version.h>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -121,17 +122,28 @@ SEXP aft_log(SEXP t, SEXP eta, SEXP aux, SEXP family, SEXP status, SEXP end) {
         XLENGTH(family)!=1 || INTEGER(family)[0] < 1 || INTEGER(family)[0]>5)
         Rf_error("Invalid survival input lengths or types.");
     SEXP result = PROTECT(Rf_allocVector(REALSXP,n));
-    bool failed = false;
+    char message[256] = {};
     try {
         for (R_xlen_t i=0; i<n; ++i) {
-            REAL(result)[i] = aft_score(REAL(t)[i],REAL(eta)[i],REAL(aux)[i],
-                                    INTEGER(family)[0],INTEGER(status)[i],REAL(end)[i]);
+            const double lower = REAL(t)[i], upper = REAL(end)[i];
+            const int observation = INTEGER(status)[i];
+            if (observation < Right || observation > Interval)
+                throw std::domain_error("Invalid survival observation code.");
+            if (!std::isfinite(lower) || lower < 0. || !std::isfinite(upper) ||
+                upper < 0. || (observation == Interval && upper <= lower))
+                throw std::domain_error("Invalid survival times or interval bounds.");
+            if (!std::isfinite(REAL(eta)[i]) || !std::isfinite(REAL(aux)[i]) || REAL(aux)[i] <= 0.)
+                throw std::domain_error("Use finite predictors and positive finite auxiliary parameters.");
+            REAL(result)[i] = aft_score(lower,REAL(eta)[i],REAL(aux)[i],
+                                        INTEGER(family)[0],observation,upper);
         }
-    } catch (const std::exception&) {
-        failed = true;
+    } catch (const std::exception& e) {
+        std::snprintf(message,sizeof(message),"%s",e.what());
+    } catch (...) {
+        std::snprintf(message,sizeof(message),"Unexpected survival likelihood error.");
     }
     UNPROTECT(1);
-    if (failed) Rf_error("Survival interval probability cannot be resolved.");
+    if (message[0]) Rf_error("%s",message);
     return result;
 }
 const R_CallMethodDef methods[] = {

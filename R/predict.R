@@ -1,23 +1,38 @@
+# The event selects a population. Grid settings choose predictors to
+# evaluate and never determine which components belong to that event.
+.prediction_event <- function(plan, predictor, conditional) {
+  if (isFALSE(conditional)) return(NULL)
+  event <- if (isTRUE(conditional)) predictor else conditional
+  if (!is.character(event) || length(event)!=1L || !event %in% names(plan$choices)) {
+    .fail("Specify an inclusion term with 'conditional' or name a tested predictor.")
+  }
+  event
+}
+
 .prediction_grid <- function(design,new_data,predictor,covariates_data) {
   variables <- design$variables
+  terms <- setdiff(unique(design$terms),"intercept")
   if (!is.null(predictor) && (!is.character(predictor) || length(predictor)!=1L ||
-      !predictor %in% variables)) .fail("Specify an observed predictor name.")
+      !predictor %in% c(variables,terms))) .fail("Specify an observed predictor or formula term.")
   if (!is.null(new_data)) {
-    if (!is.null(covariates_data) || !is.null(predictor) || !is.data.frame(new_data) ||
+    if (!is.null(covariates_data) || !is.data.frame(new_data) ||
         nrow(new_data)==0L || !all(variables %in% names(new_data))) {
-      .fail("Supply a complete 'new_data' frame alone or specify 'predictor' and 'covariates_data'.")
+      .fail("Supply a complete 'new_data' frame or specify 'covariates_data'.")
     }
     return(new_data[variables])
   }
   grid <- covariates_data
   if (is.null(grid)) grid <- data.frame(row.names=1L)
   if (!is.data.frame(grid) || !nrow(grid) || any(!names(grid) %in% variables) ||
-      any(names(grid) %in% predictor)) .fail("Specify a nonempty frame of known covariates.")
-  if (!is.null(predictor) && !is.null(design$levels[[predictor]])) {
-    values <- design$levels[[predictor]]
+      anyDuplicated(names(grid))) .fail("Specify a nonempty frame of known covariates.")
+  vary <- if (is.null(predictor)) character() else if (predictor %in% variables) {
+    intersect(predictor,names(design$levels))
+  } else names(design$term_contrast[[predictor]])
+  for (axis in setdiff(vary,names(grid))) {
+    values <- design$levels[[axis]]
     size <- nrow(grid)
     grid <- grid[rep(seq_len(size),each=length(values)),,drop=FALSE]
-    grid[[predictor]] <- rep(values,size)
+    grid[[axis]] <- rep(values,size)
   }
   for (name in setdiff(variables,names(grid))) {
     levels <- design$levels[[name]]
@@ -85,7 +100,7 @@ predict.RoBSA <- function(object,time=NULL,new_data=NULL,predictor=NULL,covariat
   .no_dots(...)
   .flag(summarize,"summarize")
   .flag(averaged,"averaged")
-  .flag(conditional,"conditional")
+  event <- .prediction_event(object$plan,predictor,conditional)
   if (!is.character(type) || length(type)!=1L || !type %in% c("survival","hazard","density","mean","sd")) {
     .fail("Choose survival, hazard, density, mean or sd.")
   }
@@ -99,14 +114,11 @@ predict.RoBSA <- function(object,time=NULL,new_data=NULL,predictor=NULL,covariat
   spec <- object$plan
   grid <- .prediction_grid(spec$design,new_data,predictor,covariates_data)
   X <- BayesTools::bt_design_at(spec$design,grid)
-  if (conditional && (is.null(predictor) || !predictor %in% names(spec$choices))) {
-    .fail("Name the predictor to condition on.")
-  }
   seed <- if (!is.null(samples)) object$controls$seed
   evaluate <- function(event) .predict_population(object,grid,X,time,type,summarize,event,samples,seed)
-  if (averaged) return(evaluate(if (conditional) predictor))
+  if (averaged) return(evaluate(event))
   models <- object$rows
-  if (conditional) models <- models[spec$grid$included[models,predictor]]
+  if (!is.null(event)) models <- models[spec$grid$included[models,event]]
   if (!length(models)) .fail("No model is active under the requested inclusion event.")
   index <- object$rows[BayesTools::bt_sample_info(object$population)$model]
   setNames(lapply(models,function(i) evaluate(index==i)),models)

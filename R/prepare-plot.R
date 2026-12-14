@@ -106,8 +106,10 @@
     # The term may have been added to an ensemble by update().
     missing <- is.na(data$model)
     data[missing,c("mean","q0.025","q0.975")] <- 0
-    weight <- x$table$post_prob[index]
-    if (sum(weight)<=0) .fail("The requested model weights underflow.")
+    # A rare family's probability can round to zero in the full model
+    # table. Normalize the original log masses on the selected set.
+    mass <- log(x$table$effective_prior[index]) + x$table$logml[index]
+    weight <- exp(mass - max(mass))
     weight <- weight/sum(weight)
     key <- switch(order_by, model=index,estimate=data$mean,probability=weight,BF=x$table$logml[index])
     rank <- base::order(key,decreasing=order=="decreasing")
@@ -157,12 +159,12 @@ prepare_survival_plot <- function(x, type="posterior", parameter=NULL, condition
                                   time_range=NULL,new_data=NULL,predictor=NULL,covariates_data=NULL,
                                   samples=10000L) {
   .require_fit(x,"plots")
-  .flag(conditional,"conditional")
-  .flag(prior,"prior")
   if (!is.character(type) || length(type)!=1L || !type %in%
       c("posterior","models","trace","density","autocorrelation","survival","hazard","event_density")) {
     .fail("Unknown survival or diagnostic plot.")
   }
+  if (!type %in% c("survival","hazard","event_density")) .flag(conditional,"conditional")
+  .flag(prior,"prior")
   grid <- NULL
   if (type %in% c("trace","density","autocorrelation")) {
     data <- .diagnostic_data(x,parameter,type,show_models,lags)

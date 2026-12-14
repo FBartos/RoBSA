@@ -55,7 +55,8 @@ diagnostics_autocorrelation(fit, parameter = NULL, ...)
 diagnostic types \code{trace}, \code{density}, \code{autocorrelation}.
 For \code{plot_prediction} choose survival, hazard or density.}
 \item{parameter}{A formula term, coefficient identifier, intercept or aux.}
-\item{conditional}{Show only models including the parameter or predictor.}
+\item{conditional}{Show only models including the parameter or predictor.
+Prediction curves also accept an explicit conditioning term.}
 \item{prior}{Add a simulated prior overlay. The continuous density and
 discrete mass are displayed separately.}
 \item{show_models,lags}{Model numbers for diagnostics and maximum

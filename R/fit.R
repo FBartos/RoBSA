@@ -114,7 +114,7 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
     fit <- BayesTools::bt_refit(fit,policy$sample_extend,cores=settings$cores)
     count <- count+1L
   }
-  list(fit=fit,diagnostics=diagnostics)
+  list(fit=fit,diagnostics=diagnostics,settings=control)
 }
 
 .exact_component <- function(model, family, y) {
@@ -131,30 +131,45 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   model <- plan$models[[i]]
   if (!control$silent) message(sprintf("Fitting model %d of %d.",i,length(plan$models)))
   stage <- "likelihood"
-  sampled <- NULL
   tryCatch({
     if (all(vapply(model$priors,function(law) law$distribution=="point",TRUE))) {
       return(.exact_component(model,plan$grid$family[i],plan$outcomes))
     }
     stage <- "sampling"
     sampled <- .sample_component(model,i,control)
-    bad <- .violations(sampled$diagnostics,control$convergence_checks)
-    if (length(bad)) {
-      report <- sprintf("Model %d failed convergence checks. Inspect %s.",i,paste(bad,collapse=", "))
-      .warn(report,"RoBSA_convergence_warning",model=i,diagnostics=sampled$diagnostics)
-      if (isTRUE(control$convergence_checks$remove_failed)) {
-        return(c(list(status="failed",stage="convergence",issue=report,logml=NA_real_),sampled))
-      }
-    }
-    stage <- "evidence"
-    evidence <- BayesTools::bt_bridge(sampled$fit,seed=.model_seed(control$seed,i,7919L),
-                                      maxiter=50000L, silent=control$silent)
-    if (!isTRUE(evidence$converged)) .fail("The bridge did not converge.", "RoBSA_evidence_error")
-    c(list(status="sampled",logml=evidence$logml,evidence=evidence),sampled)
+    .assess_sample(sampled, i, control)
   }, error=function(e) {
-    if (inherits(e,"RoBSA_warning")) stop(e)
     message <- sprintf("Model %d failed during %s. %s",i,stage,conditionMessage(e))
     .warn(message,"RoBSA_component_warning",model=i,stage=stage)
-    c(list(status="failed",stage=stage,issue=message,logml=NA_real_),sampled)
+    list(status="failed",stage=stage,issue=message,logml=NA_real_)
   })
+}
+
+# A change of final diagnostic thresholds can change acceptance without
+# changing the sampled population. Reuse an existing evidence calculation
+# if it is available, even after a stricter intermediate assessment.
+.assess_sample <- function(sampled,i,control) {
+  result <- sampled[c("fit","diagnostics","settings")]
+  result$evidence <- sampled$evidence
+  bad <- .violations(result$diagnostics,control$convergence_checks)
+  if (length(bad)) {
+    report <- sprintf("Model %d failed convergence checks. Inspect %s.",i,paste(bad,collapse=", "))
+    .warn(report,"RoBSA_convergence_warning",model=i,diagnostics=result$diagnostics)
+    if (isTRUE(control$convergence_checks$remove_failed)) {
+      return(c(list(status="failed",stage="convergence",issue=report,logml=NA_real_),result))
+    }
+  }
+  if (is.null(result$evidence)) {
+    evidence <- tryCatch(BayesTools::bt_bridge(result$fit,seed=.model_seed(result$settings$seed,i,7919L),
+                                                maxiter=50000L,silent=control$silent),
+                         error=identity)
+    if (inherits(evidence,"error") || !isTRUE(evidence$converged)) {
+      reason <- if (inherits(evidence,"error")) conditionMessage(evidence) else "The bridge did not converge."
+      message <- sprintf("Model %d failed during evidence. %s",i,reason)
+      .warn(message,"RoBSA_component_warning",model=i,stage="evidence")
+      return(c(list(status="failed",stage="evidence",issue=message,logml=NA_real_),result))
+    }
+    result$evidence <- evidence
+  }
+  c(list(status="sampled",logml=result$evidence$logml),result)
 }

@@ -50,7 +50,13 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
   if (is.null(family)) .fail("Unsupported flexsurv distribution.")
   d <- .flex[[family]]
   b <- stats::coef(fit)
-  s <- sqrt(diag(fit$cov))
+  covariance <- fit[["cov"]]
+  if (!is.matrix(covariance) || !is.numeric(covariance) ||
+      !identical(dim(covariance),c(length(b),length(b))) ||
+      any(!is.finite(diag(covariance)) | diag(covariance)<0)) {
+    .fail("The flexsurv covariance is unavailable. Refit with 'hessian = TRUE'.")
+  }
+  s <- sqrt(diag(covariance))
   # Intercept-only exponential fits can return an unnamed scalar pair.
   if (family=="exp-aft" && length(b)==1L && is.null(names(b)) && is.null(names(s))) {
     names(b) <- names(s) <- "rate"

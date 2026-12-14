@@ -1,0 +1,139 @@
+test_that("log Bayes factors never overwrite posterior probabilities", {
+  priors <- list(intercept=list("exp-aft"=prior("point",list(.1))),
+                 x=list(null=prior("point",list(.25),prior_weights=2),alt=prior("point",list(.7))))
+  f <- RoBSA(Surv(time,status)~x,.toy(),distributions="exp-aft",
+             rescale_data=TRUE,priors=priors)
+  expected <- f$table$logml[2L]-f$table$logml[1L]
+  for (inverse in c(FALSE,TRUE)) {
+    value <- summary(f,logBF=TRUE,BF01=inverse)
+    target <- if (inverse) -expected else expected
+    field <- if (inverse) "log_BF01" else "log_BF10"
+    expect_equal(value$inference$post_prob[1L],f$table$post_prob[2L])
+    expect_equal(value$inference[[field]][1L],target)
+    expect_equal(as.data.frame(value)[[field]][1L],target)
+    expect_equal(as.data.frame(value)$post_prob[1L],f$table$post_prob[2L])
+  }
+})
+
+test_that("factor interaction cell labels use term axes rather than the global order", {
+  d <- data.frame(time=seq_len(12)/3,status=rep(c(0,1,1),4),
+                  g=factor(rep(LETTERS[1:3],4)),h=factor(rep(LETTERS[1:3],each=4)))
+  f <- RoBSA(Surv(time,status)~h:g+g+h,d,distributions="exp-aft",chains=1L,sample=300L,
+             burnin=150L,adapt=500L,autofit=FALSE,seed=71L,convergence_checks=NULL,test_predictors=FALSE)
+  cells <- expand.grid(h=LETTERS[1:3],g=LETTERS[1:3])
+  X <- BayesTools::bt_design_at(f$plan$design,cells)
+  terms <- f$plan$design$terms=="h:g"
+  coefficients <- colMeans(as.matrix(survival_samples(f))[,colnames(X)[terms],drop=FALSE])
+  expected <- drop(X[,terms,drop=FALSE] %*% coefficients)
+  summary <- summary(f)$estimates
+  label <- paste0("h:g[",cells$h,":",cells$g,"]")
+  expect_equal(summary$mean[match(label,summary$parameter)],unname(expected))
+})
+
+test_that("a conditioning event and a prediction grid can be selected independently", {
+  d <- .toy()
+  laws <- list("x:g"=prior_factor("mnormal", list(0,.35),contrast="orthonormal"))
+  f <- RoBSA(Surv(time,status)~x:g,d,rescale_data=TRUE,priors=laws,distributions="exp-aft",
+             seed=15L,chains=1,sample=250L,burnin=100L,adapt=500L,autofit=FALSE,convergence_checks=NULL)
+  expect_identical(f$plan$design$contrast[["g"]],"orthonormal")
+  grid <- data.frame(x=c(.3,.5),g=c("A","B"))
+  z <- predict(f,1,new_data=grid,predictor="x:g",conditional=TRUE,summarize=FALSE)
+  expect_identical(unique(z$rows$model),2L)
+  expect_equal(z$values,predict(f,1,new_data=grid,conditional="x:g",summarize=FALSE)$values)
+  expected <- predict(f,1,new_data=grid,averaged=FALSE)[["2"]]
+  expect_equal(predict(f,1,new_data=grid,conditional="x:g")$mean,expected$mean)
+  expect_equal(nrow(predict(f,1,predictor="x:g",conditional=TRUE)),2L)
+  expect_equal(nrow(predict(f,1,predictor="g",conditional="x:g",covariates_data=grid["x"])),4L)
+  g <- .toy_fit()
+  xgrid <- data.frame(x=c(1,.5),g="A")
+  with_x <- predict(g,1,new_data=xgrid,predictor="x",conditional=TRUE)
+  with_cov <- predict(g,1,predictor="x",conditional=TRUE,covariates_data=xgrid["x"])
+  expect_equal(with_x$mean,with_cov$mean)
+  expect_gt(diff(with_x$mean)^2,0)
+  expect_error(predict(g,1,conditional="missing"),class="RoBSA_input_error")
+  expect_equal(nrow(plot_survival(f,predictor="g",conditional="x:g",
+                                 samples=100L,plot_type="data")$grid),2L)
+})
+
+test_that("likelihood and hazard domains are checked before evaluation", {
+  expect_error(exp_aft_hazard(-5,0),class="RoBSA_input_error")
+  expect_error(weibull_aft_log_hazard(-5,0,2),class="RoBSA_input_error")
+  expect_error(exp_aft_hazard(1:3,1:2),class="RoBSA_input_error")
+  expect_error(weibull_aft_hazard(1:2,1,1:3),class="RoBSA_input_error")
+  expect_equal(weibull_aft_hazard(Inf,0,c(.5,1,2)),c(0,1,Inf))
+  expect_equal(lnorm_aft_hazard(c(0,Inf),0,.4),c(0,0))
+  expect_equal(llogis_aft_hazard(Inf,0,c(.5,2)),c(0,0))
+  expect_equal(gamma_aft_hazard(Inf,c(-.5,.5),3),exp(c(.5,-.5)))
+  expect_equal(gamma_aft_log_hazard(Inf,2,.75),-2)
+  expect_error(.Call(C_aft_log,1,0,1,1L,4L,0),"observation code")
+  expect_error(.Call(C_aft_log,1,0,-1,1L,1L,0),"positive finite auxiliary")
+  expect_error(.Call(C_aft_log,-1,0,1,1L,1L,0),"Invalid survival times")
+  expect_error(.Call(C_aft_log,1,0,1,1L,3L,.5),"interval bounds")
+  expect_error(.score(1,0,1,"gamma-aft",3L,.5),class="RoBSA_score_error")
+  expect_equal(nrow(check_setup(Surv(t,s)~x,data.frame(t=1,s=1,x=0))),10L)
+})
+
+test_that("plotting a rare auxiliary renormalizes log mass within its own family", {
+  z <- RoBSA(Surv(time,status)~1,.toy(),distributions=c("exp-aft","weibull-aft"),
+             priors=list(intercept=list("exp-aft"=prior("point",list(0)),
+                                        "weibull-aft"=prior("point",list(50))),
+                         aux=list("weibull-aft"=prior("point",list(5)))))
+  expect_equal(z$table$post_prob[2],0)
+  expect_error(prepare_survival_plot(z,type=c("trace","hazard")),class="RoBSA_input_error")
+  expect_equal(plot_models(z,"aux",plot_type="data")$data$probability,1)
+  expect_equal(summary(z)$estimates$mean[3],5)
+  if (requireNamespace("ggplot2",quietly=TRUE)) {
+    for (panel in list(plot_models(z,"aux",plot_type="data"),plot(z,"intercept",plot_type="data"),
+                       plot_survival(z,plot_type="data",samples=NULL))) {
+      expect_gt(length(ggplot2::ggplot_build(draw_survival_plot(panel,"ggplot"))$data),0L)
+    }
+  }
+})
+
+test_that("new diagnostic limits reassess retained draws and restore successful evidence", {
+  f <- RoBSA(Surv(time,status)~1,.toy(),distributions=c("exp-aft","lnorm-aft"),
+             priors=list(intercept=list("exp-aft"=prior("point",list(0)))),
+             chains=1,sample=150L,burnin=50L,adapt=500L,seed=9L,
+             autofit=FALSE,convergence_checks=NULL)
+  strict <- set_convergence_checks(min_ESS=1e9,remove_failed=TRUE)
+  expect_warning(restricted <- update(f,convergence_checks=strict),class="RoBSA_convergence_warning")
+  expect_identical(restricted$table$status,c("exact","failed"))
+  expect_equal(restricted$table$effective_prior,c(1,0))
+  expect_equal(restricted$table$post_prob,c(1,0))
+  restored <- update(restricted,refit_failed=FALSE,convergence_checks=NULL)
+  expect_identical(restored$table,f$table)
+  expect_identical(restored$components[[2]]$fit,f$components[[2]]$fit)
+  expect_error(update(f,sample=300L),class="RoBSA_input_error")
+})
+
+test_that("disjoint formula additions preserve the union for subsequent families", {
+  f <- RoBSA(Surv(time,status)~x,.toy(),distributions="exp-aft",test_predictors=FALSE,
+             rescale_data=TRUE,chains=1,sample=150L,adapt=500L,burnin=100L,
+             seed=21L,autofit=FALSE,convergence_checks=NULL)
+  g <- update(f,distribution="weibull-aft",formula=Surv(time,status)~g)
+  z <- update(g,distribution="lnorm-aft")
+  expect_equal(z$table[["include:x"]],c(TRUE,FALSE,TRUE))
+  expect_equal(z$table[["include:g"]],c(FALSE,TRUE,TRUE))
+  laws <- list(intercept=list("exp-aft"=prior("point",list(0)),"weibull-aft"=prior("point",list(.1))),
+               aux=list("weibull-aft"=prior("point",list(1))),
+               x=list(null=prior("point",list(.25),prior_weights=2),alt=prior("point",list(.7))))
+  a <- RoBSA(Surv(time,status)~x,.toy(),distributions="exp-aft",priors=laws,rescale_data=TRUE)
+  b <- update(a,distribution="weibull-aft",test_predictors="x")
+  expect_identical(b$table$status,rep("exact",4L))
+  expect_equal(b$table$prior_prob,c(2,1,2,1)/6)
+  expect_equal(b$plan$models[[3]]$priors$mu_x,laws$x$null)
+})
+
+test_that("historical calibration validates uncertainty and returns proper predictive laws", {
+  skip_if_not_installed("flexsurv")
+  d <- .toy()
+  no_cov <- flexsurv::flexsurvreg(Surv(time,status)~1,data=d,dist="exp",hessian=FALSE)
+  expect_error(extract_flexsurv(no_cov),class="RoBSA_input_error")
+  historical <- list(d,transform(d,time=1.2*time),transform(d,time=.8*time))
+  fitted <- calibrate_meta_analytic(historical,distributions=c("exp-aft","lnorm-aft"),
+    chains=1L,sample=300L,adapt=500L,burnin=100L,seed=5L)
+  expect_identical(fitted$intercept[["exp-aft"]]$distribution,"normal")
+  expect_identical(fitted$intercept[["lnorm-aft"]]$distribution,"normal")
+  expect_null(fitted$aux[["exp-aft"]])
+  expect_identical(fitted$aux[["lnorm-aft"]]$distribution,"lognormal")
+})
