@@ -3,14 +3,19 @@
 \alias{draw_survival_plot}
 \alias{plot.RoBSA}
 \alias{plot_models}
+\alias{plot_models.RoBSA}
 \alias{plot_prediction}
 \alias{plot_survival}
 \alias{plot_hazard}
 \alias{plot_density}
 \alias{diagnostics}
+\alias{diagnostics.RoBSA}
 \alias{diagnostics_density}
+\alias{diagnostics_density.RoBSA}
 \alias{diagnostics_trace}
+\alias{diagnostics_trace.RoBSA}
 \alias{diagnostics_autocorrelation}
+\alias{diagnostics_autocorrelation.RoBSA}
 \title{Prepare and render survival or diagnostic plots}
 \description{
 Plot preparation returns a serializable table. Base and ggplot2
@@ -29,7 +34,7 @@ draw_survival_plot(panel, plot_type = "base", ...)
 \method{plot}{RoBSA}(x, parameter = NULL, conditional = FALSE, plot_type = "base",
   prior = FALSE, ...)
 
-plot_models(x, parameter = NULL, conditional = FALSE, plot_type = "base",
+\method{plot_models}{RoBSA}(x, parameter = NULL, conditional = FALSE, plot_type = "base",
   order = "decreasing", order_by = "model", ...)
 
 plot_prediction(x, type = "survival", time_range = NULL, new_data = NULL,
@@ -40,12 +45,12 @@ plot_survival(x, ...)
 plot_hazard(x, ...)
 plot_density(x, ...)
 
-diagnostics(fit, parameter = NULL, type = "trace", plot_type = "base",
+\method{diagnostics}{RoBSA}(fit, parameter = NULL, type = "trace", plot_type = "base",
   show_models = NULL, lags = 30L, ...)
 
-diagnostics_trace(fit, parameter = NULL, ...)
-diagnostics_density(fit, parameter = NULL, ...)
-diagnostics_autocorrelation(fit, parameter = NULL, ...)
+\method{diagnostics_trace}{RoBSA}(fit, parameter = NULL, ...)
+\method{diagnostics_density}{RoBSA}(fit, parameter = NULL, ...)
+\method{diagnostics_autocorrelation}{RoBSA}(fit, parameter = NULL, ...)
 }
 \arguments{
 \item{x,fit}{A \code{\link{RoBSA}} fit retaining samples.}

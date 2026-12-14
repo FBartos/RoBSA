@@ -60,7 +60,7 @@ plot.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",prior
   draw_survival_plot(panel,plot_type,...)
 }
 
-plot_models <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",
+plot_models.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",
                         order="decreasing",order_by="model",...) {
   panel <- prepare_survival_plot(x,"models",parameter,conditional,order=order,order_by=order_by)
   draw_survival_plot(panel,plot_type,...)
@@ -81,7 +81,7 @@ plot_survival <- function(x,...) plot_prediction(x,"survival",...)
 plot_density <- function(x,...) plot_prediction(x,"density",...)
 plot_hazard <- function(x,...) plot_prediction(x,"hazard",...)
 
-diagnostics <- function(fit,parameter=NULL,type="trace",plot_type="base",show_models=NULL,lags=30L,...) {
+diagnostics.RoBSA <- function(fit,parameter=NULL,type="trace",plot_type="base",show_models=NULL,lags=30L,...) {
   if (!is.character(type) || length(type)!=1L || !type %in% c("trace","density","autocorrelation")) {
     .fail("Specify a trace, density or autocorrelation diagnostic.")
   }
@@ -89,6 +89,6 @@ diagnostics <- function(fit,parameter=NULL,type="trace",plot_type="base",show_mo
   draw_survival_plot(panel,plot_type,...)
 }
 
-diagnostics_trace <- function(fit,parameter=NULL,...) diagnostics(fit,parameter,"trace",...)
-diagnostics_density <- function(fit,parameter=NULL,...) diagnostics(fit,parameter,"density",...)
-diagnostics_autocorrelation <- function(fit,parameter=NULL,...) diagnostics(fit,parameter,"autocorrelation",...)
+diagnostics_trace.RoBSA <- function(fit,parameter=NULL,...) diagnostics(fit,parameter,"trace",...)
+diagnostics_density.RoBSA <- function(fit,parameter=NULL,...) diagnostics(fit,parameter,"density",...)
+diagnostics_autocorrelation.RoBSA <- function(fit,parameter=NULL,...) diagnostics(fit,parameter,"autocorrelation",...)
