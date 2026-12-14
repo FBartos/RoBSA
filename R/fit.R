@@ -131,18 +131,19 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   model <- plan$models[[i]]
   if (!control$silent) message(sprintf("Fitting model %d of %d.",i,length(plan$models)))
   stage <- "likelihood"
-  tryCatch({
+  sampled <- tryCatch({
     if (all(vapply(model$priors,function(law) law$distribution=="point",TRUE))) {
       return(.exact_component(model,plan$grid$family[i],plan$outcomes))
     }
     stage <- "sampling"
-    sampled <- .sample_component(model,i,control)
-    .assess_sample(sampled, i, control)
+    .sample_component(model,i,control)
   }, error=function(e) {
     message <- sprintf("Model %d failed during %s. %s",i,stage,conditionMessage(e))
     .warn(message,"RoBSA_component_warning",model=i,stage=stage)
     list(status="failed",stage=stage,issue=message,logml=NA_real_)
   })
+  if (identical(sampled$status,"failed")) return(sampled)
+  .assess_sample(sampled,i,control)
 }
 
 # A change of final diagnostic thresholds can change acceptance without

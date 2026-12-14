@@ -54,10 +54,10 @@
   x/sum(x)
 }
 
-.plan <- function(formula, data, priors, tests, families, weights, defaults, scale) {
+.plan <- function(formula, data, priors, tests, families, weights, defaults, scale, inherited=NULL) {
   families <- .check_families(families)
   outcomes <- .outcomes(formula,data)
-  plan <- .term_plan(formula,data,priors,tests,defaults,.flag(scale,"rescale_data"))
+  plan <- .term_plan(formula,data,priors,tests,defaults,.flag(scale,"rescale_data"),inherited)
   plan$outcomes <- outcomes
   plan$grid <- .model_grid(plan,families,weights)
   # Keep explicitly supplied future family laws when adding to an
@@ -104,24 +104,57 @@
   tab
 }
 
+# R orders the axes of a product by first appearance in the formula.
+# Rebuilding the formula from main effects first can rename h:g as g:h
+# and permute the coefficients of an already fitted term. Retain the
+# existing design whenever it covers the new terms. Otherwise construct
+# a union respecting the declared axis order of every interaction.
+.union_design <- function(old, extra, keys) {
+  current <- old$design
+  added <- extra$design
+  overlap <- intersect(names(current$contrast),names(added$contrast))
+  if (any(current$contrast[overlap]!=added$contrast[overlap])) {
+    .fail("Additional models must use the same factor coding.", "RoBSA_contrast_error")
+  }
+  if (all(keys %in% current$terms)) return(current)
+  if (all(keys %in% added$terms)) return(added)
+  contrast <- c(current$contrast,added$contrast[setdiff(names(added$contrast),overlap)])
+  variables <- union(current$variables,added$variables)
+
+  # Each term is an ordered list of named variables in the checked
+  # formula language. An axis can enter when no term needs another first.
+  interaction <- setdiff(keys,variables)
+  products <- strsplit(interaction,":",fixed=TRUE)
+  order <- character()
+  while (length(variables)) {
+    blocked <- unlist(lapply(products,function(x) x[-1L]),use.names=FALSE)
+    first <- setdiff(variables,blocked)
+    if (!length(first)) {
+      .fail("Interaction axes have contradictory orders. Use a consistent variable order across formulas.")
+    }
+    order <- c(order,first)
+    variables <- setdiff(variables,first)
+    products <- lapply(products,setdiff,y=first)
+  }
+  # Declare the order, then remove any main effects that are absent.
+  rhs <- stats::reformulate(c(order,interaction))
+  absent <- setdiff(order,keys)
+  if (length(absent)) rhs[[2L]] <- call("-",rhs[[2L]],stats::reformulate(absent)[[2L]])
+  BayesTools::bt_design(rhs,old$data,scale=old$scale,
+                        contrast=if (length(contrast)) contrast else "treatment")
+}
+
 # Existing components retain their original likelihood declarations.
 # A new predictor is absent from earlier components, so its contribution
 # is the structural zero. Different coordinate systems cannot be joined.
 .append_plan <- function(old, extra) {
   if (!identical(old$outcomes,extra$outcomes)) .fail("Additional models must use the same observed outcomes.")
   keys <- union(names(old$choices),names(extra$choices))
-  design <- old$design
-  if (length(keys)) {
-    contrast <- old$design$contrast
-    added <- extra$design$contrast
-    contrast <- c(contrast,added[setdiff(names(added),names(contrast))])
-    design <- BayesTools::bt_design(stats::reformulate(keys),old$data,scale=old$scale,
-                                   contrast=if (length(contrast)) contrast else "treatment")
-  }
+  design <- .union_design(old,extra,keys)
   for (part in list(old,extra)) {
     ids <- part$design$ids
-    if (!all(ids %in% design$ids) || !identical(unname(design$matrix[,ids,drop=FALSE]),
-                                                unname(part$design$matrix))) {
+    if (!all(ids %in% design$ids) || !isTRUE(all.equal(unname(design$matrix[,ids,drop=FALSE]),
+      unname(part$design$matrix),tolerance=16*.Machine$double.eps))) {
       .fail("Additional models must use the same predictor scaling and factor coding.")
     }
   }

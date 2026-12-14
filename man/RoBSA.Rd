@@ -79,7 +79,25 @@ prior weights of the chosen null or alternative of each tested term.
 For reweighting, one per existing model. Specify at least one positive
 weight. Zero disables a model.}
 \item{prior_beta_null,prior_beta_alt,prior_factor_null,prior_factor_alt}{
-Default scalar and factor laws under the two hypotheses.}
+Default scalar and factor laws under the two hypotheses.
+A main effect owns its factor coding. In the absence of a main effect,
+an explicit factor law for an interaction declares the coding for each
+unassigned factor in that product. Both sides of an explicitly specified
+comparison, and every explicit term using the same factor, must agree.
+A zero spike places no restriction on the basis. Conflicting declarations
+raise \code{RoBSA_contrast_error}.
+
+The \code{prior_factor_alt} and \code{prior_factor_null} arguments are
+templates for terms or hypotheses without their own laws. The alternative
+template supplies the default factor coding when no other law declares
+it. A zero-centered, untruncated Normal template, including a user-supplied
+one, assigns the specified SD and prior weight to the resulting fitted
+coordinates. For example, with an orthonormal main effect for g and a
+treatment-coded main effect for h, the default interaction uses products
+of those two bases. Its coefficients have the template's Normal law.
+Changing coding can change the implied covariance of level effects.
+For an explicit law on a mixed product, supply a scalar prior without
+a contrast. Other incompatible templates raise a contrast error.}
 \item{prior_intercept,prior_aux}{Family-specific defaults. Intercepts
 measure log time scale. The auxiliary is shape, except for log-normal
 models where it is the log-time SD. The exponential has none.}
@@ -106,7 +124,9 @@ between model sampling attempts and extensions.}
 on backend errors and maximum extensions per model.}
 \item{save}{Use \code{"all"} to keep draws, diagnostics and bridge results.
 Use \code{"min"} for a summary-only record.}
-\item{seed}{Optional nonnegative integer for reproducible per-model sampling.}
+\item{seed}{Optional nonnegative integer for reproducible per-model sampling.
+As with other sampling settings, changing the seed in \code{update} requires
+a new component or a retry.}
 \item{silent}{Suppress progress messages. Diagnostic warnings remain visible.}
 \item{rescale_data}{Center continuous predictors and divide by their sample SD
 before fitting. The same transformation is used for prediction.}
@@ -128,6 +148,11 @@ Later additions without a formula use the union of the existing predictors.
 Changing diagnostic limits in \code{update} reassesses the retained draws.
 Sampling settings apply only to new components or retries. Use
 \code{RoBSA()} to fit an existing successful ensemble with new budgets.
+Term labels follow the order returned by R's formula terms. For example,
+\code{~ x:g + z:g} yields labels \code{x:g} and \code{g:z}.
+An addition must admit a consistent order of axes across all interactions.
+Existing axes retain their fitted coding. A failed component is retried
+when requested and still rejected under the new diagnostic thresholds.
 The stored model table identifies \code{exact}, \code{sampled},
 \code{excluded} and \code{failed} states. The latter preserves the stage
 and reason for failure. Inspect them before excluding a model. Earlier

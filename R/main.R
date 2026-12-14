@@ -48,9 +48,13 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
   add <- !is.null(distribution)
   if (add) {
     if (is.null(formula)) formula <- plan$formula
+    if (!inherits(formula,"formula") || length(formula)!=3L) {
+      .fail("Use a two-sided survival formula when adding a model.")
+    }
     if (is.null(model_weights)) model_weights <- rep(1,length(distribution))
     if (is.null(priors)) {
-      keys <- attr(stats::terms(formula,data=plan$data),"term.labels")
+      frame <- tryCatch(stats::terms(formula,data=plan$data),error=function(e) .fail(conditionMessage(e)))
+      keys <- attr(frame,"term.labels")
       active <- intersect(keys,names(plan$choices))
       # Retain both declared hypotheses for an existing test. A nonzero
       # or continuous null must not be silently replaced by the zero spike.
@@ -63,7 +67,7 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
       priors$aux <- plan$aux
     }
     extra <- .plan(formula,plan$data,priors,test_predictors,distribution,
-                   model_weights,plan$defaults,plan$scale)
+                   model_weights,plan$defaults,plan$scale,plan$design$contrast)
     plan <- .append_plan(plan,extra)
     components <- c(components,vector("list",length(extra$models)))
   } else {
@@ -81,7 +85,7 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
   # Fitting settings apply to new components or retries. Existing
   # draws retain their actual per-component settings. Do not silently
   # accept a request to resample a successful ensemble using update().
-  sampling <- c("chains","sample","burnin","adapt","thin","parallel","autofit","autofit_control")
+  sampling <- c("chains","sample","burnin","adapt","thin","parallel","autofit","autofit_control","seed")
   pending <- vapply(components,function(z) is.null(z) || z$status=="excluded" ||
     (refit_failed && z$status=="failed"),TRUE)
   if (!any(pending & is.finite(plan$grid$log_weight)) && any(names(changes) %in% sampling)) {
@@ -93,11 +97,21 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
       z$status <- if (is.null(z$fit) && is.null(z$values)) "excluded" else z$status
       if (is.null(z$logml)) z$logml <- NA_real_
       components[[i]] <- z
-    } else if (!is.null(z$fit) && (z$status=="sampled" || identical(z$stage,"convergence")) &&
-               ("convergence_checks" %in% names(changes) || !is.finite(object$plan$grid$log_weight[i])) &&
-               !(z$status=="failed" && any(names(changes) %in% sampling))) {
-      components[[i]] <- .assess_sample(z,i,control)
-    } else if (pending[i]) {
+      next
+    }
+    # Reuse a failed chain only when the new policy accepts it, or
+    # when the caller disabled retries. Re-enabling a component with
+    # unchanged diagnostics must follow the same retry rule.
+    revised <- "convergence_checks" %in% names(changes)
+    reactivated <- i<=length(object$components) && !is.finite(object$plan$grid$log_weight[i])
+    checkable <- !is.null(z$fit) && (z$status=="sampled" || identical(z$stage,"convergence"))
+    reassess <- checkable && (revised || reactivated)
+    if (reassess && pending[i]) {
+      fails <- isTRUE(control$convergence_checks$remove_failed) &&
+        length(.violations(z$diagnostics,control$convergence_checks))>0L
+      reassess <- !fails && !any(names(changes) %in% sampling)
+    }
+    if (reassess) components[[i]] <- .assess_sample(z,i,control) else if (pending[i]) {
       components[[i]] <- .fit_component(plan,i,control)
     }
   }

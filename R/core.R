@@ -133,7 +133,77 @@ get_default_prior_aux <- function() {
   data.frame(time=time, status=status, end=end)
 }
 
-.term_plan <- function(formula, data, priors, tests, defaults, scale) {
+# A contrast belongs to a factor axis, not to whichever coefficient is
+# visited last. A point at zero has identical effect in every basis.
+.contrast_law <- function(law) {
+  if (is.null(law$contrast) || (law$distribution=="point" && law$lower==0)) return(NULL)
+  law$contrast
+}
+
+.factor_choices <- function(initial, choices, priors, defaults, inherited) {
+  coding <- initial$contrast
+  if (!length(coding)) return(list(coding=coding,choices=choices))
+  axes <- lapply(initial$term_contrast[names(choices)], names)
+  main <- intersect(names(coding), names(choices))
+  # A main effect fixes its axis. In its absence all explicit priors
+  # sharing that factor must agree before the default is considered.
+  for (axis in names(coding)) {
+    terms <- names(axes)[vapply(axes,function(z) axis %in% z,TRUE)]
+    declared <- intersect(terms,names(priors))
+    direct <- unique(unlist(lapply(declared,function(term) {
+      law <- priors[[term]]
+      if (inherits(law,"bt_law")) .contrast_law(law) else lapply(law,.contrast_law)
+    }),use.names=FALSE))
+    if (axis %in% names(inherited)) {
+      direct <- unique(c(inherited[[axis]],direct))
+    } else if (axis %in% main) {
+      owner <- choices[[axis]]
+      basis <- .contrast_law(owner$alt)
+      if (is.null(basis)) basis <- .contrast_law(owner$null)
+      if (!is.null(basis)) direct <- unique(c(basis,direct))
+    }
+    if (length(direct)>1L) {
+      .fail(sprintf("Conflicting contrast declarations for factor '%s'. Use a single basis across its terms and hypotheses.",axis),
+            "RoBSA_contrast_error")
+    }
+    if (length(direct)) {
+      coding[axis] <- direct
+    } else {
+      # A zero alternative can still specify the preferred layout when
+      # no nonzero law constrains the axis. A default zero null cannot.
+      preferred <- unique(unlist(lapply(choices[declared],function(x) x$alt$contrast),
+                                 use.names=FALSE))
+      if (length(preferred)==1L) coding[axis] <- preferred else if (!is.null(defaults$alt$contrast)) {
+        coding[axis] <- defaults$alt$contrast
+      }
+    }
+  }
+
+  # An implicit isotropic Gaussian template applies to the already
+  # declared coefficient axes, including products of different bases.
+  # Do not silently reinterpret a supplied term law or a bounded prior.
+  for (term in names(choices)) {
+    if (!length(axes[[term]])) next
+    basis <- coding[axes[[term]]]
+    for (side in names(choices[[term]])) {
+      law <- choices[[term]][[side]]
+      contrast <- .contrast_law(law)
+      if (is.null(contrast) || all(contrast==basis)) next
+      supplied <- priors[[term]]
+      explicit <- !is.null(supplied) && (side=="alt" || !inherits(supplied,"bt_law"))
+      if (!explicit && law$distribution=="normal" && law$parameters$mean==0 &&
+          law$lower == -Inf && law$upper == Inf) {
+        choices[[term]][[side]] <- prior("normal",law$parameters,prior_weights=law$weight)
+      } else {
+        .fail(sprintf("The %s prior on '%s' conflicts with its factor coding.",side,term),
+              "RoBSA_contrast_error")
+      }
+    }
+  }
+  list(coding=coding,choices=choices)
+}
+
+.term_plan <- function(formula, data, priors, tests, defaults, scale, inherited) {
   frame <- tryCatch(stats::terms(formula, data=data), error=function(e) .fail(conditionMessage(e)))
   if (attr(frame,"intercept")!=1L) .fail("The AFT model requires an intercept.")
   rhs <- stats::formula(stats::delete.response(frame))
@@ -143,10 +213,16 @@ get_default_prior_aux <- function() {
   .named(priors, "priors", c(terms,"intercept","aux"))
   if (!is.null(priors) && !is.list(priors)) .fail("Use a named list for 'priors'.")
   for (field in c("intercept","aux")) {
-    if (!is.null(priors[[field]]) && !is.list(priors[[field]])) .fail("Name the priors by family.")
     .named(priors[[field]],field,.families)
     .named(defaults[[field]],field,.families)
-    if (field=="aux" && !is.null(priors[[field]][["exp-aft"]])) .fail("The exponential family has no auxiliary.")
+    for (declared in list(priors[[field]],defaults[[field]])) {
+      if (!is.null(declared) && !is.list(declared)) .fail("Name the priors by family.")
+      for (family in names(declared)) {
+        if (is.null(declared[[family]])) next
+        if (field=="aux" && family=="exp-aft") .fail("The exponential family has no auxiliary.")
+        .prior_for(declared,NULL,family,aux=field=="aux")
+      }
+    }
   }
   if (is.null(tests) || isTRUE(tests)) tests <- terms
   if (isFALSE(tests) || identical(tests,"")) tests <- character()
@@ -159,12 +235,9 @@ get_default_prior_aux <- function() {
     .warn("Unscaled predictor priors refer to the supplied units. Set 'rescale_data = TRUE' for standardized predictors.",
           "RoBSA_scaling_warning")
   }
-  coding <- initial$contrast
   choices <- setNames(vector("list",length(terms)),terms)
   for (term in terms) {
-    sources <- initial$variables[initial$columns[match(term,initial$terms),] > 0L]
-    factors <- intersect(sources,names(coding))
-    template <- if (length(factors)) defaults$factor else defaults$beta
+    template <- if (length(initial$term_contrast[[term]])) defaults$factor else defaults$beta
     entry <- priors[[term]]
     single <- is.null(entry) || inherits(entry,"bt_law")
     if (!single && (!is.list(entry) || length(entry)!=2L || !setequal(names(entry),c("alt","null")))) {
@@ -172,19 +245,14 @@ get_default_prior_aux <- function() {
     }
     alt <- if (is.null(entry)) template$alt else if (single) entry else entry$alt
     .check_law(alt,term)
-    # An interaction can be the sole declaration of a factor's coding.
-    # A main effect, when present, owns it. bt_regression verifies that
-    # every other prior on the same axis uses compatible coordinates.
-    if (length(factors)==1L && (term==factors || !factors %in% terms) && !is.null(alt$contrast)) {
-      coding[factors] <- alt$contrast
-    }
     choices[[term]] <- list(alt=alt)
     if (term %in% tests) {
       null <- if (single) template$null else entry$null
       choices[[term]]$null <- .check_law(null,term)
     } else if (!single) .fail(sprintf("The null prior for '%s' requires a tested term.",term))
   }
-  design <- if (identical(coding,initial$contrast)) initial else
-    BayesTools::bt_design(rhs,data,scale=scale,contrast=coding)
-  list(design=design, choices=choices, tests=tests)
+  resolved <- .factor_choices(initial,choices,priors,defaults$factor,inherited)
+  design <- if (identical(resolved$coding,initial$contrast)) initial else
+    BayesTools::bt_design(rhs,data,scale=scale,contrast=resolved$coding)
+  list(design=design, choices=resolved$choices, tests=tests)
 }
