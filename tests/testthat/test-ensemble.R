@@ -1,0 +1,154 @@
+test_that("competing families and events share a single population", {
+  fit <- .toy_fit()
+  tab <- as.data.frame(fit)
+  expect_equal(nrow(tab),8L)
+  expect_true(all(tab$status=="sampled"))
+  expect_equal(sum(tab$post_prob),1)
+  expect_equal(tab$post_prob,exp(tab$logml)/sum(exp(tab$logml)))
+  expect_equal(summary(fit)$inference$post_prob[1],sum(tab$post_prob[tab[["include:x"]]]))
+  all <- survival_samples(fit)
+  info <- BayesTools::bt_sample_info(all)
+  aux <- as.matrix(all)[,"aux"]
+  expect_identical(is.na(aux),tab$family[info$model]=="exp-aft")
+  expect_identical(BayesTools::bt_sample_masks(all)$defined[,"aux"],!is.na(aux))
+  x <- BayesTools::bt_samples(survival_samples(fit,"x"),"mu_x")
+  g <- BayesTools::bt_samples(survival_samples(fit,"g"),"mu_g")
+  expect_error(BayesTools::bt_join_samples(x,g),class="bt_incompatible_samples")
+  # Predict the first two study rows using the same joint occurrence
+  # for all calculations. A separate shuffle of the shape would fail.
+  grid <- .toy()[1:2,c("x","g")]
+  X <- BayesTools::bt_design_at(fit$plan$design,grid)
+  set.seed(102)
+  previous <- .Random.seed
+  z <- predict(fit,c(.1,2),new_data=grid,summarize=FALSE,samples=200L)
+  expect_identical(.Random.seed,previous)
+  expect_equal(dim(z$values),c(200L,4L))
+  reference <- t(vapply(seq_len(nrow(z$values)),function(j) {
+    id <- z$rows$model[j]
+    b <- as.matrix(fit$components[[id]]$fit$population)[z$rows$source[j],]
+    eta <- rep(drop(X %*% b[colnames(X)]),each=2)
+    if (tab$family[id]=="exp-aft") exp(-c(.1,2)*exp(-eta)) else
+      plnorm(c(.1,2),eta,b["aux"],lower.tail=FALSE)
+  },numeric(4)))
+  expect_equal(z$values,unname(reference),tolerance=1e-8)
+  for (type in c("survival","density","hazard")) {
+    all <- predict(fit,c(.1,2),type=type)
+    parts <- predict(fit,c(.1,2),type=type,averaged=FALSE)
+    expect_equal(all$mean,drop(vapply(parts,function(z) z$mean,numeric(2)) %*% tab$post_prob))
+  }
+  expect_s3_class(data.frame(summary(fit,conditional=TRUE)),"data.frame")
+  expect_identical(as.data.frame(fit),fit$table)
+  expect_identical(data.frame(fit,check.names=FALSE),fit$table)
+  copy <- unserialize(serialize(fit,NULL))
+  expect_equal(predict(copy,1),predict(fit,1))
+  expect_true(all(predict(fit,1,predictor="g",conditional=TRUE,summarize=FALSE)$rows$model %in%
+                    which(tab[["include:g"]])))
+})
+
+test_that("constant, failed and disabled model states are distinct", {
+  families <- c("exp-aft","gamma-aft","weibull-aft")
+  point <- prior("point",list(0))
+  fit <- RoBSA(Surv(time,status)~1,.toy(),distributions=families,distributions_weights=c(1,1,0),
+               priors=list(intercept=list("exp-aft"=point)),chains=1,adapt=500L,sample=4L,
+               burnin=100L,seed=12L,autofit=FALSE,convergence_checks=NULL) |>
+    suppressWarnings()
+  expect_identical(fit$table$status,c("exact","failed","excluded"))
+  expect_identical(fit$components[[2]]$stage,"evidence")
+  expect_true(all(is.na(fit$table$post_prob[1:2])))
+  expect_equal(fit$table$post_prob[3],0)
+  expect_error(summary(fit),class="RoBSA_evidence_error")
+  expect_error(predict(fit,1),class="RoBSA_evidence_error")
+  exact <- update(fit,model_weights=c(1,0,0))
+  expect_equal(exact$table$post_prob,c(1,0,0))
+  expect_equal(predict(exact,1)$mean,exp(-1))
+  expect_equal(summary(exact)$estimates$sd,0)
+  restored <- update(fit,sample=300L)
+  expect_identical(restored$table$status,c("exact","sampled","excluded"))
+  expect_equal(restored$table$post_prob[3],0)
+  expect_gt(restored$table$post_prob[1],0)
+  expect_gt(restored$table$post_prob[2],0)
+  expect_error(summary(structure(list(),class="RoBSA")),class="RoBSA_refit_required")
+})
+
+test_that("nonzero nulls and explicit model weights are retained through updates", {
+  laws <- list(x=list(null=prior("point",list(.2),prior_weights=3),
+                      alt=prior("point",list(.6))),intercept=list("exp-aft"=prior("point",list(0))))
+  fit <- RoBSA(Surv(time,status)~x,.toy(),distributions="exp-aft",rescale_data=TRUE,
+               priors=laws,autofit=FALSE)
+  expect_equal(fit$table$prior_prob,c(.75,.25))
+  expect_equal(summary(fit,conditional=TRUE)$conditional$mean[1],.6)
+  expect_equal(summary(fit)$estimates$mean[1],sum(fit$table$post_prob*c(.2,.6)))
+  # An intervening estimation-only addition must not erase the null
+  # prior or its prior weight for later tests of the same term.
+  added <- update(fit,distribution="exp-aft")
+  both <- update(added,distribution="exp-aft",test_predictors="x")
+  expect_equal(as.matrix(survival_samples(both))[,"mu_x"],c(.2,.6,.6,.2,.6))
+  expect_equal(both$table$prior_prob,c(3,1,1,3,1)/9)
+  compact <- update(fit,model_weights=c(1,2),save="min")
+  copy <- unserialize(serialize(compact,NULL))
+  expect_null(copy$population)
+  expect_null(copy$components)
+  expect_equal(copy$table$prior_prob,c(1/3,2/3))
+  expect_equal(summary(copy)$estimates,summary(update(fit,model_weights=c(1,2)))$estimates)
+  expect_error(survival_samples(copy),class="RoBSA_storage_error")
+  expect_error(diagnostics_trace(copy),class="RoBSA_storage_error")
+  expect_error(update(copy),class="RoBSA_storage_error")
+  expect_error(predict(copy,1),class="RoBSA_storage_error")
+  base <- RoBSA(Surv(time,status)~1,.toy(),distributions="exp-aft",rescale_data=TRUE,
+                prior_intercept=laws$intercept)
+  expanded <- update(base,distribution="exp-aft",formula=Surv(time,status)~x,
+                     priors=laws,test_predictors="x")
+  expect_equal(as.matrix(survival_samples(expanded))[,"mu_x"],c(0,.2,.6))
+  expect_equal(expanded$table$prior_prob,c(.2,.6,.2))
+  expect_error(update(base, distribution="exp-aft",formula=Surv(time,1-status)~1),
+               class="RoBSA_input_error")
+})
+
+test_that("undefined survival moments stay visible", {
+  p <- list(intercept=list("llogis-aft"=prior("point",list(0))),
+            aux=list("llogis-aft"=prior("point",list(.8))))
+  fit <- RoBSA(Surv(time,status)~1,.toy(),distributions="llogis-aft",priors=p)
+  expect_warning(z <- predict(fit,type="mean"),class="RoBSA_prediction_warning")
+  expect_equal(z$undefined_mass,1)
+  expect_true(is.na(z$mean))
+})
+
+test_that("interactions use the fitted basis and each term is tested once", {
+  d <- .toy()
+  d$g <- factor(rep(LETTERS[1:3],length.out=nrow(d)))
+  fit <- RoBSA(Surv(time,status)~x*g,d,rescale_data=TRUE,test_predictors="x:g",
+               distributions="exp-aft",prior_factor_alt=prior_factor("mnormal",list(0,.5),contrast="orthonormal"),
+               chains=2,sample=300L,burnin=100L,adapt=500L,autofit=FALSE,
+               seed=6L,convergence_checks=NULL)
+  expect_equal(nrow(fit$table),2L)
+  expect_equal(fit$table[["include:x:g"]],c(FALSE,TRUE))
+  tab <- summary(fit,conditional=TRUE)$conditional
+  expect_equal(sum(startsWith(tab$parameter,"x:g[")),3L)
+  expect_lt(abs(sum(tab$mean[startsWith(tab$parameter,"x:g[")])),1e-8)
+  expect_error(predict(fit,1,new_data=data.frame(x=1,g="Z")),class="bt_error")
+  expect_error(check_setup(Surv(time,status)~x,d,distributions_weights=rep(0,5),test_predictors=FALSE,rescale_data=TRUE),
+               class="RoBSA_input_error")
+})
+
+test_that("all panel types replay from ordinary data in either renderer", {
+  fit <- .toy_fit()
+  set.seed(16)
+  seed <- .Random.seed
+  panels <- list(plot(fit,"x",prior=TRUE,plot_type="data"),plot_models(fit,"g",plot_type="data"),
+    diagnostics_trace(fit,"x",plot_type="data"), diagnostics_autocorrelation(fit,"g",plot_type="data"),
+    diagnostics_density(fit,"intercept",plot_type="data"),
+    plot_survival(fit,predictor="g",plot_type="data",samples=120),
+    plot_hazard(fit,predictor="g",plot_type="data",samples=120),
+    plot_density(fit,predictor="g",plot_type="data",samples=120))
+  expect_identical(seed,.Random.seed)
+  rm(fit)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  for (panel in unserialize(serialize(panels,NULL))) {
+    expect_true(is.data.frame(panel$data) && nrow(panel$data)>0)
+    expect_identical(draw_survival_plot(panel),panel)
+    if (requireNamespace("ggplot2",quietly=TRUE)) {
+      expect_true(inherits(draw_survival_plot(panel,"ggplot"),"ggplot"))
+    }
+  }
+})

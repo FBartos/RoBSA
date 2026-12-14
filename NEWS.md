@@ -1,3 +1,11 @@
+## development version
+### changes
+- fit accelerated failure time models with the new BayesTools runtime and refit earlier analyses
+- handle left and interval censoring as well as right censoring
+- use joint weighted posterior draws for estimates and predictions
+- prepare survival, model and diagnostic plots for rendering in another session
+- report fit and evidence failures separately from excluded and constant models
+
 ## version 1.2.0
 ### changes
 - fit models directly with rjags and require JAGS 5 or later (seeded draws differ from earlier versions)

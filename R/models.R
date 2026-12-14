@@ -1,0 +1,183 @@
+# Resolve names and hypothesis labels once, before compiling a model.
+# The same grid indexes prior odds, evidence, samples and predictions.
+.model_grid <- function(plan, families, weights) {
+  if (!is.numeric(weights) || !is.null(dim(weights)) || length(weights)!=length(families) ||
+      any(!is.finite(weights) | weights<0) || !any(weights>0)) {
+    .fail("Supply one nonnegative finite weight per family, with positive total mass.")
+  }
+  if (!is.null(names(weights))) {
+    .named(weights,"distributions_weights",families)
+    weights <- weights[families]
+  }
+  size <- length(families)*2^length(plan$tests)
+  if (size>100000) .fail("The grid exceeds 100000 models. Specify fewer 'test_predictors'.")
+  if (size>50) .warn(sprintf("%d models were requested. Narrow 'test_predictors' to reduce the grid.",size))
+  n <- as.integer(size)
+  family <- rep(families, length.out=n)
+  terms <- names(plan$choices)
+  included <- matrix(TRUE,n,length(terms),dimnames=list(NULL,terms))
+  log_weight <- log(rep(unname(weights), length.out=n))
+  index <- (seq_len(n)-1L) %/% length(families)
+  for (j in seq_along(plan$tests)) {
+    key <- plan$tests[j]
+    on <- (index %/% 2^(j-1L)) %% 2L == 1
+    included[,key] <- on
+    law <- plan$choices[[key]]
+    log_weight <- log_weight + log(ifelse(on,law$alt$weight,law$null$weight))
+  }
+  list(family=family, included=included, log_weight=log_weight)
+}
+
+.priors_for <- function(plan, i) {
+  family <- plan$grid$family[i]
+  priors <- list(intercept=plan$intercept[[family]])
+  for (term in names(plan$choices)) {
+    side <- if (plan$grid$included[i,term]) "alt" else "null"
+    priors[[term]] <- plan$choices[[term]][[side]]
+  }
+  if (family!="exp-aft") priors$aux <- plan$aux[[family]]
+  priors
+}
+
+.model <- function(plan, i) {
+  family <- plan$grid$family[i]
+  aux <- if (family=="exp-aft") "1" else "aux"
+  observation <- sprintf("for(i in 1:N){ time[i] ~ drobsa_aft(eta[i], %s, family, status[i], end[i]) }",aux)
+  data <- c(as.list(plan$outcomes),list(family=match(family,.families)))
+  model <- BayesTools::bt_regression(plan$design,observation,data,.priors_for(plan,i))
+  BayesTools::bt_model_modules(model,"RoBSA")
+}
+
+.weights <- function(log_weights) {
+  x <- exp(log_weights-max(log_weights))
+  if (any(is.finite(log_weights) & x==0)) .fail("The range of model prior weights exceeds numerical precision.")
+  x/sum(x)
+}
+
+.plan <- function(formula, data, priors, tests, families, weights, defaults, scale, inherited=NULL) {
+  families <- .check_families(families)
+  outcomes <- .outcomes(formula,data)
+  plan <- .term_plan(formula,data,priors,tests,defaults,.flag(scale,"rescale_data"),inherited)
+  plan$outcomes <- outcomes
+  plan$grid <- .model_grid(plan,families,weights)
+  # Keep explicitly supplied future family laws when adding to an
+  # ensemble. Resolving the current families must not erase them.
+  plan$intercept <- priors[["intercept"]]
+  plan$aux <- priors[["aux"]]
+  if (is.null(plan$intercept)) plan$intercept <- list()
+  if (is.null(plan$aux)) plan$aux <- list()
+  for (family in families) {
+    plan$intercept[[family]] <- .prior_for(priors[["intercept"]],defaults$intercept,family)
+    if (family!="exp-aft") {
+      plan$aux[[family]] <- .prior_for(priors[["aux"]],defaults$aux,family,TRUE)
+    }
+  }
+  # Validate both sides of each term's declarations even if its family
+  # has zero mass. A misspelled or structurally invalid prior is an input
+  # error and must never be treated as a failed numerical fit.
+  plan$models <- lapply(seq_along(plan$grid$family),function(i) .model(plan,i))
+  environment(formula) <- baseenv()
+  plan$formula <- formula
+  plan$data <- data
+  plan$defaults <- defaults
+  plan$scale <- scale
+  plan
+}
+
+# Whole-model events are separate from atom membership. A nonzero
+# point null is still the declared null, never an included coefficient.
+.events <- function(grid) {
+  families <- unique(grid$family)
+  by_family <- outer(grid$family,families,"==")
+  colnames(by_family) <- paste0("family:",families)
+  cbind(grid$included,by_family)
+}
+
+.grid_table <- function(grid) {
+  tab <- data.frame(model=seq_along(grid$family), family=grid$family,
+                    prior_prob=.weights(grid$log_weight))
+  labels <- grid$included
+  if (ncol(labels)) {
+    colnames(labels) <- paste0("include:",colnames(labels))
+    tab <- cbind(tab,as.data.frame(labels,check.names=FALSE))
+  }
+  tab
+}
+
+# R orders the axes of a product by first appearance in the formula.
+# Rebuilding the formula from main effects first can rename h:g as g:h
+# and permute the coefficients of an already fitted term. Retain the
+# existing design whenever it covers the new terms. Otherwise construct
+# a union respecting the declared axis order of every interaction.
+.union_design <- function(old, extra, keys) {
+  current <- old$design
+  added <- extra$design
+  overlap <- intersect(names(current$contrast),names(added$contrast))
+  if (any(current$contrast[overlap]!=added$contrast[overlap])) {
+    .fail("Additional models must use the same factor coding.", "RoBSA_contrast_error")
+  }
+  if (all(keys %in% current$terms)) return(current)
+  if (all(keys %in% added$terms)) return(added)
+  contrast <- c(current$contrast,added$contrast[setdiff(names(added$contrast),overlap)])
+  variables <- union(current$variables,added$variables)
+
+  # Each term is an ordered list of named variables in the checked
+  # formula language. An axis can enter when no term needs another first.
+  interaction <- setdiff(keys,variables)
+  products <- strsplit(interaction,":",fixed=TRUE)
+  order <- character()
+  while (length(variables)) {
+    blocked <- unlist(lapply(products,function(x) x[-1L]),use.names=FALSE)
+    first <- setdiff(variables,blocked)
+    if (!length(first)) {
+      .fail("Interaction axes have contradictory orders. Use a consistent variable order across formulas.")
+    }
+    order <- c(order,first)
+    variables <- setdiff(variables,first)
+    products <- lapply(products,setdiff,y=first)
+  }
+  # Declare the order, then remove any main effects that are absent.
+  rhs <- stats::reformulate(c(order,interaction))
+  absent <- setdiff(order,keys)
+  if (length(absent)) rhs[[2L]] <- call("-",rhs[[2L]],stats::reformulate(absent)[[2L]])
+  BayesTools::bt_design(rhs,old$data,scale=old$scale,
+                        contrast=if (length(contrast)) contrast else "treatment")
+}
+
+# Existing components retain their original likelihood declarations.
+# A new predictor is absent from earlier components, so its contribution
+# is the structural zero. Different coordinate systems cannot be joined.
+.append_plan <- function(old, extra) {
+  if (!identical(old$outcomes,extra$outcomes)) .fail("Additional models must use the same observed outcomes.")
+  keys <- union(names(old$choices),names(extra$choices))
+  design <- .union_design(old,extra,keys)
+  for (part in list(old,extra)) {
+    ids <- part$design$ids
+    if (!all(ids %in% design$ids) || !isTRUE(all.equal(unname(design$matrix[,ids,drop=FALSE]),
+      unname(part$design$matrix),tolerance=16*.Machine$double.eps))) {
+      .fail("Additional models must use the same predictor scaling and factor coding.")
+    }
+  }
+  expand <- function(grid) {
+    out <- matrix(FALSE,nrow(grid$included),length(keys),dimnames=list(NULL,keys))
+    out[,colnames(grid$included)] <- grid$included
+    out
+  }
+  old$grid <- list(family=c(old$grid$family,extra$grid$family),
+                   included=rbind(expand(old$grid),expand(extra$grid)),
+                   log_weight=c(old$grid$log_weight,extra$grid$log_weight))
+  old$design <- design
+  old$models <- c(old$models,extra$models)
+  old$tests <- keys[vapply(keys,function(id) !all(old$grid$included[,id]),logical(1))]
+  for (term in names(extra$choices)) {
+    choice <- extra$choices[[term]]
+    if (is.null(choice$null)) choice$null <- old$choices[[term]]$null
+    old$choices[[term]] <- choice
+  }
+  old$intercept[names(extra$intercept)] <- extra$intercept
+  old$aux[names(extra$aux)] <- extra$aux
+  # Subsequent additions without a formula use the ensemble's union
+  # of predictors. Individual fits keep their original designs.
+  old$formula[[3L]] <- design$formula[[2L]]
+  old
+}
