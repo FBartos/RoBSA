@@ -157,7 +157,7 @@
 prepare_survival_plot <- function(x, type="posterior", parameter=NULL, conditional=FALSE, prior=FALSE,
                                   show_models=NULL,lags=30L,order="decreasing",order_by="model",
                                   time_range=NULL,new_data=NULL,predictor=NULL,covariates_data=NULL,
-                                  samples=10000L) {
+                                  samples=10000L,title=TRUE) {
   .require_fit(x,"plots")
   if (!is.character(type) || length(type)!=1L || !type %in%
       c("posterior","models","trace","density","autocorrelation","survival","hazard","event_density")) {
@@ -165,6 +165,7 @@ prepare_survival_plot <- function(x, type="posterior", parameter=NULL, condition
   }
   if (!type %in% c("survival","hazard","event_density")) .flag(conditional,"conditional")
   .flag(prior,"prior")
+  title <- .flag(title,"title")
   grid <- NULL
   if (type %in% c("trace","density","autocorrelation")) {
     data <- .diagnostic_data(x,parameter,type,show_models,lags)
@@ -187,5 +188,5 @@ prepare_survival_plot <- function(x, type="posterior", parameter=NULL, condition
   }
   if (is.null(data) || !nrow(data)) .fail("No defined sampled quantities are available for this plot.")
   if (any(!is.finite(data$x) | !is.finite(data$y))) .fail("Plot unavailable for nonfinite coordinates.")
-  structure(list(type=type,data=data,grid=grid),class="RoBSA_plot")
+  structure(list(type=type,data=data,grid=grid,title=title),class="RoBSA_plot")
 }

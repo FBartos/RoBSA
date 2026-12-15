@@ -89,11 +89,15 @@
           "RoBSA_prediction_warning")
   }
   attr(out,"grid") <- grid
+  attr(out,"data") <- grid
+  attr(out,"time") <- time
+  attr(out,"outcome") <- type
   out
 }
 
 predict.RoBSA <- function(object,time=NULL,new_data=NULL,predictor=NULL,covariates_data=NULL,
-                          type="survival",summarize=TRUE,averaged=TRUE,conditional=FALSE,
+                          type=c("survival","hazard","density","mean","sd"),
+                          summarize=TRUE,averaged=TRUE,conditional=FALSE,
                           samples=NULL,...) {
   .require_fit(object,"prediction")
   .check_evidence(object)
@@ -101,6 +105,7 @@ predict.RoBSA <- function(object,time=NULL,new_data=NULL,predictor=NULL,covariat
   .flag(summarize,"summarize")
   .flag(averaged,"averaged")
   event <- .prediction_event(object$plan,predictor,conditional)
+  if (identical(type, c("survival","hazard","density","mean","sd"))) type <- "survival"
   if (!is.character(type) || length(type)!=1L || !type %in% c("survival","hazard","density","mean","sd")) {
     .fail("Choose survival, hazard, density, mean or sd.")
   }

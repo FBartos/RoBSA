@@ -1,0 +1,234 @@
+test_that("prior_factor defaults to orthonormal contrasts with exact level and difference covariances", {
+  law <- prior_factor("mnormal", list(0, 1))
+  expect_identical(law$contrast, "orthonormal")
+  expect_identical(get_default_prior_factor_null()$contrast, "treatment")
+  expect_identical(get_default_prior_factor_alt()$contrast, "treatment")
+
+  for (k in 2:4) {
+    d <- data.frame(time = seq_len(k * 2) / 2, status = rep(1, k * 2),
+                    g = factor(rep(LETTERS[seq_len(k)], each = 2)))
+    plan <- RoBSA(Surv(time, status) ~ g, d, distributions = "exp-aft",
+                  priors = list(g = prior_factor("mnormal", list(0, 1))),
+                  only_priors = TRUE)
+    expect_identical(plan$design$contrast, c(g = "orthonormal"))
+    C <- plan$design$contrasts$g
+    cov_levels <- tcrossprod(C)
+    expect_equal(diag(cov_levels), rep((k - 1) / k, k), tolerance = 1e-12)
+    diff_vec <- C[1L, ] - C[2L, ]
+    expect_equal(sum(diff_vec^2), 2, tolerance = 1e-12)
+    expect_equal(C, contr.orthonormal(k), tolerance = 1e-12)
+  }
+
+  # Interactions inherit the orthonormal default basis consistently too.
+  d <- data.frame(time = seq_len(12) / 3, status = rep(1, 12),
+                  g = factor(rep(LETTERS[1:3], 4)), h = factor(rep(LETTERS[1:3], each = 4)))
+  plan_int <- RoBSA(Surv(time, status) ~ g:h, d, distributions = "exp-aft",
+                    priors = list("g:h" = prior_factor("mnormal", list(0, 1))),
+                    only_priors = TRUE)
+  expect_identical(plan_int$design$contrast, c(g = "orthonormal", h = "orthonormal"))
+  C_prod <- kronecker(contr.orthonormal(3), contr.orthonormal(3))
+  expect_equal(diag(tcrossprod(C_prod)), rep((2 / 3)^2, 9L), tolerance = 1e-12)
+})
+
+test_that("model numbering and positional model_weights follow formula order, not test_predictors order", {
+  d <- data.frame(time = c(.5, 1, .8, 1.2, .6, 1.4), status = c(1, 1, 1, 1, 1, 1),
+                  x = c(0, 1, 0, 1, 0, 1), z = c(0, 0, 1, 1, 0, 1))
+  laws <- list(
+    intercept = list("exp-aft" = prior("point", list(0))),
+    x = prior("point", list(.4)),
+    z = prior("point", list(-.6))
+  )
+  RoBSA.options_old <- RoBSA.options(check_scaling = FALSE)
+  on.exit(do.call(RoBSA.options, RoBSA.options_old), add = TRUE)
+
+  f_xz <- RoBSA(Surv(time, status) ~ x + z, d, distributions = "exp-aft",
+                priors = laws, test_predictors = c("x", "z"))
+  f_zx <- RoBSA(Surv(time, status) ~ x + z, d, distributions = "exp-aft",
+                priors = laws, test_predictors = c("z", "x"))
+
+  expect_identical(f_zx$table, f_xz$table)
+  expect_identical(f_zx$plan$grid$id, f_xz$plan$grid$id)
+  expect_identical(f_zx$table[["include:x"]], c(FALSE, TRUE, FALSE, TRUE))
+  expect_identical(f_zx$table[["include:z"]], c(FALSE, FALSE, TRUE, TRUE))
+
+  # Model 2 includes x (eta = 0.4), giving S(1 | x=1, z=1) = exp(-exp(-0.4)).
+  u_xz <- update(f_xz, model_weights = c(0, 1, 0, 0))
+  u_zx <- update(f_zx, model_weights = c(0, 1, 0, 0))
+  nd <- data.frame(x = 1, z = 1)
+  expected <- exp(-exp(-.4))
+  expect_equal(predict(u_xz, 1, new_data = nd)$mean, expected, tolerance = 1e-10)
+  expect_equal(predict(u_zx, 1, new_data = nd)$mean, expected, tolerance = 1e-10)
+
+  # Named model_weights resolve by component ID regardless of order.
+  named_w <- setNames(c(0, 0, 1, 0), rev(f_zx$plan$grid$id))
+  u_named <- update(f_zx, model_weights = named_w)
+  expect_equal(u_named$table$prior_prob, c(0, 1, 0, 0))
+  expect_error(update(f_zx, model_weights = setNames(c(1, 0, 0, 0), c("bad", f_zx$plan$grid$id[-1]))),
+               class = "RoBSA_input_error")
+})
+
+test_that("calibrate_meta_analytic applies prior_mu on the flexsurv log-rate coordinate", {
+  skip_if_not_installed("flexsurv")
+  d1 <- data.frame(time = rep(1, 6), status = rep(1, 6))
+  d2 <- data.frame(time = rep(1, 6), status = rep(1, 6))
+  # Each dataset has MLE log(rate) = 0 with se^2 = 1/6; fixed tau = 0.2 gives
+  # per-study variance 1/6 + 0.04 = 0.2066667. With prior_mu = Normal(1, 0.1),
+  # conjugate posterior mean on log-rate scale is +0.9117647 -> AFT intercept -0.9117647.
+  var_y <- 1 / 6 + 0.2^2
+  prec_post <- 2 / var_y + 1 / 0.1^2
+  expected_aft_mean <- -(1 / 0.1^2) / prec_post
+  expected_sd <- sqrt(1 / prec_post + 0.2^2)
+
+  cal <- calibrate_meta_analytic(
+    list(d1, d2),
+    distributions = "exp-aft",
+    prior_mu = prior("normal", list(1, 0.1)),
+    prior_tau = prior("point", list(0.2)),
+    chains = 2L, sample = 1500L, burnin = 300L, adapt = 500L, seed = 41L, silent = TRUE
+  )
+  expect_lt(abs(cal$intercept[["exp-aft"]]$parameters$mean - expected_aft_mean), 0.015)
+  expect_lt(abs(cal$intercept[["exp-aft"]]$parameters$sd - expected_sd), 0.015)
+})
+
+test_that("untested compulsory predictor weights are retained when extending an ensemble", {
+  d <- .toy()
+  laws <- list(
+    intercept = list("exp-aft" = prior("point", list(0))),
+    x = prior("point", list(.3), prior_weights = 4)
+  )
+  f <- RoBSA(Surv(time, status) ~ x, d, distributions = "exp-aft",
+             priors = laws, test_predictors = FALSE, rescale_data = TRUE)
+  expect_equal(f$plan$grid$log_weight, log(4))
+  ext <- update(f, distribution = "exp-aft", formula = Surv(time, status) ~ 1,
+                priors = list(intercept = laws$intercept))
+  expect_equal(ext$table$prior_prob, c(4, 1) / 5, tolerance = 1e-12)
+  rew <- update(ext, model_weights = c(1, 3))
+  expect_equal(rew$table$prior_prob, c(1, 3) / 4, tolerance = 1e-12)
+})
+
+test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots and JASP route work", {
+  expect_identical(contr.orthonormal, BayesTools::contr.orthonormal)
+  expect_identical(contr.meandif, BayesTools::contr.meandif)
+  expect_identical(contr.independent, BayesTools::contr.independent)
+
+  p0 <- prior_none(prior_weights = 2)
+  expect_s3_class(p0, "bt_law")
+  expect_equal(p0$weight, 2)
+  expect_error(prior_none(0), class = "RoBSA_input_error")
+
+  d <- .toy()
+  expect_error(check_setup(Surv(time, status) ~ 1, d, distributions = "exp-aft",
+                           prior_intercept = list("exp-aft" = prior_none()), silent = TRUE),
+               class = "RoBSA_input_error")
+
+  # prior_none works as a tested predictor null with its weight preserved.
+  setup_out <- utils::capture.output(
+    grid <- check_setup(Surv(time, status) ~ x, d, distributions = "exp-aft",
+                        priors = list(x = list(null = prior_none(3), alt = prior("point", list(.2)))),
+                        rescale_data = TRUE, silent = FALSE)
+  )
+  expect_true(any(grepl("Robust Bayesian survival analysis", setup_out)))
+  expect_equal(grid$prior_prob, c(3, 1) / 4)
+  expect_silent(check_setup(Surv(time, status) ~ x, d, distributions = "exp-aft",
+                            rescale_data = TRUE, silent = TRUE))
+
+  af <- set_autofit_control(check_indicators = TRUE, max_time = list(time = 1, unit = "weeks"))
+  expect_true(af$check_indicators)
+  cc <- set_convergence_checks(check_indicators = TRUE, balance_probability = FALSE)
+  expect_true(cc$check_indicators)
+  expect_false(cc$balance_probability)
+  expect_error(set_autofit_control(check_indicators = 1), class = "RoBSA_input_error")
+  expect_error(set_convergence_checks(balance_probability = "yes"), class = "RoBSA_input_error")
+
+  # Exact fit with is_JASP = FALSE (and TRUE without JASP progress bar hooks attached).
+  f <- RoBSA(Surv(time, status) ~ x, d, distributions = "exp-aft",
+             priors = list(intercept = list("exp-aft" = prior("point", list(0))),
+                           x = list(null = prior_none(2), alt = prior("point", list(.5)))),
+             rescale_data = TRUE, is_JASP = TRUE)
+  expect_null(check_RoBSA(f))
+  expect_equal(names(stats::coef(f)), "mu_x")
+
+  # Summary abbreviations, parameters = TRUE, short_name, remove_spike_0, aliases.
+  s <- summary(f, type = "e", conditional = TRUE, parameters = TRUE)
+  expect_true(all(c("components_distributions", "components", "estimates", "conditional",
+                    "estimates_conditional", "estimates_intercept", "estimates_aux") %in% names(s)))
+  expect_equal(nrow(s$estimates_intercept), 1L)
+  expect_equal(nrow(s$estimates_aux), 0L)
+  expect_equal(as.data.frame(summary(f, type = "m")), f$table)
+  m_short <- summary(f, type = "m", parameters = TRUE, short_name = TRUE, remove_spike_0 = TRUE)
+  expect_true(all(c("Intercept", "Auxiliary", "prior:x") %in% names(m_short)))
+  expect_identical(m_short[["prior:x"]][1L], "None")
+
+  # update.RoBSA explicit prior defaults & positional controls.
+  f2 <- update(f, distribution = "lnorm-aft",
+               prior_intercept = list("lnorm-aft" = prior("point", list(0))),
+               prior_aux = list("lnorm-aft" = prior("point", list(1))),
+               is_JASP = FALSE)
+  expect_equal(nrow(f2$table), 3L)
+
+  # check_RoBSA emits and returns warnings when convergence checks fail.
+  strict <- set_convergence_checks(min_ESS = 1e9, remove_failed = FALSE)
+  expect_warning(
+    f_warn <- RoBSA(Surv(time, status) ~ 1, d, distributions = "exp-aft",
+                    chains = 1L, sample = 80L, burnin = 40L, adapt = 200L,
+                    seed = 11L, autofit = FALSE, convergence_checks = strict),
+    class = "RoBSA_convergence_warning"
+  )
+  expect_warning(msgs <- check_RoBSA(f_warn), class = "RoBSA_check_warning")
+  expect_true(is.character(msgs) && length(msgs) >= 1L)
+
+  # dots_prior and diagnostic title / prefix controls.
+  fit <- .toy_fit()
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  expect_s3_class(plot(fit, "x", prior = TRUE, dots_prior = list(col = "red", lty = 2L)), "RoBSA_plot")
+  expect_error(plot(fit, "x", prior = TRUE, dots_prior = list(bad = 1)), class = "RoBSA_input_error")
+  expect_s3_class(diagnostics(fit, "x", type = "d", show_models = 3L, title = FALSE, plot_type = "data"),
+                  "RoBSA_plot")
+  expect_false(diagnostics_trace(fit, "x", show_models = 3L, plot_type = "data")$title)
+  expect_true(diagnostics_autocorrelation(fit, "x", show_models = c(3L, 4L), plot_type = "data")$title)
+  expect_identical(names(formals(plot_survival))[1:5],
+                   c("x", "time_range", "new_data", "predictor", "covariates_data"))
+})
+
+test_that("outer PSOCK pool matches serial fitting identically and respects max_cores", {
+  old <- RoBSA.options()
+  on.exit(do.call(RoBSA.options, old), add = TRUE)
+  expect_true(is.integer(old$max_cores) && old$max_cores >= 1L)
+
+  RoBSA.options(max_cores = 2L)
+  d <- .toy()
+  serial <- RoBSA(Surv(time, status) ~ x, d, distributions = c("exp-aft", "lnorm-aft"),
+                  rescale_data = TRUE, chains = 2L, sample = 120L, burnin = 80L,
+                  adapt = 300L, seed = 29L, autofit = FALSE, parallel = FALSE,
+                  convergence_checks = NULL)
+  workers <- RoBSA(Surv(time, status) ~ x, d, distributions = c("exp-aft", "lnorm-aft"),
+                   rescale_data = TRUE, chains = 2L, sample = 120L, burnin = 80L,
+                   adapt = 300L, seed = 29L, autofit = FALSE, parallel = TRUE,
+                   convergence_checks = NULL)
+
+  expect_identical(workers$table$logml, serial$table$logml)
+  expect_identical(as.matrix(survival_samples(workers)), as.matrix(survival_samples(serial)))
+
+  # Parallel warning forwarding matches serial warning class for every failing model.
+  strict <- set_convergence_checks(min_ESS = 1e9, remove_failed = TRUE)
+  caught <- list()
+  w_fail <- withCallingHandlers(
+    RoBSA(Surv(time, status) ~ 1, d, distributions = c("exp-aft", "lnorm-aft"),
+          chains = 1L, sample = 60L, burnin = 40L, adapt = 200L,
+          seed = 19L, autofit = FALSE, parallel = TRUE,
+          convergence_checks = strict),
+    warning = function(w) {
+      caught <<- c(caught, list(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(length(caught), 2L)
+  expect_true(all(vapply(caught, inherits, logical(1), "RoBSA_convergence_warning")))
+  expect_identical(w_fail$table$status, c("failed", "failed"))
+  # Retrying both failed models via update() uses the pool cleanly.
+  retried <- update(w_fail, sample = 80L, convergence_checks = NULL, refit_failed = TRUE)
+  expect_identical(retried$table$status, c("sampled", "sampled"))
+  relaxed <- update(w_fail, convergence_checks = NULL, refit_failed = FALSE)
+  expect_identical(relaxed$table$status, c("sampled", "sampled"))
+})

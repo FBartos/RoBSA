@@ -31,23 +31,46 @@ RoBSA(formula, data, priors = NULL, test_predictors = NULL,
   parallel = FALSE, autofit = TRUE, autofit_control = set_autofit_control(),
   convergence_checks = set_convergence_checks(),
   save = "all", seed = NULL, silent = TRUE, rescale_data = FALSE,
-  only_priors = FALSE)
+  ..., only_priors = FALSE)
 
-check_setup(formula, data, ..., models = FALSE)
+check_setup(formula, data, priors = NULL, test_predictors = NULL,
+  distributions = .families, distributions_weights = rep(1, length(distributions)),
+  prior_beta_null = get_default_prior_beta_null(),
+  prior_beta_alt = get_default_prior_beta_alt(),
+  prior_factor_null = get_default_prior_factor_null(),
+  prior_factor_alt = get_default_prior_factor_alt(),
+  prior_intercept = get_default_prior_intercept(),
+  prior_aux = get_default_prior_aux(),
+  chains = 3, sample = 5000, burnin = 2000, adapt = 500, thin = 1,
+  parallel = FALSE, autofit = TRUE, autofit_control = set_autofit_control(),
+  convergence_checks = set_convergence_checks(),
+  save = "all", seed = NULL, silent = FALSE, rescale_data = FALSE,
+  models = FALSE, ...)
 
 check_RoBSA(fit)
 
 is.RoBSA(x)
 
 \method{update}{RoBSA}(object, refit_failed = TRUE, formula = NULL, priors = NULL,
-  test_predictors = FALSE, distribution = NULL, model_weights = NULL, ...)
+  test_predictors = "", distribution = NULL, model_weights = NULL,
+  prior_beta_null = get_default_prior_beta_null(),
+  prior_beta_alt = get_default_prior_beta_alt(),
+  prior_factor_null = get_default_prior_factor_null(),
+  prior_factor_alt = get_default_prior_factor_alt(),
+  prior_intercept = get_default_prior_intercept(),
+  prior_aux = get_default_prior_aux(),
+  chains = NULL, adapt = NULL, burnin = NULL, sample = NULL, thin = NULL,
+  autofit = NULL, parallel = NULL, autofit_control = NULL,
+  convergence_checks = NULL, save = NULL, seed = NULL, silent = NULL, ...)
 
 set_convergence_checks(max_Rhat = 1.05, min_ESS = 500, max_error = NULL,
-  max_SD_error = NULL, remove_failed = FALSE)
+  max_SD_error = NULL, check_indicators = FALSE, remove_failed = FALSE,
+  balance_probability = TRUE)
 
 set_autofit_control(max_Rhat = 1.05, min_ESS = 500, max_error = NULL,
   max_SD_error = NULL, max_time = list(time = 60, unit = "mins"),
-  sample_extend = 1000, restarts = 10, max_extend = 10)
+  sample_extend = 1000, restarts = 10, max_extend = 10,
+  check_indicators = FALSE)
 
 RoBSA.options(...)
 
@@ -104,8 +127,9 @@ models where it is the log-time SD. The exponential has none.}
 \item{chains,sample,burnin,adapt,thin}{JAGS chain count, retained draws
 per chain (at least four), discarded initial draws, adaptation count and
 thinning interval. Warm-up counts use the same thinning.}
-\item{parallel}{Opt in to parallel chains. Set the maximum with
-\code{RoBSA.options(max_cores = 2L)}. The initial setting is one core.}
+\item{parallel}{Opt in to parallel model fitting using a PSOCK worker pool.
+Set the maximum with \code{RoBSA.options(max_cores = 2L)}. The default budget
+is \code{max(1L, parallel::detectCores() - 1L)} when \code{parallel = TRUE}.}
 \item{autofit,autofit_control}{Automatically extend chains using the
 limits from \code{set_autofit_control()}.}
 \item{convergence_checks}{Settings from \code{set_convergence_checks()}.
@@ -114,12 +138,15 @@ Use \code{NULL} to disable the final warning check.}
 between-chain scale reduction, effective sample size, Monte Carlo standard
 error and error divided by posterior SD. R-hat is unavailable for one chain.
 Use \code{NULL} to omit an individual bound.}
+\item{check_indicators,balance_probability}{Validated compatibility flags
+retained from earlier control constructors. Prior and effective model
+probabilities remain reported separately.}
 \item{remove_failed}{Explicitly exclude failed models, including those
 failing the final diagnostics. This changes the model space. By default
 numerical failures prevent averaging and diagnostic failures warn.}
 \item{max_time}{A list with positive \code{time} and \code{unit} in
-\code{secs}, \code{mins}, \code{hours} or \code{days}. The limit is checked
-between model sampling attempts and extensions.}
+\code{secs}, \code{mins}, \code{hours}, \code{days}, \code{weeks} or
+\code{years}. The limit is checked between model sampling attempts and extensions.}
 \item{sample_extend,restarts,max_extend}{Draws per extension, retries
 on backend errors and maximum extensions per model.}
 \item{save}{Use \code{"all"} to keep draws, diagnostics and bridge results.
@@ -136,9 +163,8 @@ or request the compiled models in \code{check_setup}.}
 \item{refit_failed}{Retry failed components during update.}
 \item{name}{An option name, \code{max_cores}, \code{check_scaling}, or
 the read-only \code{distributions}.}
-\item{...}{Fit settings for \code{check_setup}, named sampling and storage
-settings to use for new or failed models in \code{update}, or named options
-in \code{RoBSA.options}.}
+\item{...}{Optional \code{is_JASP} flag in \code{RoBSA}, \code{check_setup}
+and \code{update}, or named options in \code{RoBSA.options}.}
 }
 \details{
 The data and coefficient roles are compiled once for each component.
@@ -163,8 +189,10 @@ or a BayesTools condition.
 }
 \value{
 A locked \code{RoBSA} record or a model specification. Setup returns
-a grid or the model declarations. The check returns tables and available
-operations. Control constructors and options return named lists.
+the grid or model declarations invisibly and prints an overview unless
+\code{silent = TRUE}. \code{check_RoBSA} emits and invisibly returns
+recorded warning and error messages (or \code{NULL} when none exist).
+Control constructors and options return named lists.
 \code{is.RoBSA} returns a logical value.
 }
 \examples{

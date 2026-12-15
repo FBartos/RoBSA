@@ -1,5 +1,6 @@
 \name{survival_samples}
 \alias{survival_samples}
+\alias{coef.RoBSA}
 \alias{summary.RoBSA}
 \alias{predict.RoBSA}
 \alias{print.RoBSA}
@@ -11,13 +12,15 @@
 \usage{
 survival_samples(x, event = NULL, n = NULL, seed = NULL)
 
+\method{coef}{RoBSA}(object, ...)
+
 \method{summary}{RoBSA}(object, type = "ensemble", conditional = FALSE, exp = FALSE,
-  probs = c(.025,.5,.975), logBF = FALSE, BF01 = FALSE,
-  transform_factors = TRUE, ...)
+  parameters = FALSE, probs = c(.025,.975), logBF = FALSE, BF01 = FALSE,
+  transform_factors = TRUE, short_name = FALSE, remove_spike_0 = FALSE, ...)
 
 \method{predict}{RoBSA}(object, time = NULL, new_data = NULL, predictor = NULL,
-  covariates_data = NULL, type = "survival", summarize = TRUE,
-  averaged = TRUE, conditional = FALSE, samples = NULL, ...)
+  covariates_data = NULL, type = c("survival","hazard","density","mean","sd"),
+  summarize = TRUE, averaged = TRUE, conditional = FALSE, samples = NULL, ...)
 
 \method{print}{RoBSA}(x, ...)
 
@@ -48,6 +51,8 @@ intercept. Auxiliary parameters stay on their natural scale.}
 \item{logBF,BF01}{Use natural log Bayes factors and/or invert their orientation.}
 \item{transform_factors}{Report level contributions in the fitted contrast basis.
 For interactions the numeric slope is per fitted design unit.}
+\item{parameters,short_name,remove_spike_0}{Optional summary flags for
+family-specific parameter tables and formatted prior labels in model overviews.}
 \item{time}{Finite nonnegative times. Omit for a mean or SD.}
 \item{new_data}{Complete prediction rows. When supplied these rows take
 precedence over automatic grid generation, including for conditional predictions.}

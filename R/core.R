@@ -36,24 +36,41 @@
   unname(x)
 }
 
+.default_max_cores <- function() {
+  detected <- suppressWarnings(parallel::detectCores(logical = TRUE))
+  if (!is.numeric(detected) || length(detected) != 1L || is.na(detected) || detected < 2L) {
+    return(1L)
+  }
+  as.integer(detected - 1L)
+}
+
 .settings <- new.env(parent = emptyenv())
-.settings$values <- list(check_scaling = TRUE, max_cores = 1L)
+.settings$values <- list(check_scaling = TRUE, max_cores = NULL)
+
+.current_options <- function() {
+  if (is.null(.settings$values$max_cores)) {
+    .settings$values$max_cores <- .default_max_cores()
+  }
+  .settings$values
+}
 
 RoBSA.options <- function(...) {
+  .current_options()
   changes <- list(...)
   .named(changes, "options", names(.settings$values))
   if ("check_scaling" %in% names(changes)) .flag(changes$check_scaling, "check_scaling")
-  if ("max_cores" %in% names(changes)) .count(changes$max_cores, "max_cores")
+  if ("max_cores" %in% names(changes)) changes$max_cores <- .count(changes$max_cores, "max_cores")
   .settings$values[names(changes)] <- changes
   invisible(.settings$values)
 }
 
 RoBSA.get_option <- function(name) {
   if (identical(name,"distributions")) return(.families)
-  if (!is.character(name) || length(name)!=1L || !name %in% names(.settings$values)) {
+  opts <- .current_options()
+  if (!is.character(name) || length(name)!=1L || !name %in% names(opts)) {
     .fail("Unknown RoBSA option.")
   }
-  .settings$values[[name]]
+  opts[[name]]
 }
 
 is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
@@ -74,6 +91,26 @@ is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
     .fail("Model averaging is unavailable. Inspect the failed models and refit or explicitly set their prior weights to zero.",
           "RoBSA_evidence_error", models = x$table)
   }
+}
+
+# RoBSA defaults factor contrasts to orthonormal while keeping the
+# treatment-coded helper defaults explicit below.
+prior_factor <- function(distribution, parameters,
+                         truncation = list(lower = -Inf, upper = Inf),
+                         prior_weights = 1, contrast = "orthonormal") {
+  BayesTools::prior_factor(distribution = distribution, parameters = parameters,
+                           truncation = truncation, prior_weights = prior_weights,
+                           contrast = contrast)
+}
+
+prior_none <- function(prior_weights = 1) {
+  if (!is.numeric(prior_weights) || !is.null(dim(prior_weights)) ||
+      length(prior_weights) != 1L || !is.finite(prior_weights) || prior_weights <= 0) {
+    .fail("Supply a positive finite 'prior_weights' value.")
+  }
+  law <- prior("point", list(0), prior_weights = prior_weights)
+  attr(law, "prior_none") <- TRUE
+  law
 }
 
 get_default_prior_beta_null <- function() prior("point", list(0))
@@ -99,6 +136,9 @@ get_default_prior_aux <- function() {
   x <- terms[[family]]
   if (is.null(x)) x <- defaults[[family]]
   .check_law(x, family)
+  if (isTRUE(attr(x, "prior_none", exact = TRUE))) {
+    .fail("Use a proper prior distribution for intercept and auxiliary parameters.")
+  }
   if (inherits(x,"structured_law") || !is.null(x$contrast)) .fail("Use scalar intercept and auxiliary priors.")
   if (aux && (x$lower < 0 || x$upper <= 0)) .fail("An auxiliary prior must have positive support.")
   x
@@ -229,11 +269,16 @@ get_default_prior_aux <- function() {
   if (!is.character(tests) || !all(tests %in% terms) || anyDuplicated(tests)) {
     .fail("Specify each tested term once using its formula label.")
   }
+  # Preserve formula order so model numbering and positional model_weights
+  # do not depend on the order of names in 'test_predictors'.
+  tests <- terms[terms %in% tests]
   initial <- BayesTools::bt_design(rhs,data,scale=scale,contrast="treatment")
+  warnings <- character()
   if (!scale && RoBSA.get_option("check_scaling") &&
       (any(abs(initial$means)>.01) || any(abs(initial$sds-1)>.01, na.rm=TRUE))) {
-    .warn("Unscaled predictor priors refer to the supplied units. Set 'rescale_data = TRUE' for standardized predictors.",
-          "RoBSA_scaling_warning")
+    msg <- "Unscaled predictor priors refer to the supplied units. Set 'rescale_data = TRUE' for standardized predictors."
+    warnings <- c(warnings, msg)
+    .warn(msg, "RoBSA_scaling_warning")
   }
   choices <- setNames(vector("list",length(terms)),terms)
   for (term in terms) {
@@ -254,5 +299,5 @@ get_default_prior_aux <- function() {
   resolved <- .factor_choices(initial,choices,priors,defaults$factor,inherited)
   design <- if (identical(resolved$coding,initial$contrast)) initial else
     BayesTools::bt_design(rhs,data,scale=scale,contrast=resolved$coding)
-  list(design=design, choices=resolved$choices, tests=tests)
+  list(design=design, choices=resolved$choices, tests=tests, warnings=warnings)
 }

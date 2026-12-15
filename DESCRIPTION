@@ -37,6 +37,7 @@ Imports:
     rjags (>= 5-5),
     coda,
     rlang,
+    parallel,
     stats,
     graphics
 Suggests:

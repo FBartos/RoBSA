@@ -27,12 +27,13 @@ and \code{BayesTools::bt_draw_plot()} with RoBSA loaded.
 prepare_survival_plot(x, type = "posterior", parameter = NULL,
   conditional = FALSE, prior = FALSE, show_models = NULL, lags = 30L,
   order = "decreasing", order_by = "model", time_range = NULL,
-  new_data = NULL, predictor = NULL, covariates_data = NULL, samples = 10000L)
+  new_data = NULL, predictor = NULL, covariates_data = NULL, samples = 10000L,
+  title = TRUE)
 
-draw_survival_plot(panel, plot_type = "base", ...)
+draw_survival_plot(panel, plot_type = "base", dots_prior = NULL, ...)
 
 \method{plot}{RoBSA}(x, parameter = NULL, conditional = FALSE, plot_type = "base",
-  prior = FALSE, ...)
+  prior = FALSE, dots_prior = NULL, ...)
 
 \method{plot_models}{RoBSA}(x, parameter = NULL, conditional = FALSE, plot_type = "base",
   order = "decreasing", order_by = "model", ...)
@@ -41,16 +42,33 @@ plot_prediction(x, type = "survival", time_range = NULL, new_data = NULL,
   predictor = NULL, covariates_data = NULL, conditional = FALSE,
   plot_type = "base", samples = 10000L, ...)
 
-plot_survival(x, ...)
-plot_hazard(x, ...)
-plot_density(x, ...)
+plot_survival(x, time_range = NULL, new_data = NULL, predictor = NULL,
+  covariates_data = NULL, conditional = FALSE, plot_type = "base",
+  samples = 10000L, ...)
+
+plot_hazard(x, time_range = NULL, new_data = NULL, predictor = NULL,
+  covariates_data = NULL, conditional = FALSE, plot_type = "base",
+  samples = 10000L, ...)
+
+plot_density(x, time_range = NULL, new_data = NULL, predictor = NULL,
+  covariates_data = NULL, conditional = FALSE, plot_type = "base",
+  samples = 10000L, ...)
 
 \method{diagnostics}{RoBSA}(fit, parameter = NULL, type = "trace", plot_type = "base",
-  show_models = NULL, lags = 30L, ...)
+  show_models = NULL, lags = 30L,
+  title = is.null(show_models) || length(show_models) > 1L, ...)
 
-\method{diagnostics_trace}{RoBSA}(fit, parameter = NULL, ...)
-\method{diagnostics_density}{RoBSA}(fit, parameter = NULL, ...)
-\method{diagnostics_autocorrelation}{RoBSA}(fit, parameter = NULL, ...)
+\method{diagnostics_trace}{RoBSA}(fit, parameter = NULL, plot_type = "base",
+  show_models = NULL,
+  title = is.null(show_models) || length(show_models) > 1L, ...)
+
+\method{diagnostics_density}{RoBSA}(fit, parameter = NULL, plot_type = "base",
+  show_models = NULL,
+  title = is.null(show_models) || length(show_models) > 1L, ...)
+
+\method{diagnostics_autocorrelation}{RoBSA}(fit, parameter = NULL, plot_type = "base",
+  show_models = NULL, lags = 30L,
+  title = is.null(show_models) || length(show_models) > 1L, ...)
 }
 \arguments{
 \item{x,fit}{A \code{\link{RoBSA}} fit retaining samples.}
@@ -76,6 +94,9 @@ covariate settings and the joint display draw count. See
 \code{\link{predict.RoBSA}}.}
 \item{plot_type}{Use \code{"data"} for a prepared object,
 \code{"base"} for base graphics or \code{"ggplot"} for ggplot2.}
+\item{dots_prior}{Optional named list of prior styling arguments (\code{col},
+\code{lty}, \code{lwd}, \code{col.fill}).}
+\item{title}{Logical indicating whether panel titles should be displayed.}
 \item{...}{Arguments passed to the corresponding prediction or diagnostic
 function, base plot settings or ggplot2 labels.}
 }

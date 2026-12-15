@@ -1,5 +1,16 @@
 # Resolve names and hypothesis labels once, before compiling a model.
 # The same grid indexes prior odds, evidence, samples and predictions.
+.component_ids <- function(family, included) {
+  n <- length(family)
+  if (!ncol(included)) return(make.unique(family, sep = "#"))
+  terms <- colnames(included)
+  raw <- vapply(seq_len(n), function(i) {
+    roles <- paste0(terms, "=", ifelse(included[i, ], "alt", "null"), collapse = ";")
+    paste0(family[i], "|", roles)
+  }, "")
+  make.unique(raw, sep = "#")
+}
+
 .model_grid <- function(plan, families, weights) {
   if (!is.numeric(weights) || !is.null(dim(weights)) || length(weights)!=length(families) ||
       any(!is.finite(weights) | weights<0) || !any(weights>0)) {
@@ -11,12 +22,22 @@
   }
   size <- length(families)*2^length(plan$tests)
   if (size>100000) .fail("The grid exceeds 100000 models. Specify fewer 'test_predictors'.")
-  if (size>50) .warn(sprintf("%d models were requested. Narrow 'test_predictors' to reduce the grid.",size))
+  warnings <- character()
+  if (size>50) {
+    msg <- sprintf("%d models were requested. Narrow 'test_predictors' to reduce the grid.",size)
+    warnings <- c(warnings, msg)
+    .warn(msg)
+  }
   n <- as.integer(size)
   family <- rep(families, length.out=n)
   terms <- names(plan$choices)
   included <- matrix(TRUE,n,length(terms),dimnames=list(NULL,terms))
   log_weight <- log(rep(unname(weights), length.out=n))
+  # Multiply every predictor term's prior weight, including compulsory
+  # untested terms so nested formula extensions preserve component mass.
+  for (key in setdiff(terms, plan$tests)) {
+    log_weight <- log_weight + log(plan$choices[[key]]$alt$weight)
+  }
   index <- (seq_len(n)-1L) %/% length(families)
   for (j in seq_along(plan$tests)) {
     key <- plan$tests[j]
@@ -25,7 +46,8 @@
     law <- plan$choices[[key]]
     log_weight <- log_weight + log(ifelse(on,law$alt$weight,law$null$weight))
   }
-  list(family=family, included=included, log_weight=log_weight)
+  list(id=.component_ids(family, included), family=family, included=included,
+       log_weight=log_weight, warnings=warnings)
 }
 
 .priors_for <- function(plan, i) {
@@ -60,6 +82,8 @@
   plan <- .term_plan(formula,data,priors,tests,defaults,.flag(scale,"rescale_data"),inherited)
   plan$outcomes <- outcomes
   plan$grid <- .model_grid(plan,families,weights)
+  plan$warnings <- c(plan$warnings, plan$grid$warnings)
+  plan$grid$warnings <- NULL
   # Keep explicitly supplied future family laws when adding to an
   # ensemble. Resolving the current families must not erase them.
   plan$intercept <- priors[["intercept"]]
@@ -163,9 +187,12 @@
     out[,colnames(grid$included)] <- grid$included
     out
   }
-  old$grid <- list(family=c(old$grid$family,extra$grid$family),
-                   included=rbind(expand(old$grid),expand(extra$grid)),
+  family <- c(old$grid$family, extra$grid$family)
+  included <- rbind(expand(old$grid), expand(extra$grid))
+  old$grid <- list(id=.component_ids(family, included), family=family,
+                   included=included,
                    log_weight=c(old$grid$log_weight,extra$grid$log_weight))
+  old$warnings <- unique(c(old$warnings, extra$warnings))
   old$design <- design
   old$models <- c(old$models,extra$models)
   old$tests <- keys[vapply(keys,function(id) !all(old$grid$included[,id]),logical(1))]

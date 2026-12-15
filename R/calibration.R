@@ -42,7 +42,7 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
               "gamma-aft"=c("gamma","rate","shape"),"lnorm-aft"=c("lnorm","meanlog","sdlog"),
               "llogis-aft"=c("llogis","scale","shape"))
 
-.flex_parameters <- function(fit) {
+.flex_parameters <- function(fit, aft_sign = TRUE) {
   if (!inherits(fit,"flexsurvreg")) .fail("Use a flexsurvreg model.")
   family <- switch(fit$dlist$name,
     "exp"="exp-aft", "weibull"=, "weibull.quiet"="weibull-aft","lnorm"=,"lognormal"="lnorm-aft",
@@ -66,7 +66,7 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
   }
   # flexsurv coefficients use log rate for exponential and gamma models.
   # Every covariate on this predictor reverses sign on the AFT scale.
-  if (d[2L]=="rate") b[!names(b) %in% d[3L]] <- -b[!names(b) %in% d[3L]]
+  if (aft_sign && d[2L]=="rate") b[!names(b) %in% d[3L]] <- -b[!names(b) %in% d[3L]]
   if (any(grepl("[(]",setdiff(names(b),d[-1L]),fixed=FALSE))) {
     .fail("Auxiliary regressions or transformed names are unavailable in this converter.")
   }
@@ -104,7 +104,9 @@ calibrate_meta_analytic <- function(datasets,distributions=.families,
   for (family in .check_families(distributions)) {
     estimates <- lapply(datasets,function(d) {
       fit <- flexsurv::flexsurvreg(Surv(time,status)~1,data=d,dist=.flex[[family]][1L])
-      .flex_parameters(fit)
+      # Pool on the flexsurv parameter scale (log-rate for exp/gamma),
+      # matching the historical prior_mu coordinate, then negate AFT location below.
+      .flex_parameters(fit, aft_sign = FALSE)
     })
     for (id in estimates[[1L]]$parameter) {
       collect <- function(field) vapply(estimates,function(z) z[[field]][z$parameter==id],0)
@@ -116,6 +118,7 @@ calibrate_meta_analytic <- function(datasets,distributions=.families,
       draws <- as.matrix(fit$population)
       # Preserve the historical plug-in predictive SD convention.
       location <- mean(draws[,"mu"])
+      if (id=="intercept" && family %in% c("exp-aft","gamma-aft")) location <- -location
       spread <- sqrt(stats::var(draws[,"mu"])+mean(draws[,"tau"])^2)
       law <- if (id=="intercept") "normal" else "lognormal"
       result[[id]][[family]] <- prior(law,list(location,spread))

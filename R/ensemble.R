@@ -101,8 +101,11 @@
     population <- BayesTools::bt_ensemble(blocks,log(prior[rows])+table$logml[rows])
   }
   diagnostics <- .model_diagnostics(components)
-  details <- list(schema=2L,table=table,inference=inference,diagnostics=diagnostics,
-                  controls=control, rows=rows)
+  comp_warnings <- unlist(lapply(components, function(z) z$warnings), use.names=FALSE)
+  warnings <- unique(c(plan$warnings, comp_warnings))
+  warnings <- warnings[!is.na(warnings) & nzchar(warnings)]
+  details <- list(schema=2L,call=plan$call,table=table,inference=inference,
+                  diagnostics=diagnostics,warnings=warnings,controls=control,rows=rows)
   full <- c(details,list(components=components,plan=plan,population=population,
                  capabilities=c("prediction","samples","update","plots")))
   fit <- BayesTools::bt_record("RoBSA",full)
@@ -185,31 +188,81 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
   }))
 }
 
-summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
-                          probs=c(.025,.5,.975), logBF=FALSE, BF01=FALSE,
-                          transform_factors=TRUE, ...) {
+coef.RoBSA <- function(object, ...) {
   .require_fit(object)
   .no_dots(...)
-  if (identical(type,"models")) return(object$table)
-  if (identical(type,"diagnostics")) return(object$diagnostics)
-  if (!is.character(type) || length(type)!=1L || !type %in% c("ensemble","individual")) {
+  .check_evidence(object)
+  estimates <- if (object$controls$save=="min") object$retained$estimates else .estimates(object,FALSE)
+  pred <- estimates[estimates$component=="predictor",,drop=FALSE]
+  if (!nrow(pred)) return(setNames(numeric(), character()))
+  setNames(pred$mean, pred$parameter)
+}
+
+.models_table_with_priors <- function(object, parameters, short_name, remove_spike_0) {
+  tab <- object$table
+  if (is.null(object$plan)) return(tab)
+  plan <- object$plan
+  grid <- plan$grid
+  if (parameters) {
+    tab$Intercept <- vapply(seq_along(grid$family), function(i) {
+      .format_law_label(plan$intercept[[grid$family[i]]], short_name, remove_spike_0)
+    }, "")
+    tab$Auxiliary <- vapply(seq_along(grid$family), function(i) {
+      f <- grid$family[i]
+      if (f=="exp-aft") "None" else .format_law_label(plan$aux[[f]], short_name, remove_spike_0)
+    }, "")
+  }
+  for (term in names(plan$choices)) {
+    tab[[paste0("prior:", term)]] <- vapply(seq_along(grid$family), function(i) {
+      side <- if (grid$included[i, term]) "alt" else "null"
+      .format_law_label(plan$choices[[term]][[side]], short_name, remove_spike_0)
+    }, "")
+  }
+  tab
+}
+
+summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
+                          parameters=FALSE, probs=c(.025,.975), logBF=FALSE, BF01=FALSE,
+                          transform_factors=TRUE, short_name=FALSE, remove_spike_0=FALSE, ...) {
+  .require_fit(object)
+  .no_dots(...)
+  choices <- c("ensemble","models","diagnostics","individual")
+  if (!is.character(type) || length(type)!=1L || is.na(pmatch(type, choices))) {
     .fail("Use 'ensemble', 'individual', 'models' or 'diagnostics' as the summary type.")
   }
-  .check_evidence(object)
+  type <- choices[pmatch(type, choices)]
   conditional <- .flag(conditional,"conditional")
   exp <- .flag(exp,"exp")
+  parameters <- .flag(parameters,"parameters")
   transform_factors <- .flag(transform_factors,"transform_factors")
+  short_name <- .flag(short_name,"short_name")
+  remove_spike_0 <- .flag(remove_spike_0,"remove_spike_0")
+  if (is.null(probs)) probs <- numeric()
+  if (!is.numeric(probs) || !is.null(dim(probs)) || any(!is.finite(probs) | probs<0 | probs>1)) {
+    .fail("Use finite quantile probabilities between zero and one.")
+  }
+  if (identical(type,"models")) {
+    if (parameters || short_name || remove_spike_0) {
+      return(.models_table_with_priors(object, parameters, short_name, remove_spike_0))
+    }
+    return(object$table)
+  }
+  if (identical(type,"diagnostics")) return(object$diagnostics)
+  .check_evidence(object)
   compact <- object$controls$save=="min"
-  if (compact && (exp || !transform_factors || !identical(probs,c(.025,.5,.975)))) {
+  default_probs <- identical(as.numeric(probs), c(.025,.975)) ||
+    identical(as.numeric(probs), c(.025,.5,.975))
+  if (compact && (exp || !transform_factors || !default_probs)) {
     .fail("Compact storage only retains the default estimate summaries.", "RoBSA_storage_error")
   }
+  eval_probs <- if (length(probs)) sort(unique(c(.5, probs))) else .5
   if (type=="individual") {
     if (exp || conditional) .fail("Use 'type = \"ensemble\"' for transformations or conditioning.")
-    return(if (compact) object$retained$individual else .individual(object,probs))
+    return(if (compact) object$retained$individual else .individual(object, eval_probs))
   }
-  estimates <- if (compact) object$retained$estimates else .estimates(object,FALSE,probs,exp,transform_factors)
+  estimates <- if (compact) object$retained$estimates else .estimates(object,FALSE,eval_probs,exp,transform_factors)
   given <- if (conditional) {
-    if (compact) object$retained$conditional else .estimates(object,TRUE,probs,exp,transform_factors)
+    if (compact) object$retained$conditional else .estimates(object,TRUE,eval_probs,exp,transform_factors)
   }
   inference <- object$inference
   if (.flag(BF01,"BF01")) inference$log_BF <- -inference$log_BF
@@ -220,17 +273,33 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
     inference[[key]] <- base::exp(inference$log_BF)
     inference$log_BF <- NULL
   }
-  structure(list(inference=inference, estimates=estimates, conditional=given), class="summary.RoBSA")
+  out <- list(
+    call=object$call,
+    title="Robust Bayesian survival analysis",
+    inference=inference,
+    components_distributions=inference[inference$component=="family",,drop=FALSE],
+    components=if (any(inference$component=="predictor")) inference[inference$component=="predictor",,drop=FALSE] else NULL,
+    estimates=estimates,
+    conditional=given
+  )
+  if (conditional) out$estimates_conditional <- given
+  if (parameters) {
+    out$estimates_intercept <- estimates[estimates$parameter=="mu_intercept",,drop=FALSE]
+    out$estimates_aux <- estimates[estimates$parameter=="aux",,drop=FALSE]
+  }
+  structure(out, class="summary.RoBSA")
 }
 
 as.data.frame.summary.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFactors=FALSE, ...) {
   .no_dots(...)
-  fields <- unique(unlist(lapply(x,names)))
-  tables <- lapply(names(x),function(key) {
-    z <- x[[key]]
+  sections <- intersect(c("inference","estimates","conditional"), names(x))
+  parts <- x[sections]
+  fields <- unique(unlist(lapply(parts, names)))
+  tables <- lapply(sections, function(key) {
+    z <- parts[[key]]
     if (is.null(z)) return(NULL)
-    z[setdiff(fields,names(z))] <- NA_real_
-    data.frame(section=key,z[fields],row.names=NULL)
+    for (id in setdiff(fields, names(z))) z[[id]] <- rep(NA_real_, nrow(z))
+    data.frame(section=rep(key, nrow(z)), z[fields], row.names=NULL)
   })
   do.call(rbind,tables)
 }
@@ -242,7 +311,8 @@ as.data.frame.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFact
 }
 
 print.summary.RoBSA <- function(x, ...) {
-  for (key in names(x)) if (!is.null(x[[key]])) {
+  sections <- intersect(c("inference","estimates","conditional"), names(x))
+  for (key in sections) if (!is.null(x[[key]])) {
     cat(key,"\n")
     print(x[[key]],row.names=FALSE,...)
   }
@@ -258,5 +328,14 @@ print.RoBSA <- function(x, ...) {
 
 check_RoBSA <- function(fit) {
   .require_fit(fit)
-  list(models=fit$table,diagnostics=fit$diagnostics,capabilities=fit$capabilities)
+  failed <- sum(fit$table$status=="failed")
+  conv <- if (failed > 0L) {
+    sprintf("%d %s failed to converge.", failed, if (failed==1L) "model" else "models")
+  }
+  issues <- fit$table$issue[!is.na(fit$table$issue) & nzchar(fit$table$issue)]
+  msgs <- unique(c(fit$warnings, issues, conv))
+  for (msg in msgs) {
+    .warn(msg, "RoBSA_check_warning")
+  }
+  invisible(if (length(msgs)) msgs else NULL)
 }
