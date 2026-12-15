@@ -266,6 +266,63 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
   m3_min <- summary(f3_min, type = "models", parameters = TRUE)
   expect_identical(m3_min$Intercept, c("point(0)", "point(1)", "point(-2)"))
   expect_identical(m3_min[["prior:x"]], c("point(0.4)", "point(-0.6)", "None"))
+
+  # Replacement isotropic Normal factor templates in update() inherit existing factor coding
+  # without becoming explicit contrast declarations, while incompatible non-Normal templates still fail.
+  dg <- d
+  dg$g <- factor(rep(c("A", "B"), length.out = nrow(dg)))
+  g_fit <- RoBSA(
+    Surv(time, status) ~ g, dg, distributions = "exp-aft", test_predictors = FALSE,
+    prior_intercept = E(0), rescale_data = TRUE,
+    chains = 1L, sample = 80L, burnin = 60L, adapt = 200L,
+    autofit = FALSE, seed = 12L, convergence_checks = NULL
+  )
+  templ <- prior_factor("normal", list(0, 0.35))
+  g_add <- update(g_fit, distribution = "exp-aft", prior_factor_alt = templ)
+  expect_identical(g_add$plan$design$contrast[["g"]], "treatment")
+  expect_identical(g_add$plan$component_priors[[2L]]$g$parameters$sd, 0.35)
+  g_add_null <- update(g_fit, distribution = "exp-aft", test_predictors = TRUE,
+                       prior_factor_null = prior_factor("normal", list(0, 0.2)))
+  expect_identical(g_add_null$plan$design$contrast[["g"]], "treatment")
+  expect_error(
+    update(g_fit, distribution = "exp-aft",
+           prior_factor_alt = prior_factor("cauchy", list(0, 0.5), contrast = "independent")),
+    class = "RoBSA_contrast_error"
+  )
+
+  # coef.RoBSA() preserves genuine 'mu_' prefixes in factor names (full and compact storage)
+  # while stripping the internal 'mu_' prefix from scalar numeric covariates.
+  dm <- data.frame(
+    time = 1:8, status = 1,
+    arm = factor(rep(c("A", "B"), 4)),
+    mu_arm = factor(rep(c("A", "B"), each = 4)),
+    mu_x = seq(-1, 1, length.out = 8)
+  )
+  pt <- function(v) prior("point", list(v))
+  fm <- RoBSA(
+    Surv(time, status) ~ arm + mu_arm + mu_x, dm,
+    distributions = "exp-aft",
+    priors = list(intercept = E(0), arm = pt(0.25), mu_arm = pt(-0.75), mu_x = pt(0.5)),
+    test_predictors = FALSE
+  )
+  cf <- coef(fm)
+  expect_identical(names(cf), c("arm[A]", "arm[B]", "mu_arm[A]", "mu_arm[B]", "mu_x"))
+  expect_equal(unname(cf["mu_arm[B]"]), -0.75)
+  expect_equal(unname(cf["mu_x"]), 0.5)
+  fm_min <- update(fm, save = "min")
+  expect_identical(coef(fm_min), cf)
+
+  # Hex dash patterns and wrapping integer line types render cleanly in both base and ggplot.
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  expect_s3_class(plot(g_fit, "g", prior = TRUE, dots_prior = list(lty = "44", lwd = 2)), "RoBSA_plot")
+  expect_s3_class(plot(g_fit, "g", prior = TRUE, dots_prior = list(lty = 7, lwd = 2)), "RoBSA_plot")
+  gg_hex <- plot(g_fit, "g", prior = TRUE, plot_type = "ggplot", dots_prior = list(lty = "22", lwd = 1.5))
+  expect_s3_class(gg_hex, "ggplot")
+  gg_num <- plot(g_fit, "g", prior = TRUE, plot_type = "ggplot", dots_prior = list(lty = 7, lwd = 1.5))
+  expect_s3_class(gg_num, "ggplot")
+  expect_silent(print(gg_hex))
+  expect_silent(print(gg_num))
 })
 
 test_that("seeded retries advance deterministically, stale convergence warnings clear, and parallel warning order matches serial", {

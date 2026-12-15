@@ -126,7 +126,11 @@ For an explicit law on a mixed product, supply a scalar prior without
 a contrast. Other incompatible templates raise a contrast error.}
 \item{prior_intercept,prior_aux}{Family-specific defaults. Intercepts
 measure log time scale. The auxiliary is shape, except for log-normal
-models where it is the log-time SD. The exponential has none.}
+models where it is the log-time SD. The exponential has none. When supplied
+to \code{update.RoBSA()} alongside \code{distribution}, explicit
+\code{prior_intercept}, \code{prior_aux}, \code{prior_beta_*}, and
+\code{prior_factor_*} arguments override the ensemble's inherited defaults
+for the added components without altering existing components.}
 \item{chains,sample,burnin,adapt,thin}{JAGS chain count, retained draws
 per chain (at least four), discarded initial draws, adaptation count and
 thinning interval. Warm-up counts use the same thinning.}

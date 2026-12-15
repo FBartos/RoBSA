@@ -117,7 +117,7 @@
   # with neither model chains nor bridge arrays held via closures.
   retained <- if (!is.null(inference)) list(
     estimates=.estimates(fit,FALSE), conditional=.estimates(fit,TRUE),
-    individual=.individual(fit))
+    individual=.individual(fit), coef=.coef_vector(fit))
   BayesTools::bt_record("RoBSA", c(details,list(retained=retained,capabilities=character())))
 }
 
@@ -136,14 +136,16 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
   BayesTools::bt_summary(BayesTools::bt_draws(values,log_weights=weights),probs)
 }
 
-.estimates <- function(x, conditional, probs=c(.025,.5,.975), exponentiate=FALSE, transform=TRUE) {
+.estimates <- function(x, conditional, probs=c(.025,.5,.975), exponentiate=FALSE, transform=TRUE,
+                       strip_prefix=FALSE) {
   design <- x$plan$design
   result <- list()
   one <- function(ids, component, event=NULL, term=NULL) {
     v <- BayesTools::bt_samples(x$population, ids, event)
     block <- as.matrix(v)
-    if (!is.null(term) && transform && any(design$variables[design$columns[match(term,design$terms),]>0] %in%
-                                             names(design$levels))) {
+    transformed <- !is.null(term) && transform &&
+      any(design$variables[design$columns[match(term,design$terms),]>0] %in% names(design$levels))
+    if (transformed) {
       grid <- BayesTools::bt_grid(design,term)
       # A numeric-by-factor interaction is the slope per design unit.
       # Use the value one on numeric axes, retaining only factor levels.
@@ -158,6 +160,8 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
       axes <- names(design$term_contrast[[term]])
       labels <- do.call(paste,c(lapply(grid[axes],as.character),list(sep=":")))
       colnames(block) <- paste0(term,"[",labels,"]")
+    } else if (strip_prefix && identical(component, "predictor")) {
+      colnames(block) <- sub("^mu_", "", colnames(block))
     }
     if (exponentiate) {
       change <- colnames(block)!="aux"
@@ -179,6 +183,13 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
   do.call(rbind,unname(result))
 }
 
+.coef_vector <- function(object) {
+  estimates <- .estimates(object, FALSE, strip_prefix=TRUE)
+  pred <- estimates[estimates$component=="predictor",,drop=FALSE]
+  if (!nrow(pred)) return(setNames(numeric(), character()))
+  setNames(pred$mean, pred$parameter)
+}
+
 .individual <- function(x, probs=c(.025,.5,.975)) {
   do.call(rbind,lapply(x$rows,function(i) {
     component <- x$components[[i]]
@@ -194,10 +205,8 @@ coef.RoBSA <- function(object, ...) {
   .require_fit(object)
   .no_dots(...)
   .check_evidence(object)
-  estimates <- if (object$controls$save=="min") object$retained$estimates else .estimates(object,FALSE)
-  pred <- estimates[estimates$component=="predictor",,drop=FALSE]
-  if (!nrow(pred)) return(setNames(numeric(), character()))
-  setNames(pred$mean, sub("^mu_", "", pred$parameter))
+  if (object$controls$save=="min") return(object$retained$coef)
+  .coef_vector(object)
 }
 
 .models_table_with_priors <- function(object, parameters, short_name, remove_spike_0) {

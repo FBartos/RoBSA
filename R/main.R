@@ -204,15 +204,25 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
       } else if (isFALSE(test_predictors) || identical(test_predictors,"")) {
         character()
       } else test_predictors
-      priors <- setNames(lapply(active,function(term) {
+      priors <- list()
+      for (term in active) {
         choice <- plan$choices[[term]]
         is_fac <- length(plan$design$term_contrast[[term]]) > 0L
-        alt <- if (is_fac && has_factor_alt) prior_factor_alt else
-          if (!is_fac && has_beta_alt) prior_beta_alt else choice$alt
-        null <- if (is_fac && has_factor_null) prior_factor_null else
-          if (!is_fac && has_beta_null) prior_beta_null else choice$null
-        if (term %in% tested && !is.null(null)) list(alt=alt, null=null) else alt
-      }), active)
+        ov_alt <- if (is_fac) has_factor_alt else has_beta_alt
+        ov_null <- if (is_fac) has_factor_null else has_beta_null
+        is_tested <- term %in% tested
+        keep_null <- is_tested && !ov_null && !is.null(choice$null)
+        if (ov_alt && !keep_null) next
+        if (!ov_alt && !keep_null) {
+          priors[[term]] <- choice$alt
+        } else if (!ov_alt && keep_null) {
+          priors[[term]] <- list(alt=choice$alt, null=choice$null)
+        } else {
+          alt_law <- if (is_fac) prior_factor_alt else prior_beta_alt
+          if (is_fac && inherits(alt_law, "bt_law")) attr(alt_law, "RoBSA_template") <- TRUE
+          priors[[term]] <- list(alt=alt_law, null=choice$null)
+        }
+      }
       priors$intercept <- plan$intercept
       if (has_intercept) priors$intercept[names(prior_intercept)] <- prior_intercept
       priors$aux <- plan$aux

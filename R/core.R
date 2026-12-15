@@ -192,7 +192,11 @@ get_default_prior_aux <- function() {
     declared <- intersect(terms,names(priors))
     direct <- unique(unlist(lapply(declared,function(term) {
       law <- priors[[term]]
-      if (inherits(law,"bt_law")) .contrast_law(law) else lapply(law,.contrast_law)
+      if (inherits(law,"bt_law")) {
+        if (isTRUE(attr(law, "RoBSA_template", exact=TRUE))) NULL else .contrast_law(law)
+      } else {
+        lapply(law, function(x) if (isTRUE(attr(x, "RoBSA_template", exact=TRUE))) NULL else .contrast_law(x))
+      }
     }),use.names=FALSE))
     if (axis %in% names(inherited)) {
       direct <- unique(c(inherited[[axis]],direct))
@@ -227,10 +231,15 @@ get_default_prior_aux <- function() {
     basis <- coding[axes[[term]]]
     for (side in names(choices[[term]])) {
       law <- choices[[term]][[side]]
+      is_template <- isTRUE(attr(law, "RoBSA_template", exact=TRUE))
+      if (is_template) {
+        attr(law, "RoBSA_template") <- NULL
+        choices[[term]][[side]] <- law
+      }
       contrast <- .contrast_law(law)
       if (is.null(contrast) || all(contrast==basis)) next
       supplied <- priors[[term]]
-      explicit <- !is.null(supplied) && (side=="alt" || !inherits(supplied,"bt_law"))
+      explicit <- !is_template && !is.null(supplied) && (side=="alt" || !inherits(supplied,"bt_law"))
       if (!explicit && law$distribution=="normal" && law$parameters$mean==0 &&
           law$lower == -Inf && law$upper == Inf) {
         choices[[term]][[side]] <- prior("normal",law$parameters,prior_weights=law$weight)

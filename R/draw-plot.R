@@ -1,10 +1,14 @@
 .normalize_lty <- function(x) {
   valid <- c("blank","solid","dashed","dotted","dotdash","longdash","twodash")
-  if (is.numeric(x) && length(x)==1L && is.finite(x) && x==floor(x) && x>=0 && x<=6) {
-    return(valid[as.integer(x) + 1L])
+  if (is.numeric(x) && length(x)==1L && is.finite(x) && x==floor(x) && x>=0 && x<=.Machine$integer.max) {
+    k <- as.integer(x)
+    return(if (k==0L) "blank" else valid[((k - 1L) %% 6L) + 2L])
   }
-  if (is.character(x) && length(x)==1L && !is.na(x) && x %in% valid) return(x)
-  .fail("Use a valid line type (0-6 or 'solid', 'dashed', 'dotted', 'dotdash', 'longdash', 'twodash', 'blank').")
+  if (is.character(x) && length(x)==1L && !is.na(x) &&
+      (x %in% valid || grepl("^[1-9A-Fa-f]{2}([1-9A-Fa-f]{2}){0,3}$", x))) {
+    return(x)
+  }
+  .fail("Use a valid line type (nonnegative integer, named line type, or 2-8 digit hex dash pattern).")
 }
 
 .check_dots_prior <- function(dots_prior) {
