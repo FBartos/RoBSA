@@ -100,6 +100,7 @@
   # has zero mass. A misspelled or structurally invalid prior is an input
   # error and must never be treated as a failed numerical fit.
   plan$models <- lapply(seq_along(plan$grid$family),function(i) .model(plan,i))
+  plan$component_priors <- lapply(seq_along(plan$grid$family),function(i) .priors_for(plan,i))
   environment(formula) <- baseenv()
   plan$formula <- formula
   plan$data <- data
@@ -195,6 +196,7 @@
   old$warnings <- unique(c(old$warnings, extra$warnings))
   old$design <- design
   old$models <- c(old$models,extra$models)
+  old$component_priors <- c(old$component_priors, extra$component_priors)
   old$tests <- keys[vapply(keys,function(id) !all(old$grid$included[,id]),logical(1))]
   for (term in names(extra$choices)) {
     choice <- extra$choices[[term]]

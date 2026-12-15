@@ -160,9 +160,14 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
   plan <- object$plan
   components <- object$components
   add <- !is.null(distribution)
-  prior_override <- !c(missing(prior_beta_null), missing(prior_beta_alt),
-                       missing(prior_factor_null), missing(prior_factor_alt),
-                       missing(prior_intercept), missing(prior_aux))
+  has_beta_null <- !missing(prior_beta_null)
+  has_beta_alt <- !missing(prior_beta_alt)
+  has_factor_null <- !missing(prior_factor_null)
+  has_factor_alt <- !missing(prior_factor_alt)
+  has_intercept <- !missing(prior_intercept)
+  has_aux <- !missing(prior_aux)
+  prior_override <- c(has_beta_null, has_beta_alt, has_factor_null,
+                      has_factor_alt, has_intercept, has_aux)
   if (add) {
     if (is.null(formula)) formula <- plan$formula
     if (!inherits(formula,"formula") || length(formula)!=3L) {
@@ -170,18 +175,30 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
     }
     if (is.null(model_weights)) model_weights <- rep(1,length(distribution))
     add_defaults <- plan$defaults
-    if (!missing(prior_beta_null)) add_defaults$beta$null <- prior_beta_null
-    if (!missing(prior_beta_alt)) add_defaults$beta$alt <- prior_beta_alt
-    if (!missing(prior_factor_null)) add_defaults$factor$null <- prior_factor_null
-    if (!missing(prior_factor_alt)) add_defaults$factor$alt <- prior_factor_alt
-    if (!missing(prior_intercept)) add_defaults$intercept <- prior_intercept
-    if (!missing(prior_aux)) add_defaults$aux <- prior_aux
+    if (has_beta_null) add_defaults$beta$null <- prior_beta_null
+    if (has_beta_alt) add_defaults$beta$alt <- prior_beta_alt
+    if (has_factor_null) add_defaults$factor$null <- prior_factor_null
+    if (has_factor_alt) add_defaults$factor$alt <- prior_factor_alt
+    if (has_intercept) {
+      if (!is.list(prior_intercept) || inherits(prior_intercept, "bt_law")) {
+        .fail("Name the priors by family.")
+      }
+      .named(prior_intercept, "intercept", .families)
+      add_defaults$intercept[names(prior_intercept)] <- prior_intercept
+    }
+    if (has_aux) {
+      if (!is.list(prior_aux) || inherits(prior_aux, "bt_law")) {
+        .fail("Name the priors by family.")
+      }
+      .named(prior_aux, "aux", .families)
+      add_defaults$aux[names(prior_aux)] <- prior_aux
+    }
     if (is.null(priors)) {
       frame <- tryCatch(stats::terms(formula,data=plan$data),error=function(e) .fail(conditionMessage(e)))
       keys <- attr(frame,"term.labels")
       active <- intersect(keys,names(plan$choices))
-      # Retain both declared hypotheses for an existing test. A nonzero
-      # or continuous null must not be silently replaced by the zero spike.
+      # Retain both declared hypotheses for an existing test unless
+      # explicitly overridden by replacement prior_* arguments.
       tested <- if (is.null(test_predictors) || isTRUE(test_predictors)) {
         keys
       } else if (isFALSE(test_predictors) || identical(test_predictors,"")) {
@@ -189,10 +206,17 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
       } else test_predictors
       priors <- setNames(lapply(active,function(term) {
         choice <- plan$choices[[term]]
-        if (term %in% tested && !is.null(choice$null)) choice else choice$alt
+        is_fac <- length(plan$design$term_contrast[[term]]) > 0L
+        alt <- if (is_fac && has_factor_alt) prior_factor_alt else
+          if (!is_fac && has_beta_alt) prior_beta_alt else choice$alt
+        null <- if (is_fac && has_factor_null) prior_factor_null else
+          if (!is_fac && has_beta_null) prior_beta_null else choice$null
+        if (term %in% tested && !is.null(null)) list(alt=alt, null=null) else alt
       }), active)
       priors$intercept <- plan$intercept
+      if (has_intercept) priors$intercept[names(prior_intercept)] <- prior_intercept
       priors$aux <- plan$aux
+      if (has_aux) priors$aux[names(prior_aux)] <- prior_aux
     }
     extra <- .plan(formula,plan$data,priors,test_predictors,distribution,
                    model_weights,add_defaults,plan$scale,plan$design$contrast)
@@ -253,7 +277,12 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
     }
   }
   if (length(to_fit)) {
-    components[to_fit] <- .fit_components(plan, to_fit, control, is_JASP=dots$is_JASP)
+    retries <- vapply(to_fit, function(i) {
+      z <- components[[i]]
+      if (is.null(z) || is.null(z$retry)) return(0L)
+      if (identical(z$status, "failed") || !is.null(z$fit)) as.integer(z$retry) + 1L else as.integer(z$retry)
+    }, 0L)
+    components[to_fit] <- .fit_components(plan, to_fit, control, is_JASP=dots$is_JASP, retries=retries)
   }
   .bind_ensemble(plan,components,control)
 }

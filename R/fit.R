@@ -87,11 +87,13 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   result
 }
 
-.model_seed <- function(seed, index, attempt = 0L) {
-  if (!is.null(seed)) as.integer((as.double(seed)+104729*(index-1)+attempt)%%.Machine$integer.max)
+.model_seed <- function(seed, index, attempt = 0L, retry = 0L) {
+  if (!is.null(seed)) {
+    as.integer((as.double(seed)+104729*(index-1)+7907*retry+attempt)%%.Machine$integer.max)
+  }
 }
 
-.sample_component <- function(model, index, control, cores = 1L) {
+.sample_component <- function(model, index, control, cores = 1L, retry = 0L) {
   policy <- control$autofit_control
   start <- Sys.time()
   elapsed <- function() {
@@ -104,14 +106,22 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   settings <- control[c("chains","sample","burnin","adapt","thin","silent")]
   settings$cores <- as.integer(cores)
   retries <- if (control$autofit) policy$restarts else 0L
-  warnings <- character()
+  runtime_warnings <- character()
+  record_warnings <- function(expr) {
+    withCallingHandlers(expr, warning = function(w) {
+      runtime_warnings <<- unique(c(runtime_warnings, sprintf("Model (%d): %s", index, conditionMessage(w))))
+    })
+  }
   for (attempt in 0:retries) {
-    settings$seed <- .model_seed(control$seed,index,attempt)
-    fit <- tryCatch(do.call(BayesTools::bt_fit, c(list(model=model),settings)), bt_engine_backend_error=identity)
+    settings$seed <- .model_seed(control$seed, index, attempt, retry = retry)
+    fit <- tryCatch(
+      record_warnings(do.call(BayesTools::bt_fit, c(list(model=model),settings))),
+      bt_engine_backend_error=identity
+    )
     if (!inherits(fit,"error")) break
     if (!control$autofit || attempt==policy$restarts || elapsed()) stop(fit)
     msg <- sprintf("Retrying model %d after a JAGS error. %s",index,conditionMessage(fit))
-    warnings <- c(warnings, msg)
+    runtime_warnings <- unique(c(runtime_warnings, msg))
     .warn(msg)
   }
   count <- 0L
@@ -122,14 +132,15 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
     if (!length(bad)) break
     if (count>=policy$max_extend || elapsed()) {
       msg <- sprintf("Model %d reached 'max_extend' or 'max_time'. Inspect %s.", index, paste(bad,collapse=", "))
-      warnings <- c(warnings, msg)
+      runtime_warnings <- unique(c(runtime_warnings, msg))
       .warn(msg, "RoBSA_autofit_warning", model=index, diagnostics=diagnostics)
       break
     }
-    fit <- BayesTools::bt_refit(fit,policy$sample_extend,cores=settings$cores)
+    fit <- record_warnings(BayesTools::bt_refit(fit,policy$sample_extend,cores=settings$cores))
     count <- count+1L
   }
-  list(fit=fit,diagnostics=diagnostics,settings=control,warnings=warnings)
+  list(fit=fit,diagnostics=diagnostics,settings=control,
+       runtime_warnings=runtime_warnings,retry=as.integer(retry))
 }
 
 .exact_component <- function(model, family, y) {
@@ -138,15 +149,19 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   aux <- if (family=="exp-aft") 1 else values[["aux"]]
   logml <- sum(.score(y$time,eta,aux,family,y$status,y$end))
   if (!is.finite(logml)) .fail("The exact log likelihood exceeds numerical range.", "RoBSA_score_error")
-  list(status="exact", values=values, logml=logml, warnings=character())
+  list(status="exact", values=values, logml=logml,
+       runtime_warnings=character(), convergence_warnings=character(), warnings=character(), retry=0L)
 }
 
 .is_exact_model <- function(model) {
   all(vapply(model$priors, function(law) law$distribution=="point", TRUE))
 }
 
-.fit_component <- function(plan, i, control, cores = 1L) {
-  if (!is.finite(plan$grid$log_weight[i])) return(list(status="excluded", logml=NA_real_, warnings=character()))
+.fit_component <- function(plan, i, control, cores = 1L, retry = 0L) {
+  if (!is.finite(plan$grid$log_weight[i])) {
+    return(list(status="excluded", logml=NA_real_,
+                runtime_warnings=character(), convergence_warnings=character(), warnings=character(), retry=0L))
+  }
   model <- plan$models[[i]]
   if (!control$silent) message(sprintf("Fitting model %d of %d.",i,length(plan$models)))
   stage <- "likelihood"
@@ -155,11 +170,12 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
       return(.exact_component(model,plan$grid$family[i],plan$outcomes))
     }
     stage <- "sampling"
-    .sample_component(model,i,control,cores=cores)
+    .sample_component(model,i,control,cores=cores,retry=retry)
   }, error=function(e) {
     message <- sprintf("Model %d failed during %s. %s",i,stage,conditionMessage(e))
     .warn(message,"RoBSA_component_warning",model=i,stage=stage)
-    list(status="failed",stage=stage,issue=message,logml=NA_real_,warnings=message)
+    list(status="failed",stage=stage,issue=message,logml=NA_real_,
+         runtime_warnings=message,convergence_warnings=character(),warnings=message,retry=as.integer(retry))
   })
   if (identical(sampled$status,"failed")) return(sampled)
   .assess_sample(sampled,i,control)
@@ -171,32 +187,55 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
 .assess_sample <- function(sampled,i,control) {
   result <- sampled[c("fit","diagnostics","settings")]
   result$evidence <- sampled$evidence
-  warnings <- if (is.null(sampled$warnings)) character() else sampled$warnings
+  retry <- if (is.null(sampled$retry)) 0L else as.integer(sampled$retry)
+  result$retry <- retry
+  runtime_warnings <- if (is.null(sampled$runtime_warnings)) character() else sampled$runtime_warnings
+  conv_warnings <- character()
   bad <- .violations(result$diagnostics,control$convergence_checks)
   if (length(bad)) {
     report <- sprintf("Model %d failed convergence checks. Inspect %s.",i,paste(bad,collapse=", "))
-    warnings <- unique(c(warnings, report))
+    conv_warnings <- report
     .warn(report,"RoBSA_convergence_warning",model=i,diagnostics=result$diagnostics)
     if (isTRUE(control$convergence_checks$remove_failed)) {
-      result$warnings <- warnings
+      result$runtime_warnings <- runtime_warnings
+      result$convergence_warnings <- conv_warnings
+      result$warnings <- unique(c(runtime_warnings, conv_warnings))
       return(c(list(status="failed",stage="convergence",issue=report,logml=NA_real_),result))
     }
   }
   if (is.null(result$evidence)) {
-    evidence <- tryCatch(BayesTools::bt_bridge(result$fit,seed=.model_seed(result$settings$seed,i,7919L),
-                                                maxiter=50000L,silent=control$silent),
-                         error=identity)
+    bridge_warnings <- character()
+    evidence <- tryCatch(
+      withCallingHandlers(
+        BayesTools::bt_bridge(result$fit,seed=.model_seed(result$settings$seed,i,7919L,retry=retry),
+                              maxiter=50000L,silent=control$silent),
+        warning=function(w) {
+          bridge_warnings <<- unique(c(bridge_warnings, sprintf("Model (%d): %s", i, conditionMessage(w))))
+        }
+      ),
+      error=identity
+    )
+    runtime_warnings <- unique(c(runtime_warnings, bridge_warnings))
     if (inherits(evidence,"error") || !isTRUE(evidence$converged)) {
       reason <- if (inherits(evidence,"error")) conditionMessage(evidence) else "The bridge did not converge."
       message <- sprintf("Model %d failed during evidence. %s",i,reason)
-      warnings <- unique(c(warnings, message))
-      result$warnings <- warnings
+      runtime_warnings <- unique(c(runtime_warnings, message))
+      result$runtime_warnings <- runtime_warnings
+      result$convergence_warnings <- conv_warnings
+      result$warnings <- unique(c(runtime_warnings, conv_warnings))
       .warn(message,"RoBSA_component_warning",model=i,stage="evidence")
       return(c(list(status="failed",stage="evidence",issue=message,logml=NA_real_),result))
     }
+    if (isFALSE(evidence$usable_evidence) && !length(bridge_warnings)) {
+      msg <- sprintf("Model (%d): Bridge sampling posterior exploration is inadequate.", i)
+      runtime_warnings <- unique(c(runtime_warnings, msg))
+      .warn(msg, "RoBSA_bridge_warning", model=i)
+    }
     result$evidence <- evidence
   }
-  result$warnings <- warnings
+  result$runtime_warnings <- runtime_warnings
+  result$convergence_warnings <- conv_warnings
+  result$warnings <- unique(c(runtime_warnings, conv_warnings))
   c(list(status="sampled",logml=result$evidence$logml),result)
 }
 
@@ -207,10 +246,10 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
 }
 environment(.load_worker) <- baseenv()
 
-.run_component_worker <- function(i, plan, control, cores) {
+.run_component_worker <- function(job, plan, control, cores) {
   caught <- list()
   component <- withCallingHandlers(
-    .fit_component(plan, i, control, cores=cores),
+    .fit_component(plan, job$index, control, cores=cores, retry=job$retry),
     warning=function(w) {
       caught <<- c(caught, list(w))
       invokeRestart("muffleWarning")
@@ -223,10 +262,10 @@ environment(.load_worker) <- baseenv()
   complexity <- vapply(indices, function(i) {
     sum(vapply(plan$models[[i]]$priors, function(law) law$distribution!="point", TRUE))
   }, 0L)
-  indices[order(complexity, decreasing=TRUE)]
+  order(complexity, decreasing=TRUE)
 }
 
-.fit_components <- function(plan, indices, control, is_JASP = FALSE) {
+.fit_components <- function(plan, indices, control, is_JASP = FALSE, retries = rep(0L, length(indices))) {
   if (!length(indices)) return(list())
   out <- vector("list", length(indices))
   is_sampled <- vapply(indices, function(i) {
@@ -238,23 +277,34 @@ environment(.load_worker) <- baseenv()
   workers <- if (control$parallel && length(sampled_pos) > 1L) min(length(sampled_pos), max_cores) else 1L
 
   if (workers > 1L) {
+    all_warnings <- vector("list", length(indices))
     for (pos in local_pos) {
-      out[[pos]] <- .fit_component(plan, indices[pos], control, cores=1L)
+      local_job <- .run_component_worker(list(index=indices[pos], retry=retries[pos]),
+                                         plan=plan, control=control, cores=1L)
+      out[[pos]] <- local_job$component
+      all_warnings[[pos]] <- local_job$warnings
     }
     sampled_idx <- indices[sampled_pos]
-    dispatch_idx <- .fitting_priority(plan, sampled_idx)
+    priority <- .fitting_priority(plan, sampled_idx)
+    dispatch_jobs <- lapply(priority, function(k) {
+      list(index=sampled_idx[k], retry=retries[sampled_pos[k]])
+    })
     worker_control <- control
     worker_control$silent <- TRUE
     cl <- parallel::makePSOCKcluster(workers)
     on.exit(parallel::stopCluster(cl), add=TRUE)
     parallel::clusterCall(cl, .load_worker, .libPaths())
-    jobs <- parallel::parLapplyLB(cl, dispatch_idx, .run_component_worker,
+    jobs <- parallel::parLapplyLB(cl, dispatch_jobs, .run_component_worker,
                                   plan=plan, control=worker_control, cores=1L)
-    by_index <- match(sampled_idx, dispatch_idx)
-    reordered <- jobs[by_index]
+    inv_order <- order(priority)
+    reordered <- jobs[inv_order]
     for (k in seq_along(sampled_pos)) {
-      out[[sampled_pos[k]]] <- reordered[[k]]$component
-      for (w in reordered[[k]]$warnings) warning(w)
+      pos <- sampled_pos[k]
+      out[[pos]] <- reordered[[k]]$component
+      all_warnings[[pos]] <- reordered[[k]]$warnings
+    }
+    for (pos in seq_along(indices)) {
+      for (w in all_warnings[[pos]]) warning(w)
     }
     return(out)
   }
@@ -264,7 +314,7 @@ environment(.load_worker) <- baseenv()
   tick_fn <- if (isTRUE(is_JASP)) get0("progressbarTick", mode="function")
   if (is.function(start_fn)) do.call(start_fn, list(length(indices)))
   for (pos in seq_along(indices)) {
-    out[[pos]] <- .fit_component(plan, indices[pos], control, cores=inner_cores)
+    out[[pos]] <- .fit_component(plan, indices[pos], control, cores=inner_cores, retry=retries[pos])
     if (is.function(tick_fn)) do.call(tick_fn, list())
   }
   out

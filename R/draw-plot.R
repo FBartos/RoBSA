@@ -1,7 +1,21 @@
+.normalize_lty <- function(x) {
+  valid <- c("blank","solid","dashed","dotted","dotdash","longdash","twodash")
+  if (is.numeric(x) && length(x)==1L && is.finite(x) && x==floor(x) && x>=0 && x<=6) {
+    return(valid[as.integer(x) + 1L])
+  }
+  if (is.character(x) && length(x)==1L && !is.na(x) && x %in% valid) return(x)
+  .fail("Use a valid line type (0-6 or 'solid', 'dashed', 'dotted', 'dotdash', 'longdash', 'twodash', 'blank').")
+}
+
 .check_dots_prior <- function(dots_prior) {
   if (is.null(dots_prior)) return(list())
   if (!is.list(dots_prior)) .fail("Supply 'dots_prior' as a named list.")
   .named(dots_prior, "dots_prior", c("col","lty","lwd","col.fill"))
+  if (!is.null(dots_prior$lty)) dots_prior$lty <- .normalize_lty(dots_prior$lty)
+  if (!is.null(dots_prior$lwd) && (!is.numeric(dots_prior$lwd) || length(dots_prior$lwd)!=1L ||
+      !is.finite(dots_prior$lwd) || dots_prior$lwd<=0)) {
+    .fail("Supply a positive finite 'lwd' in 'dots_prior'.")
+  }
   dots_prior
 }
 
@@ -26,16 +40,20 @@ draw_survival_plot <- function(panel,plot_type="base",dots_prior=NULL,...) {
     if (!requireNamespace("ggplot2",quietly=TRUE)) .fail("Install ggplot2 or use base graphics.")
     series_levels <- unique(tab$series)
     colors <- setNames(grDevices::hcl.colors(length(series_levels),palette="Dark 3"), series_levels)
-    linetypes <- setNames(rep(1L, length(series_levels)), series_levels)
+    linetypes <- setNames(rep("solid", length(series_levels)), series_levels)
+    linewidths <- setNames(rep(0.5, length(series_levels)), series_levels)
     if ("prior" %in% series_levels) {
       if (!is.null(dots_prior$col)) colors["prior"] <- dots_prior$col
       if (!is.null(dots_prior$lty)) linetypes["prior"] <- dots_prior$lty
+      if (!is.null(dots_prior$lwd)) linewidths["prior"] <- as.numeric(dots_prior$lwd)
     }
-    plot <- ggplot2::ggplot(tab,ggplot2::aes(x=.data$x,y=.data$y,colour=.data$series,linetype=.data$series)) +
+    plot <- ggplot2::ggplot(tab,ggplot2::aes(x=.data$x,y=.data$y,colour=.data$series,
+                                             linetype=.data$series,linewidth=.data$series)) +
       ggplot2::facet_wrap(~panel,scales="free") + ggplot2::theme_classic() +
       ggplot2::scale_colour_manual(values=colors) +
       ggplot2::scale_linetype_manual(values=linetypes) +
-      ggplot2::labs(colour=NULL,fill=NULL,linetype=NULL,...)
+      ggplot2::scale_linewidth_manual(values=linewidths) +
+      ggplot2::labs(colour=NULL,fill=NULL,linetype=NULL,linewidth=NULL,...)
     if (!show_title) plot <- plot + ggplot2::theme(strip.text=ggplot2::element_blank())
     select <- function(kind) tab[tab$kind==kind,,drop=FALSE]
     if (any(tab$kind=="band")) {
@@ -66,12 +84,12 @@ draw_survival_plot <- function(panel,plot_type="base",dots_prior=NULL,...) {
     do.call(graphics::plot,defaults)
     groups <- split(z,z$series)
     colors <- setNames(grDevices::hcl.colors(length(groups),palette="Dark 3"), names(groups))
-    ltys <- setNames(rep(1L, length(groups)), names(groups))
+    ltys <- setNames(rep("solid", length(groups)), names(groups))
     lwds <- setNames(rep(2, length(groups)), names(groups))
     if ("prior" %in% names(groups)) {
       if (!is.null(dots_prior$col)) colors["prior"] <- dots_prior$col
       if (!is.null(dots_prior$lty)) ltys["prior"] <- dots_prior$lty
-      if (!is.null(dots_prior$lwd)) lwds["prior"] <- dots_prior$lwd
+      if (!is.null(dots_prior$lwd)) lwds["prior"] <- as.numeric(dots_prior$lwd)
     }
     for (j in seq_along(groups)) {
       key <- names(groups)[j]

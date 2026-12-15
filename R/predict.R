@@ -52,7 +52,8 @@
     tab <- .summarize_values(matrix(values,ncol=1L,dimnames=list(NULL,type)),weights,c(.025,.5,.975))
     tab$parameter <- NULL
   }
-  data.frame(row=row,time=time,outcome=type,tab,undefined_mass=sum(exp(weights[bad])),row.names=NULL)
+  data.frame(row=row,time=time,outcome=type,tab,undefined_mass=sum(exp(weights[bad])),
+             row.names=NULL,check.names=FALSE)
 }
 
 .predict_population <- function(x, grid, design, time, type, summarize, event, samples, seed) {
@@ -81,7 +82,12 @@
     }
   }
   if (!summarize) {
-    return(list(values=values, rows=info, grid=grid, time=time, outcome=type))
+    out <- list(values=values, rows=info, grid=grid, time=time, outcome=type)
+    attr(out,"grid") <- grid
+    attr(out,"data") <- grid
+    attr(out,"time") <- time
+    attr(out,"outcome") <- type
+    return(out)
   }
   out <- do.call(rbind,result)
   if (any(out$undefined_mass>0)) {
@@ -126,5 +132,15 @@ predict.RoBSA <- function(object,time=NULL,new_data=NULL,predictor=NULL,covariat
   if (!is.null(event)) models <- models[spec$grid$included[models,event]]
   if (!length(models)) .fail("No model is active under the requested inclusion event.")
   index <- object$rows[BayesTools::bt_sample_info(object$population)$model]
-  setNames(lapply(models,function(i) evaluate(index==i)),models)
+  parts <- setNames(lapply(models,function(i) {
+    el <- evaluate(index==i)
+    attr(el,"model") <- i
+    attr(el,"distribution") <- object$table$family[i]
+    el
+  }), models)
+  attr(parts,"grid") <- grid
+  attr(parts,"data") <- grid
+  attr(parts,"time") <- time
+  attr(parts,"outcome") <- type
+  parts
 }

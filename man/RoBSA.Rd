@@ -98,9 +98,12 @@ each term. A term with no earlier null uses the matching default.}
 to add new models without refitting earlier successful models.}
 \item{distributions_weights, model_weights}{Nonnegative prior weights.
 On initial fit or model addition, one per distribution, multiplied by the
-prior weights of the chosen null or alternative of each tested term.
-For reweighting, one per existing model. Specify at least one positive
-weight. Zero disables a model.}
+chosen prior weight of every predictor term (both tested and compulsory
+untested terms). For reweighting, one per existing model, either positionally
+in canonical formula-ordered model order or named by every component ID in
+\code{object$plan$grid$id} (using \code{#1}, \code{#2}, ... suffixes when
+duplicate family/hypothesis configurations are appended). Specify at least
+one positive weight. Zero disables a model.}
 \item{prior_beta_null,prior_beta_alt,prior_factor_null,prior_factor_alt}{
 Default scalar and factor laws under the two hypotheses.
 A main effect owns its factor coding. In the absence of a main effect,

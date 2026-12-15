@@ -105,7 +105,9 @@
   warnings <- unique(c(plan$warnings, comp_warnings))
   warnings <- warnings[!is.na(warnings) & nzchar(warnings)]
   details <- list(schema=2L,call=plan$call,table=table,inference=inference,
-                  diagnostics=diagnostics,warnings=warnings,controls=control,rows=rows)
+                  diagnostics=diagnostics,warnings=warnings,controls=control,rows=rows,
+                  tested_terms=plan$tests,term_names=names(plan$choices),
+                  component_priors=plan$component_priors)
   full <- c(details,list(components=components,plan=plan,population=population,
                  capabilities=c("prediction","samples","update","plots")))
   fit <- BayesTools::bt_record("RoBSA",full)
@@ -162,7 +164,7 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
       block[,change] <- exp(block[,change,drop=FALSE])
     }
     tab <- .summarize_values(block,BayesTools::bt_sample_info(v)$log_weight,probs)
-    data.frame(component=component,tab,row.names=NULL)
+    data.frame(component=component,tab,row.names=NULL,check.names=FALSE)
   }
   terms <- setdiff(unique(design$terms),"intercept")
   for (term in terms) {
@@ -184,7 +186,7 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
       BayesTools::bt_draws(matrix(numeric(),1L,0L),constants=component$values)
     } else component$fit$population
     values <- BayesTools::bt_samples(sample,names(x$plan$models[[i]]$priors))
-    data.frame(model=i,family=x$table$family[i],BayesTools::bt_summary(values,probs),row.names=NULL)
+    data.frame(model=i,family=x$table$family[i],BayesTools::bt_summary(values,probs),row.names=NULL,check.names=FALSE)
   }))
 }
 
@@ -195,27 +197,26 @@ coef.RoBSA <- function(object, ...) {
   estimates <- if (object$controls$save=="min") object$retained$estimates else .estimates(object,FALSE)
   pred <- estimates[estimates$component=="predictor",,drop=FALSE]
   if (!nrow(pred)) return(setNames(numeric(), character()))
-  setNames(pred$mean, pred$parameter)
+  setNames(pred$mean, sub("^mu_", "", pred$parameter))
 }
 
 .models_table_with_priors <- function(object, parameters, short_name, remove_spike_0) {
   tab <- object$table
-  if (is.null(object$plan)) return(tab)
-  plan <- object$plan
-  grid <- plan$grid
+  comp_priors <- object$component_priors
+  if (is.null(comp_priors)) return(tab)
+  n <- nrow(tab)
   if (parameters) {
-    tab$Intercept <- vapply(seq_along(grid$family), function(i) {
-      .format_law_label(plan$intercept[[grid$family[i]]], short_name, remove_spike_0)
+    tab$Intercept <- vapply(seq_len(n), function(i) {
+      .format_law_label(comp_priors[[i]]$intercept, short_name, remove_spike_0)
     }, "")
-    tab$Auxiliary <- vapply(seq_along(grid$family), function(i) {
-      f <- grid$family[i]
-      if (f=="exp-aft") "None" else .format_law_label(plan$aux[[f]], short_name, remove_spike_0)
+    tab$Auxiliary <- vapply(seq_len(n), function(i) {
+      if (tab$family[i]=="exp-aft") "None" else .format_law_label(comp_priors[[i]]$aux, short_name, remove_spike_0)
     }, "")
   }
-  for (term in names(plan$choices)) {
-    tab[[paste0("prior:", term)]] <- vapply(seq_along(grid$family), function(i) {
-      side <- if (grid$included[i, term]) "alt" else "null"
-      .format_law_label(plan$choices[[term]][[side]], short_name, remove_spike_0)
+  terms <- object$term_names
+  for (term in terms) {
+    tab[[paste0("prior:", term)]] <- vapply(seq_len(n), function(i) {
+      .format_law_label(comp_priors[[i]][[term]], short_name, remove_spike_0)
     }, "")
   }
   tab
@@ -273,12 +274,14 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
     inference[[key]] <- base::exp(inference$log_BF)
     inference$log_BF <- NULL
   }
+  tested <- object$tested_terms
+  comp_rows <- inference$component=="predictor" & inference$parameter %in% tested
   out <- list(
     call=object$call,
     title="Robust Bayesian survival analysis",
     inference=inference,
     components_distributions=inference[inference$component=="family",,drop=FALSE],
-    components=if (any(inference$component=="predictor")) inference[inference$component=="predictor",,drop=FALSE] else NULL,
+    components=if (any(comp_rows)) inference[comp_rows,,drop=FALSE] else NULL,
     estimates=estimates,
     conditional=given
   )
@@ -299,7 +302,7 @@ as.data.frame.summary.RoBSA <- function(x, row.names=NULL, optional=FALSE, strin
     z <- parts[[key]]
     if (is.null(z)) return(NULL)
     for (id in setdiff(fields, names(z))) z[[id]] <- rep(NA_real_, nrow(z))
-    data.frame(section=rep(key, nrow(z)), z[fields], row.names=NULL)
+    data.frame(section=rep(key, nrow(z)), z[fields], row.names=NULL, check.names=FALSE)
   })
   do.call(rbind,tables)
 }

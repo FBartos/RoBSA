@@ -38,8 +38,9 @@ test_that("model numbering and positional model_weights follow formula order, no
     x = prior("point", list(.4)),
     z = prior("point", list(-.6))
   )
-  RoBSA.options_old <- RoBSA.options(check_scaling = FALSE)
+  RoBSA.options_old <- RoBSA.options()
   on.exit(do.call(RoBSA.options, RoBSA.options_old), add = TRUE)
+  RoBSA.options(check_scaling = FALSE)
 
   f_xz <- RoBSA(Surv(time, status) ~ x + z, d, distributions = "exp-aft",
                 priors = laws, test_predictors = c("x", "z"))
@@ -146,7 +147,15 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
                            x = list(null = prior_none(2), alt = prior("point", list(.5)))),
              rescale_data = TRUE, is_JASP = TRUE)
   expect_null(check_RoBSA(f))
-  expect_equal(names(stats::coef(f)), "mu_x")
+  expect_equal(names(stats::coef(f)), "x")
+
+  # Compulsory-only fit sets summary(f)$components to NULL.
+  f_comp <- RoBSA(Surv(time, status) ~ x, d, distributions = "exp-aft",
+                  priors = list(intercept = list("exp-aft" = prior("point", list(0))),
+                                x = prior("point", list(.3))),
+                  test_predictors = FALSE, rescale_data = TRUE)
+  expect_null(summary(f_comp)$components)
+  expect_equal(names(stats::coef(f_comp)), "x")
 
   # Summary abbreviations, parameters = TRUE, short_name, remove_spike_0, aliases.
   s <- summary(f, type = "e", conditional = TRUE, parameters = TRUE)
@@ -177,18 +186,146 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
   expect_warning(msgs <- check_RoBSA(f_warn), class = "RoBSA_check_warning")
   expect_true(is.character(msgs) && length(msgs) >= 1L)
 
-  # dots_prior and diagnostic title / prefix controls.
+  # dots_prior (including character lty and ggplot linewidth) and diagnostic title / prefix controls.
   fit <- .toy_fit()
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
   expect_s3_class(plot(fit, "x", prior = TRUE, dots_prior = list(col = "red", lty = 2L)), "RoBSA_plot")
+  expect_s3_class(plot(fit, "x", prior = TRUE, dots_prior = list(col = "red", lty = "dashed", lwd = 4)), "RoBSA_plot")
+  if (requireNamespace("ggplot2", quietly = TRUE)) {
+    gg <- plot(fit, "x", prior = TRUE, plot_type = "ggplot",
+               dots_prior = list(col = "red", lty = "dashed", lwd = 4))
+    built <- ggplot2::ggplot_build(gg)
+    expect_true(any(unlist(lapply(built$data, function(df) df$linewidth)) == 4))
+  }
   expect_error(plot(fit, "x", prior = TRUE, dots_prior = list(bad = 1)), class = "RoBSA_input_error")
+  expect_error(plot(fit, "x", prior = TRUE, dots_prior = list(lty = "invalid")), class = "RoBSA_input_error")
   expect_s3_class(diagnostics(fit, "x", type = "d", show_models = 3L, title = FALSE, plot_type = "data"),
                   "RoBSA_plot")
   expect_false(diagnostics_trace(fit, "x", show_models = 3L, plot_type = "data")$title)
   expect_true(diagnostics_autocorrelation(fit, "x", show_models = c(3L, 4L), plot_type = "data")$title)
   expect_identical(names(formals(plot_survival))[1:5],
                    c("x", "time_range", "new_data", "predictor", "covariates_data"))
+
+  # scipen invariance for survival plots and plot_models.
+  old_scipen <- options(scipen = -6L)
+  on.exit(options(old_scipen), add = TRUE)
+  expect_s3_class(plot_survival(fit, plot_type = "data", samples = NULL), "RoBSA_plot")
+  pm <- plot_models(f, "x", plot_type = "data")
+  expect_true(all(is.finite(pm$data$lower) & is.finite(pm$data$upper)))
+
+  # predict attributes across all 4 (averaged, summarize) routes.
+  p_tt <- predict(fit, 1, averaged = TRUE, summarize = TRUE)
+  p_tf <- predict(fit, 1, averaged = TRUE, summarize = FALSE)
+  p_ft <- predict(fit, 1, averaged = FALSE, summarize = TRUE)
+  p_ff <- predict(fit, 1, averaged = FALSE, summarize = FALSE)
+  for (obj in list(p_tt, p_tf, p_ft, p_ff)) {
+    expect_true(all(c("data", "time", "outcome") %in% names(attributes(obj))))
+  }
+  expect_identical(attr(p_ft[[1L]], "model"), 1L)
+  expect_identical(attr(p_ft[[1L]], "distribution"), "exp-aft")
+  expect_identical(attr(p_ff[[2L]], "model"), 2L)
+  expect_identical(attr(p_ff[[2L]], "distribution"), "lnorm-aft")
+})
+
+test_that("update.RoBSA honors replacement priors and preserves per-component prior provenance", {
+  d <- data.frame(time = 1:6, status = rep(1, 6), x = c(-1, -.6, -.2, .2, .6, 1))
+  E <- function(v) list("exp-aft" = prior("point", list(v)))
+  W <- function(v) list("weibull-aft" = prior("point", list(v)))
+
+  # Replacement prior_intercept on an already-present family must take effect (not be shadowed).
+  f <- RoBSA(Surv(time, status) ~ 1, d, distributions = "exp-aft", prior_intercept = E(0))
+  g <- update(f, distribution = "exp-aft", prior_intercept = E(1))
+  expect_equal(g$table$logml, c(-21, -6 - 21 * exp(-1)), tolerance = 1e-10)
+  m_tab <- summary(g, type = "models", parameters = TRUE)
+  expect_identical(m_tab$Intercept, c("point(0)", "point(1)"))
+
+  # Same for prior_aux on an already-present auxiliary-bearing family.
+  fw <- RoBSA(Surv(time, status) ~ 1, d, distributions = "weibull-aft",
+              prior_intercept = W(0), prior_aux = W(1))
+  gw <- update(fw, distribution = "weibull-aft", prior_aux = W(2))
+  expect_false(isTRUE(all.equal(gw$table$logml[1L], gw$table$logml[2L])))
+  mw <- summary(gw, type = "models", parameters = TRUE)
+  expect_identical(mw$Auxiliary, c("point(1)", "point(2)"))
+
+  # Appending a model with a different slope or nested formula never relabels earlier models,
+  # and works in compact save = "min" storage too.
+  old <- RoBSA.options()
+  on.exit(do.call(RoBSA.options, old), add = TRUE)
+  RoBSA.options(check_scaling = FALSE)
+  f1 <- RoBSA(Surv(time, status) ~ x, d, distributions = "exp-aft",
+              priors = list(intercept = E(0), x = prior("point", list(.4))), test_predictors = FALSE)
+  f2 <- update(f1, distribution = "exp-aft",
+               priors = list(intercept = E(1), x = prior("point", list(-.6))))
+  f3 <- update(f2, distribution = "exp-aft", formula = Surv(time, status) ~ 1,
+               priors = list(intercept = E(-2)))
+  m3 <- summary(f3, type = "models", parameters = TRUE)
+  expect_identical(m3$Intercept, c("point(0)", "point(1)", "point(-2)"))
+  expect_identical(m3[["prior:x"]], c("point(0.4)", "point(-0.6)", "None"))
+  f3_min <- update(f3, save = "min")
+  m3_min <- summary(f3_min, type = "models", parameters = TRUE)
+  expect_identical(m3_min$Intercept, c("point(0)", "point(1)", "point(-2)"))
+  expect_identical(m3_min[["prior:x"]], c("point(0.4)", "point(-0.6)", "None"))
+})
+
+test_that("seeded retries advance deterministically, stale convergence warnings clear, and parallel warning order matches serial", {
+  old <- RoBSA.options()
+  on.exit(do.call(RoBSA.options, old), add = TRUE)
+  RoBSA.options(max_cores = 2L)
+  d <- .toy()
+
+  # Seeded retries advance component seeds deterministically while remaining reproducible.
+  strict <- set_convergence_checks(min_ESS = 1e9, remove_failed = TRUE)
+  f_fail <- suppressWarnings(RoBSA(
+    Surv(time, status) ~ 1, d, distributions = c("exp-aft", "lnorm-aft"),
+    chains = 1L, sample = 60L, burnin = 40L, adapt = 200L,
+    seed = 29L, autofit = FALSE, parallel = TRUE, convergence_checks = strict
+  ))
+  r1 <- suppressWarnings(update(f_fail, refit_failed = TRUE))
+  r1_again <- suppressWarnings(update(f_fail, refit_failed = TRUE))
+  r2 <- suppressWarnings(update(r1, refit_failed = TRUE))
+  expect_identical(as.matrix(r1$components[[1L]]$fit$population),
+                   as.matrix(r1_again$components[[1L]]$fit$population))
+  expect_false(identical(as.matrix(r1$components[[1L]]$fit$population),
+                         as.matrix(f_fail$components[[1L]]$fit$population)))
+  expect_false(identical(as.matrix(r2$components[[1L]]$fit$population),
+                         as.matrix(r1$components[[1L]]$fit$population)))
+
+  # Reassessing with relaxed checks clears stale convergence warnings from check_RoBSA().
+  relaxed <- update(f_fail, convergence_checks = NULL, refit_failed = FALSE)
+  expect_silent(expect_null(check_RoBSA(relaxed)))
+
+  # Backend adaptation warnings are captured and surfaced by check_RoBSA().
+  f_adapt <- suppressWarnings(RoBSA(
+    Surv(time, status) ~ 1, d, distributions = "lnorm-aft",
+    chains = 1L, sample = 60L, burnin = 40L, adapt = 1L,
+    seed = 21L, autofit = FALSE, convergence_checks = NULL
+  ))
+  expect_warning(msgs <- check_RoBSA(f_adapt), class = "RoBSA_check_warning")
+  expect_true(any(grepl("adapt", msgs, ignore.case = TRUE)))
+
+  # Exact + sampled parallel warning forwarding preserves model order (1, 2, 3).
+  bad_exact <- list(
+    intercept = list("exp-aft" = prior("normal", list(0, 5)),
+                     "weibull-aft" = prior("point", list(-1e6)),
+                     "lnorm-aft" = prior("normal", list(0, 5))),
+    aux = list("weibull-aft" = prior("point", list(100)),
+               "lnorm-aft" = prior("normal", list(0, 1), list(0, Inf)))
+  )
+  capture_order <- function(par) {
+    models <- integer()
+    withCallingHandlers(
+      RoBSA(Surv(time, status) ~ 1, d, distributions = c("exp-aft", "weibull-aft", "lnorm-aft"),
+            priors = bad_exact, chains = 1L, sample = 60L, burnin = 40L, adapt = 200L,
+            seed = 19L, autofit = FALSE, parallel = par, convergence_checks = strict),
+      warning = function(w) {
+        if (!is.null(w$model)) models <<- c(models, as.integer(w$model))
+        invokeRestart("muffleWarning")
+      }
+    )
+    models
+  }
+  expect_identical(capture_order(TRUE), capture_order(FALSE))
 })
 
 test_that("outer PSOCK pool matches serial fitting identically and respects max_cores", {
