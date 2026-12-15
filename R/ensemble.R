@@ -136,7 +136,7 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
   BayesTools::bt_summary(BayesTools::bt_draws(values,log_weights=weights),probs)
 }
 
-.estimates <- function(x, conditional, probs=c(.025,.5,.975), exponentiate=FALSE, transform=TRUE,
+.estimates <- function(x, conditional, probs=c(.025,.5,.975), transform=TRUE,
                        strip_prefix=FALSE) {
   design <- x$plan$design
   result <- list()
@@ -162,10 +162,6 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
       colnames(block) <- paste0(term,"[",labels,"]")
     } else if (strip_prefix && identical(component, "predictor")) {
       colnames(block) <- sub("^mu_", "", colnames(block))
-    }
-    if (exponentiate) {
-      change <- colnames(block)!="aux"
-      block[,change] <- exp(block[,change,drop=FALSE])
     }
     tab <- .summarize_values(block,BayesTools::bt_sample_info(v)$log_weight,probs)
     data.frame(component=component,tab,row.names=NULL,check.names=FALSE)
@@ -231,6 +227,18 @@ coef.RoBSA <- function(object, ...) {
   tab
 }
 
+.add_exp_columns <- function(tab) {
+  if (is.null(tab) || !nrow(tab)) return(tab)
+  cols <- intersect(names(tab), c("mean", grep("^q", names(tab), value=TRUE)))
+  is_aux <- tab$parameter=="aux"
+  for (col in cols) {
+    vals <- base::exp(tab[[col]])
+    vals[is_aux] <- NA_real_
+    tab[[paste0("exp(", col, ")")]] <- vals
+  }
+  tab
+}
+
 summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
                           parameters=FALSE, probs=c(.025,.975), logBF=FALSE, BF01=FALSE,
                           transform_factors=TRUE, short_name=FALSE, remove_spike_0=FALSE, ...) {
@@ -262,17 +270,23 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   compact <- object$controls$save=="min"
   default_probs <- identical(as.numeric(probs), c(.025,.975)) ||
     identical(as.numeric(probs), c(.025,.5,.975))
-  if (compact && (exp || !transform_factors || !default_probs)) {
+  if (compact && (!transform_factors || !default_probs)) {
     .fail("Compact storage only retains the default estimate summaries.", "RoBSA_storage_error")
   }
   eval_probs <- if (length(probs)) sort(unique(c(.5, probs))) else .5
   if (type=="individual") {
-    if (exp || conditional) .fail("Use 'type = \"ensemble\"' for transformations or conditioning.")
-    return(if (compact) object$retained$individual else .individual(object, eval_probs))
+    if (conditional) .fail("Use 'type = \"ensemble\"' for conditioning.")
+    tab <- if (compact) object$retained$individual else .individual(object, eval_probs)
+    if (exp) tab <- .add_exp_columns(tab)
+    return(tab)
   }
-  estimates <- if (compact) object$retained$estimates else .estimates(object,FALSE,eval_probs,exp,transform_factors)
+  estimates <- if (compact) object$retained$estimates else .estimates(object,FALSE,eval_probs,transform_factors)
   given <- if (conditional) {
-    if (compact) object$retained$conditional else .estimates(object,TRUE,eval_probs,exp,transform_factors)
+    if (compact) object$retained$conditional else .estimates(object,TRUE,eval_probs,transform_factors)
+  }
+  if (exp) {
+    estimates <- .add_exp_columns(estimates)
+    if (!is.null(given)) given <- .add_exp_columns(given)
   }
   inference <- object$inference
   if (.flag(BF01,"BF01")) inference$log_BF <- -inference$log_BF

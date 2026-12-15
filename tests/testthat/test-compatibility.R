@@ -312,6 +312,27 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
   fm_min <- update(fm, save = "min")
   expect_identical(coef(fm_min), cf)
 
+  # summary(..., exp = TRUE) appends exp(mean) and exp(q...) columns for both ensemble
+  # and individual summaries (including compact save = "min"), with NA for aux parameters.
+  f_aux <- RoBSA(Surv(time, status) ~ x, d, distributions = c("exp-aft", "weibull-aft"),
+                 priors = list(intercept = list("exp-aft" = pt(0.5), "weibull-aft" = pt(0.2)),
+                               aux = list("weibull-aft" = pt(1.5)), x = pt(0.4)),
+                 test_predictors = FALSE)
+  s_exp <- summary(f_aux, exp = TRUE)
+  expect_true(all(c("mean", "exp(mean)", "exp(q0.025)", "exp(q0.5)", "exp(q0.975)") %in% names(s_exp$estimates)))
+  x_row <- s_exp$estimates$parameter == "mu_x"
+  aux_row <- s_exp$estimates$parameter == "aux"
+  expect_equal(s_exp$estimates[["exp(mean)"]][x_row], exp(s_exp$estimates$mean[x_row]))
+  expect_true(all(is.na(s_exp$estimates[["exp(mean)"]][aux_row])))
+  s_ind_exp <- summary(f_aux, type = "individual", exp = TRUE)
+  expect_true(all(c("mean", "exp(mean)", "exp(q0.025)", "exp(q0.5)", "exp(q0.975)") %in% names(s_ind_exp)))
+  expect_equal(s_ind_exp[["exp(mean)"]][s_ind_exp$parameter != "aux"],
+               exp(s_ind_exp$mean[s_ind_exp$parameter != "aux"]))
+  expect_true(all(is.na(s_ind_exp[["exp(mean)"]][s_ind_exp$parameter == "aux"])))
+  f_aux_min <- update(f_aux, save = "min")
+  expect_identical(summary(f_aux_min, exp = TRUE)$estimates, s_exp$estimates)
+  expect_identical(summary(f_aux_min, type = "individual", exp = TRUE), s_ind_exp)
+
   # Hex dash patterns and wrapping integer line types render cleanly in both base and ggplot.
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)

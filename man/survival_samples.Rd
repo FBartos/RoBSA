@@ -45,8 +45,9 @@ or \code{diagnostics}. For prediction choose \code{survival}, \code{density},
 on its own alternative. For prediction, use \code{TRUE} to select
 the alternative of \code{predictor} or give a term label such as
 \code{"x:g"} to condition independently of the prediction grid.}
-\item{exp}{Summarize exponentiated regression coefficients including the
-intercept. Auxiliary parameters stay on their natural scale.}
+\item{exp}{Append exponentiated estimate columns (\code{exp(mean)} and
+\code{exp(q...)}) to ensemble and individual summaries. Auxiliary parameters
+receive \code{NA} in exponentiated columns.}
 \item{probs}{Quantile probabilities for the empirical weighted CDF.}
 \item{logBF,BF01}{Use natural log Bayes factors and/or invert their orientation.}
 \item{transform_factors}{Report level contributions in the fitted contrast basis.
