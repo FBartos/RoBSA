@@ -63,7 +63,7 @@ test_that("the sampled log evidence and posterior recover independent integratio
   evidence <- integrate(kernel,-Inf,Inf,rel.tol=1e-10)$value
   location <- integrate(function(x) x*kernel(x),-Inf,Inf,rel.tol=1e-10)$value/evidence
   expect_lt(abs(fit$table$logml-log(evidence)),max(.01,5*fit$table$mcse_logml))
-  expect_lt(abs(summary(fit)$estimates$mean-location),.05)
+  expect_lt(abs(summary(fit,parameters=TRUE)$estimates_intercept$Mean-location),.05)
   expect_false("bridgesampling" %in% names(getNamespaceImports("RoBSA")))
 })
 

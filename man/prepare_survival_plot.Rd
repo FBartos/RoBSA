@@ -18,10 +18,10 @@
 \alias{diagnostics_autocorrelation.RoBSA}
 \title{Prepare and render survival or diagnostic plots}
 \description{
-Plot preparation returns a serializable table. Base and ggplot2
-renderers consume this same table without needing a fitted analysis.
-The same operations are available through \code{BayesTools::bt_prepare_plot()}
-and \code{BayesTools::bt_draw_plot()} with RoBSA loaded.
+Plot preparation returns a serializable BayesTools plot specification, which
+base graphics and ggplot2 draw without needing a fitted analysis.
+\code{BayesTools::bt_prepare_plot()} and \code{BayesTools::bt_draw_plot()}
+accept the fit and the specification.
 }
 \usage{
 prepare_survival_plot(x, type = "posterior", parameter = NULL,
@@ -72,16 +72,19 @@ plot_density(x, time_range = NULL, new_data = NULL, predictor = NULL,
 }
 \arguments{
 \item{x,fit}{A \code{\link{RoBSA}} fit retaining samples.}
-\item{panel}{A previously prepared \code{RoBSA_plot}.}
+\item{panel}{A result of \code{prepare_survival_plot()}.}
 \item{type}{For preparation choose \code{posterior}, \code{models},
 \code{survival}, \code{hazard}, \code{event_density} or one of the
 diagnostic types \code{trace}, \code{density}, \code{autocorrelation}.
 For \code{plot_prediction} choose survival, hazard or density.}
-\item{parameter}{A formula term, coefficient identifier, intercept or aux.}
+\item{parameter}{A formula term, coefficient identifier, \code{"intercept"} or
+\code{"aux"}. A factor term shows one curve per level, omitting a reference
+level fixed at zero. The intercept and auxiliary use one panel per family.}
 \item{conditional}{Show only models including the parameter or predictor.
 Prediction curves also accept an explicit conditioning term.}
-\item{prior}{Add a simulated prior overlay. The continuous density and
-discrete mass are displayed separately.}
+\item{prior}{Add the prior density of the displayed models, weighted by their
+prior probabilities. Point masses use the probability axis. A prior without an
+available density fails with \code{RoBSA_prior_unavailable}.}
 \item{show_models,lags}{Model numbers for diagnostics and maximum
 autocorrelation lag in retained draws.}
 \item{order,order_by}{Increasing or decreasing order by model, estimate,
@@ -97,11 +100,13 @@ covariate settings and the joint display draw count. See
 \item{dots_prior}{Optional named list of prior styling arguments (\code{col},
 \code{lty}, \code{lwd}, \code{col.fill}).}
 \item{title}{Logical indicating whether panel titles should be displayed.}
-\item{...}{Arguments passed to the corresponding prediction or diagnostic
-function, base plot settings or ggplot2 labels.}
+\item{...}{Plot settings of \code{BayesTools::bt_draw_plot()}, such as
+\code{main}, \code{xlab}, \code{ylab}, \code{xlim}, \code{ylim}, \code{col},
+\code{lty}, \code{lwd} and \code{legend}.}
 }
 \value{
-A prepared table with panel, series and geometry columns, and the
-prediction grid where applicable. Rendering returns this object invisibly
-for base graphics or returns a ggplot object.
+Preparation returns a \code{bt_plot_spec}, or a named
+\code{bt_plot_collection} for several panels. Prediction plots keep their grid
+in \code{metadata$grid}. Drawing returns a ggplot object, or a collection of
+them, and invisibly returns the drawn specification for base graphics.
 }

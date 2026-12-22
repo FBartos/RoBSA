@@ -24,7 +24,7 @@ survival_samples(x, event = NULL, n = NULL, seed = NULL)
 
 \method{print}{RoBSA}(x, ...)
 
-\method{print}{summary.RoBSA}(x, ...)
+\method{print}{summary.RoBSA}(x, digits = 3L, ...)
 
 \method{as.data.frame}{RoBSA}(x, row.names = NULL, optional = FALSE,
   stringsAsFactors = FALSE, ...)
@@ -45,15 +45,19 @@ or \code{diagnostics}. For prediction choose \code{survival}, \code{density},
 on its own alternative. For prediction, use \code{TRUE} to select
 the alternative of \code{predictor} or give a term label such as
 \code{"x:g"} to condition independently of the prediction grid.}
-\item{exp}{Append exponentiated estimate columns (\code{exp(mean)} and
-\code{exp(q...)}) to ensemble and individual summaries. Auxiliary parameters
-receive \code{NA} in exponentiated columns.}
-\item{probs}{Quantile probabilities for the empirical weighted CDF.}
+\item{exp}{Append exponentiated estimate columns (\code{exp(Mean)},
+\code{exp(Median)} and \code{exp(CI_...)}) to ensemble and individual summaries.
+Auxiliary parameters receive \code{NA} in exponentiated columns.}
+\item{probs}{Quantile probabilities for the empirical weighted CDF, reported as
+\code{CI_<probability>} next to the median.}
+\item{digits}{Number of printed decimal places.}
 \item{logBF,BF01}{Use natural log Bayes factors and/or invert their orientation.}
 \item{transform_factors}{Report level contributions in the fitted contrast basis.
 For interactions the numeric slope is per fitted design unit.}
-\item{parameters,short_name,remove_spike_0}{Optional summary flags for
-family-specific parameter tables and formatted prior labels in model overviews.}
+\item{parameters}{Add the intercept and auxiliary estimates of each family, or
+their priors in the model overview.}
+\item{short_name,remove_spike_0}{Shorten the prior labels or omit zero spikes in
+the model overview.}
 \item{time}{Finite nonnegative times. Omit for a mean or SD.}
 \item{new_data}{Complete prediction rows. When supplied these rows take
 precedence over automatic grid generation, including for conditional predictions.}
@@ -82,7 +86,15 @@ iteration and log weight. For this projection, index the fitted table
 through \code{x$rows[info$model]}. Prediction returns a table or a list
 of draws with selected row metadata, time and grid. The matrix has one
 row per draw and one column per prediction, with time varying fastest.
-The returned metadata already use original model indices. Summary returns
-a named collection of tables or an individual table. Data frame methods
-return the model table or a stacked summary.
+The returned metadata already use original model indices. Prediction tables
+contain \code{Mean}, \code{SD}, \code{Median}, \code{CI_0.025} and
+\code{CI_0.975}.
+
+Summary returns a \code{summary.RoBSA} list. The ensemble type contains
+\code{components_distributions}, \code{components}, \code{estimates} and the
+requested \code{estimates_conditional}, \code{estimates_intercept} and
+\code{estimates_aux}. The other types contain \code{models},
+\code{diagnostics} or \code{individual}. All tables lead with
+\code{component} and \code{parameter} at full precision, and
+\code{as.data.frame()} stacks them. The data frame of a fit is its model overview.
 }

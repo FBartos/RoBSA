@@ -191,7 +191,8 @@ The stored model table identifies \code{exact}, \code{sampled},
 and reason for failure. Inspect them before excluding a model. Earlier
 fits require refitting (\code{RoBSA_refit_required}). Missing evidence
 and unavailable compact operations raise \code{RoBSA_evidence_error} and
-\code{RoBSA_storage_error}. Input errors inherit \code{RoBSA_input_error}
+\code{RoBSA_storage_error}. Every warning inherits
+\code{RoBSA_warning}. Input errors inherit \code{RoBSA_input_error}
 or a BayesTools condition.
 }
 \value{

@@ -5,7 +5,7 @@ test_that("competing families and events share a single population", {
   expect_true(all(tab$status=="sampled"))
   expect_equal(sum(tab$post_prob),1)
   expect_equal(tab$post_prob,exp(tab$logml)/sum(exp(tab$logml)))
-  expect_equal(summary(fit)$inference$post_prob[1],sum(tab$post_prob[tab[["include:x"]]]))
+  expect_equal(summary(fit)$components$post_prob[1],sum(tab$post_prob[tab[["include:x"]]]))
   all <- survival_samples(fit)
   info <- BayesTools::bt_sample_info(all)
   aux <- as.matrix(all)[,"aux"]
@@ -34,11 +34,12 @@ test_that("competing families and events share a single population", {
   for (type in c("survival","density","hazard")) {
     all <- predict(fit,c(.1,2),type=type)
     parts <- predict(fit,c(.1,2),type=type,averaged=FALSE)
-    expect_equal(all$mean,drop(vapply(parts,function(z) z$mean,numeric(2)) %*% tab$post_prob))
+    expect_equal(all$Mean,drop(vapply(parts,function(z) z$Mean,numeric(2)) %*% tab$post_prob))
   }
   expect_s3_class(data.frame(summary(fit,conditional=TRUE)),"data.frame")
-  expect_identical(as.data.frame(fit),fit$table)
-  expect_identical(data.frame(fit,check.names=FALSE),fit$table)
+  expect_identical(names(as.data.frame(fit))[1:2],c("component","parameter"))
+  expect_identical(as.data.frame(fit)[names(fit$table)[-1]],fit$table[-1])
+  expect_identical(data.frame(fit,check.names=FALSE),as.data.frame(fit))
   copy <- unserialize(serialize(fit,NULL))
   expect_equal(predict(copy,1),predict(fit,1))
   expect_true(all(predict(fit,1,predictor="g",conditional=TRUE,summarize=FALSE)$rows$model %in%
@@ -60,8 +61,8 @@ test_that("constant, failed and disabled model states are distinct", {
   expect_error(predict(fit,1),class="RoBSA_evidence_error")
   exact <- update(fit,model_weights=c(1,0,0))
   expect_equal(exact$table$post_prob,c(1,0,0))
-  expect_equal(predict(exact,1)$mean,exp(-1))
-  expect_equal(summary(exact)$estimates$sd,0)
+  expect_equal(predict(exact,1)$Mean,exp(-1))
+  expect_equal(summary(exact,parameters=TRUE)$estimates_intercept$SD,0)
   restored <- update(fit,sample=300L)
   expect_identical(restored$table$status,c("exact","sampled","excluded"))
   expect_equal(restored$table$post_prob[3],0)
@@ -76,8 +77,8 @@ test_that("nonzero nulls and explicit model weights are retained through updates
   fit <- RoBSA(Surv(time,status)~x,.toy(),distributions="exp-aft",rescale_data=TRUE,
                priors=laws,autofit=FALSE)
   expect_equal(fit$table$prior_prob,c(.75,.25))
-  expect_equal(summary(fit,conditional=TRUE)$conditional$mean[1],.6)
-  expect_equal(summary(fit)$estimates$mean[1],sum(fit$table$post_prob*c(.2,.6)))
+  expect_equal(summary(fit,conditional=TRUE)$estimates_conditional$Mean[1],.6)
+  expect_equal(summary(fit)$estimates$Mean[1],sum(fit$table$post_prob*c(.2,.6)))
   # An intervening estimation-only addition must not erase the null
   # prior or its prior weight for later tests of the same term.
   added <- update(fit,distribution="exp-aft")
@@ -110,7 +111,7 @@ test_that("undefined survival moments stay visible", {
   fit <- RoBSA(Surv(time,status)~1,.toy(),distributions="llogis-aft",priors=p)
   expect_warning(z <- predict(fit,type="mean"),class="RoBSA_prediction_warning")
   expect_equal(z$undefined_mass,1)
-  expect_true(is.na(z$mean))
+  expect_true(is.na(z$Mean))
 })
 
 test_that("interactions use the fitted basis and each term is tested once", {
@@ -122,9 +123,9 @@ test_that("interactions use the fitted basis and each term is tested once", {
                seed=6L,convergence_checks=NULL)
   expect_equal(nrow(fit$table),2L)
   expect_equal(fit$table[["include:x:g"]],c(FALSE,TRUE))
-  tab <- summary(fit,conditional=TRUE)$conditional
+  tab <- summary(fit,conditional=TRUE)$estimates_conditional
   expect_equal(sum(startsWith(tab$parameter,"x:g[")),3L)
-  expect_lt(abs(sum(tab$mean[startsWith(tab$parameter,"x:g[")])),1e-8)
+  expect_lt(abs(sum(tab$Mean[startsWith(tab$parameter,"x:g[")])),1e-8)
   expect_error(predict(fit,1,new_data=data.frame(x=1,g="Z")),class="bt_error")
   expect_error(check_setup(Surv(time,status)~x,d,distributions_weights=rep(0,5),test_predictors=FALSE,rescale_data=TRUE),
                class="RoBSA_input_error")
@@ -145,10 +146,41 @@ test_that("all panel types replay from ordinary data in either renderer", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
   for (panel in unserialize(serialize(panels,NULL))) {
-    expect_true(is.data.frame(panel$data) && nrow(panel$data)>0)
-    expect_identical(draw_survival_plot(panel),panel)
-    if (requireNamespace("ggplot2",quietly=TRUE)) {
-      expect_true(inherits(draw_survival_plot(panel,"ggplot"),"ggplot"))
-    }
+    drawn <- draw_survival_plot(panel)
+    if (inherits(panel,"bt_plot_collection")) expect_named(drawn,names(panel)) else expect_s3_class(drawn,"bt_plot_spec")
+    graph <- draw_survival_plot(panel,"ggplot")
+    if (!inherits(graph,"ggplot")) graph <- graph[[1L]]
+    expect_gt(length(ggplot2::ggplot_build(graph)$data),0L)
   }
+})
+
+test_that("prior curves are the declared densities weighted by prior model probability", {
+  fit <- .toy_fit()
+  curve <- function(panel,role) {
+    layer <- Filter(function(z) z$role==role && z$type=="line",panel$layers)[[1L]]
+    layer$data
+  }
+  x <- curve(plot(fit,"x",prior=TRUE,plot_type="data"),"prior")
+  expect_equal(x$y,.5*dnorm(x$x),tolerance=1e-8)
+  x <- curve(plot(fit,"x",prior=TRUE,conditional=TRUE,plot_type="data"),"prior")
+  expect_equal(x$y,dnorm(x$x),tolerance=1e-8)
+  # Curves and point masses share one panel and add up to one.
+  panel <- plot(fit,"x",plot_type="data")
+  x <- curve(panel,"posterior")
+  spike <- Filter(function(z) z$type=="spike",panel$layers)[[1L]]$data
+  expect_equal(spike$x,0)
+  expect_lt(abs(sum(diff(x$x)*(x$y[-1]+x$y[-nrow(x)])/2)+spike$mass-1),.005)
+  # The intercept has one panel per family and factor terms one curve per level.
+  expect_identical(names(plot(fit,"intercept",plot_type="data")),unique(fit$table$family))
+  d <- .toy()
+  d$g <- factor(rep(LETTERS[1:3],length.out=nrow(d)))
+  fit <- RoBSA(Surv(time,status)~g,d,distributions="exp-aft",test_predictors=FALSE,
+               prior_factor_alt=prior_factor("mnormal",list(0,.5),contrast="orthonormal"),
+               chains=1,sample=300L,burnin=100L,adapt=500L,autofit=FALSE,seed=6L,convergence_checks=NULL)
+  panel <- plot(fit,"g",prior=TRUE,plot_type="data")
+  groups <- vapply(panel$layers,"[[","","group")
+  expect_identical(unique(groups),summary(fit)$estimates$parameter)
+  # Each centered level effect has variance .5^2 * 2/3.
+  x <- curve(panel,"prior")
+  expect_equal(x$y,dnorm(x$x,0,.5*sqrt(2/3)),tolerance=1e-8)
 })

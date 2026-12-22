@@ -18,7 +18,7 @@ regression <- run("x_cont + x_bin + x_fac3", 2, test_predictors=FALSE)
 # Monte Carlo error can shift the fitted coefficients away from the MLE.
 if (requireNamespace("flexsurv",quietly=TRUE)) {
   scaled <- transform(d,x_cont=as.numeric(scale(x_cont)))
-  fitted <- summary(regression,type="individual")
+  fitted <- summary(regression,type="individual")$individual
   for (family in c("exp","weibull","lnorm","llogis","gamma")) {
     ref <- flexsurv::flexsurvreg(Surv(time,event)~x_cont+x_bin+x_fac3,data=scaled,dist=family)
     print(extract_flexsurv(ref))
@@ -47,5 +47,5 @@ print(summary(compact))
 print(summary(compact,type="diagnostics"))
 # Replay the same prepared plot, including its factor settings, after saving.
 panel <- plot_survival(regression,predictor="x_fac3",plot_type="data")
-print(panel$grid)
+print(panel$metadata$grid)
 draw_survival_plot(unserialize(serialize(panel,NULL)))

@@ -4,6 +4,8 @@
 - handle left and interval censoring as well as right censoring
 - use joint weighted posterior draws for estimates and predictions
 - prepare survival, model and diagnostic plots for rendering in another session
+- draw plots in the shared BayesTools style, with factor terms shown by level
+- `summary()` and `predict()` tables use `Mean`, `SD`, `Median` and `CI_` columns, and `as.data.frame()` stacks the summary tables
 - report fit and evidence failures separately from excluded and constant models
 
 ## version 1.2.0

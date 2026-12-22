@@ -47,10 +47,9 @@
   # Never discard undefined log-logistic means or SDs and renormalize
   # implicitly. The unavailable share is part of the prediction.
   if (any(bad)) {
-    tab <- data.frame(mean=NA_real_,sd=NA_real_,q0.025=NA_real_,q0.5=NA_real_,q0.975=NA_real_)
+    tab <- data.frame(Mean=NA_real_,SD=NA_real_,Median=NA_real_,CI_0.025=NA_real_,CI_0.975=NA_real_)
   } else {
-    tab <- .summarize_values(matrix(values,ncol=1L,dimnames=list(NULL,type)),weights,c(.025,.5,.975))
-    tab$parameter <- NULL
+    tab <- .estimate_table(matrix(values,ncol=1L,dimnames=list(NULL,type)),weights)[-1L]
   }
   data.frame(row=row,time=time,outcome=type,tab,undefined_mass=sum(exp(weights[bad])),
              row.names=NULL,check.names=FALSE)

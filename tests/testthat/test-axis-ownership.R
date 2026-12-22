@@ -17,7 +17,7 @@ test_that("a nonreference interaction axis cannot silently use treatment coding"
   expect_equal(sum(f$plan$design$terms=="g:h"),9)
   expect_equal(f$table$logml,sum(-.5*d$status-exp(-.5)*d$time),tolerance=1e-10)
   cells <- expand.grid(g=LETTERS[1:3],h=LETTERS[1:3])
-  expect_equal(predict(f,1,new_data=cells)$mean,rep(exp(-exp(-.5)),9),tolerance=1e-10)
+  expect_equal(predict(f,1,new_data=cells)$Mean,rep(exp(-exp(-.5)),9),tolerance=1e-10)
 })
 
 test_that("interaction-only contrasts and point nulls use a consistent declared product", {
@@ -90,7 +90,7 @@ test_that("adding families preserves reversed interaction axes, priors and origi
     expect_identical(added$plan$design,f$plan$design)
     expect_equal(added$table$logml,rep(f$table$logml,2L),tolerance=1e-8)
     expect_equal(added$table$prior_prob,c(2,1,6,3)/12)
-    expect_equal(predict(added,1,new_data=d)$mean,predict(f,1,new_data=d)$mean,tolerance=1e-8)
+    expect_equal(predict(added,1,new_data=d)$Mean,predict(f,1,new_data=d)$Mean,tolerance=1e-8)
     isolated <- update(f,distribution="lnorm-aft",formula=Surv(time,status)~z,
                        priors=list(z=point(.15),intercept=laws$intercept,aux=laws$aux))
     joint <- update(isolated,distribution="weibull-aft",test_predictors=key)

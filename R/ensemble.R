@@ -56,8 +56,8 @@
       post <- stats::plogis(log_odds)
       bf <- log_odds - log(p) + log(sum(prior[off]))
     }
-    data.frame(component=if (startsWith(label,"family:")) "family" else "predictor",
-               parameter=sub("^family:","",label), prior_prob=p, post_prob=post, log_BF=bf)
+    data.frame(component=if (startsWith(label,"family:")) "distribution" else "inclusion",
+               parameter=sub("^family:","",label), n_models=length(on), prior_prob=p, post_prob=post, log_BF=bf)
   }
   do.call(rbind,lapply(colnames(events),report))
 }
@@ -66,9 +66,10 @@
   output <- lapply(seq_along(components), function(i) {
     table <- components[[i]]$diagnostics
     if (is.null(table)) return(NULL)
-    data.frame(model=i,table,row.names=NULL)
+    table$parameter <- .coefficient_label(table$parameter)
+    data.frame(component=paste0("diagnostics/",i),table,row.names=NULL)
   })
-  if (!any(lengths(output))) return(data.frame(model=integer(),parameter=character(),
+  if (!any(lengths(output))) return(data.frame(component=character(),parameter=character(),
     R_hat=numeric(),ESS=numeric(),error=numeric(),SD_error=numeric()))
   do.call(rbind,output)
 }
@@ -116,8 +117,8 @@
   # The compact contract retains precomputed summaries and diagnostics,
   # with neither model chains nor bridge arrays held via closures.
   retained <- if (!is.null(inference)) list(
-    estimates=.estimates(fit,FALSE), conditional=.estimates(fit,TRUE),
-    individual=.individual(fit), coef=.coef_vector(fit))
+    estimates=.term_estimates(fit,FALSE), conditional=.term_estimates(fit,TRUE),
+    family=.family_estimates(fit), individual=.model_estimates(fit))
   BayesTools::bt_record("RoBSA", c(details,list(retained=retained,capabilities=character())))
 }
 
@@ -129,239 +130,4 @@ survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
   if (!is.null(event) && (!is.character(event) || length(event)!=1L ||
       !event %in% colnames(.events(x$plan$grid)))) .fail("Specify an inclusion event or a 'family:' event.")
   BayesTools::bt_samples(x$population, event=event,n=n,seed=seed)
-}
-
-.summarize_values <- function(values, weights, probs) {
-  if (any(!is.finite(values))) .fail("Summary requires finite values for every draw.", "RoBSA_undefined")
-  BayesTools::bt_summary(BayesTools::bt_draws(values,log_weights=weights),probs)
-}
-
-.estimates <- function(x, conditional, probs=c(.025,.5,.975), transform=TRUE,
-                       strip_prefix=FALSE) {
-  design <- x$plan$design
-  result <- list()
-  one <- function(ids, component, event=NULL, term=NULL) {
-    v <- BayesTools::bt_samples(x$population, ids, event)
-    block <- as.matrix(v)
-    transformed <- !is.null(term) && transform &&
-      any(design$variables[design$columns[match(term,design$terms),]>0] %in% names(design$levels))
-    if (transformed) {
-      grid <- BayesTools::bt_grid(design,term)
-      # A numeric-by-factor interaction is the slope per design unit.
-      # Use the value one on numeric axes, retaining only factor levels.
-      for (axis in intersect(design$variables,names(design$scale))) {
-        grid[[axis]] <- design$center[[axis]]+design$scale[[axis]]
-      }
-      grid <- unique(grid)
-      basis <- BayesTools::bt_design_at(design,grid)[,ids,drop=FALSE]
-      block <- block %*% t(basis)
-      # The term's contrast axes carry the declared interaction order,
-      # which can differ from the global grid's column order.
-      axes <- names(design$term_contrast[[term]])
-      labels <- do.call(paste,c(lapply(grid[axes],as.character),list(sep=":")))
-      colnames(block) <- paste0(term,"[",labels,"]")
-    } else if (strip_prefix && identical(component, "predictor")) {
-      colnames(block) <- sub("^mu_", "", colnames(block))
-    }
-    tab <- .summarize_values(block,BayesTools::bt_sample_info(v)$log_weight,probs)
-    data.frame(component=component,tab,row.names=NULL,check.names=FALSE)
-  }
-  terms <- setdiff(unique(design$terms),"intercept")
-  for (term in terms) {
-    event <- if (conditional) term
-    if (conditional && !any(x$plan$grid$included[x$rows,term])) next
-    result[[term]] <- one(design$ids[design$terms==term],"predictor",event,term)
-  }
-  for (family in unique(x$table$family[x$rows])) {
-    ids <- c("mu_intercept",if (family!="exp-aft") "aux")
-    result[[paste0("family:",family)]] <- one(ids,family,paste0("family:",family))
-  }
-  do.call(rbind,unname(result))
-}
-
-.coef_vector <- function(object) {
-  estimates <- .estimates(object, FALSE, strip_prefix=TRUE)
-  pred <- estimates[estimates$component=="predictor",,drop=FALSE]
-  if (!nrow(pred)) return(setNames(numeric(), character()))
-  setNames(pred$mean, pred$parameter)
-}
-
-.individual <- function(x, probs=c(.025,.5,.975)) {
-  do.call(rbind,lapply(x$rows,function(i) {
-    component <- x$components[[i]]
-    sample <- if (component$status=="exact") {
-      BayesTools::bt_draws(matrix(numeric(),1L,0L),constants=component$values)
-    } else component$fit$population
-    values <- BayesTools::bt_samples(sample,names(x$plan$models[[i]]$priors))
-    data.frame(model=i,family=x$table$family[i],BayesTools::bt_summary(values,probs),row.names=NULL,check.names=FALSE)
-  }))
-}
-
-coef.RoBSA <- function(object, ...) {
-  .require_fit(object)
-  .no_dots(...)
-  .check_evidence(object)
-  if (object$controls$save=="min") return(object$retained$coef)
-  .coef_vector(object)
-}
-
-.models_table_with_priors <- function(object, parameters, short_name, remove_spike_0) {
-  tab <- object$table
-  comp_priors <- object$component_priors
-  if (is.null(comp_priors)) return(tab)
-  n <- nrow(tab)
-  if (parameters) {
-    tab$Intercept <- vapply(seq_len(n), function(i) {
-      .format_law_label(comp_priors[[i]]$intercept, short_name, remove_spike_0)
-    }, "")
-    tab$Auxiliary <- vapply(seq_len(n), function(i) {
-      if (tab$family[i]=="exp-aft") "None" else .format_law_label(comp_priors[[i]]$aux, short_name, remove_spike_0)
-    }, "")
-  }
-  terms <- object$term_names
-  for (term in terms) {
-    tab[[paste0("prior:", term)]] <- vapply(seq_len(n), function(i) {
-      .format_law_label(comp_priors[[i]][[term]], short_name, remove_spike_0)
-    }, "")
-  }
-  tab
-}
-
-.add_exp_columns <- function(tab) {
-  if (is.null(tab) || !nrow(tab)) return(tab)
-  cols <- intersect(names(tab), c("mean", grep("^q", names(tab), value=TRUE)))
-  is_aux <- tab$parameter=="aux"
-  for (col in cols) {
-    vals <- base::exp(tab[[col]])
-    vals[is_aux] <- NA_real_
-    tab[[paste0("exp(", col, ")")]] <- vals
-  }
-  tab
-}
-
-summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
-                          parameters=FALSE, probs=c(.025,.975), logBF=FALSE, BF01=FALSE,
-                          transform_factors=TRUE, short_name=FALSE, remove_spike_0=FALSE, ...) {
-  .require_fit(object)
-  .no_dots(...)
-  choices <- c("ensemble","models","diagnostics","individual")
-  if (!is.character(type) || length(type)!=1L || is.na(pmatch(type, choices))) {
-    .fail("Use 'ensemble', 'individual', 'models' or 'diagnostics' as the summary type.")
-  }
-  type <- choices[pmatch(type, choices)]
-  conditional <- .flag(conditional,"conditional")
-  exp <- .flag(exp,"exp")
-  parameters <- .flag(parameters,"parameters")
-  transform_factors <- .flag(transform_factors,"transform_factors")
-  short_name <- .flag(short_name,"short_name")
-  remove_spike_0 <- .flag(remove_spike_0,"remove_spike_0")
-  if (is.null(probs)) probs <- numeric()
-  if (!is.numeric(probs) || !is.null(dim(probs)) || any(!is.finite(probs) | probs<0 | probs>1)) {
-    .fail("Use finite quantile probabilities between zero and one.")
-  }
-  if (identical(type,"models")) {
-    if (parameters || short_name || remove_spike_0) {
-      return(.models_table_with_priors(object, parameters, short_name, remove_spike_0))
-    }
-    return(object$table)
-  }
-  if (identical(type,"diagnostics")) return(object$diagnostics)
-  .check_evidence(object)
-  compact <- object$controls$save=="min"
-  default_probs <- identical(as.numeric(probs), c(.025,.975)) ||
-    identical(as.numeric(probs), c(.025,.5,.975))
-  if (compact && (!transform_factors || !default_probs)) {
-    .fail("Compact storage only retains the default estimate summaries.", "RoBSA_storage_error")
-  }
-  eval_probs <- if (length(probs)) sort(unique(c(.5, probs))) else .5
-  if (type=="individual") {
-    if (conditional) .fail("Use 'type = \"ensemble\"' for conditioning.")
-    tab <- if (compact) object$retained$individual else .individual(object, eval_probs)
-    if (exp) tab <- .add_exp_columns(tab)
-    return(tab)
-  }
-  estimates <- if (compact) object$retained$estimates else .estimates(object,FALSE,eval_probs,transform_factors)
-  given <- if (conditional) {
-    if (compact) object$retained$conditional else .estimates(object,TRUE,eval_probs,transform_factors)
-  }
-  if (exp) {
-    estimates <- .add_exp_columns(estimates)
-    if (!is.null(given)) given <- .add_exp_columns(given)
-  }
-  inference <- object$inference
-  if (.flag(BF01,"BF01")) inference$log_BF <- -inference$log_BF
-  key <- if (BF01) "BF01" else "BF10"
-  if (.flag(logBF,"logBF")) {
-    names(inference)[names(inference)=="log_BF"] <- paste0("log_",key)
-  } else {
-    inference[[key]] <- base::exp(inference$log_BF)
-    inference$log_BF <- NULL
-  }
-  tested <- object$tested_terms
-  comp_rows <- inference$component=="predictor" & inference$parameter %in% tested
-  out <- list(
-    call=object$call,
-    title="Robust Bayesian survival analysis",
-    inference=inference,
-    components_distributions=inference[inference$component=="family",,drop=FALSE],
-    components=if (any(comp_rows)) inference[comp_rows,,drop=FALSE] else NULL,
-    estimates=estimates,
-    conditional=given
-  )
-  if (conditional) out$estimates_conditional <- given
-  if (parameters) {
-    out$estimates_intercept <- estimates[estimates$parameter=="mu_intercept",,drop=FALSE]
-    out$estimates_aux <- estimates[estimates$parameter=="aux",,drop=FALSE]
-  }
-  structure(out, class="summary.RoBSA")
-}
-
-as.data.frame.summary.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFactors=FALSE, ...) {
-  .no_dots(...)
-  sections <- intersect(c("inference","estimates","conditional"), names(x))
-  parts <- x[sections]
-  fields <- unique(unlist(lapply(parts, names)))
-  tables <- lapply(sections, function(key) {
-    z <- parts[[key]]
-    if (is.null(z)) return(NULL)
-    for (id in setdiff(fields, names(z))) z[[id]] <- rep(NA_real_, nrow(z))
-    data.frame(section=rep(key, nrow(z)), z[fields], row.names=NULL, check.names=FALSE)
-  })
-  do.call(rbind,tables)
-}
-
-as.data.frame.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFactors=FALSE, ...) {
-  .require_fit(x)
-  .no_dots(...)
-  x$table
-}
-
-print.summary.RoBSA <- function(x, ...) {
-  sections <- intersect(c("inference","estimates","conditional"), names(x))
-  for (key in sections) if (!is.null(x[[key]])) {
-    cat(key,"\n")
-    print(x[[key]],row.names=FALSE,...)
-  }
-  invisible(x)
-}
-
-print.RoBSA <- function(x, ...) {
-  .require_fit(x)
-  cat("Robust Bayesian survival analysis\n")
-  print(x$table,row.names=FALSE,...)
-  invisible(x)
-}
-
-check_RoBSA <- function(fit) {
-  .require_fit(fit)
-  failed <- sum(fit$table$status=="failed")
-  conv <- if (failed > 0L) {
-    sprintf("%d %s failed to converge.", failed, if (failed==1L) "model" else "models")
-  }
-  issues <- fit$table$issue[!is.na(fit$table$issue) & nzchar(fit$table$issue)]
-  msgs <- unique(c(fit$warnings, issues, conv))
-  for (msg in msgs) {
-    .warn(msg, "RoBSA_check_warning")
-  }
-  invisible(if (length(msgs)) msgs else NULL)
 }

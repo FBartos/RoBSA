@@ -8,10 +8,12 @@ test_that("log Bayes factors never overwrite posterior probabilities", {
     value <- summary(f,logBF=TRUE,BF01=inverse)
     target <- if (inverse) -expected else expected
     field <- if (inverse) "log_BF01" else "log_BF10"
-    expect_equal(value$inference$post_prob[1L],f$table$post_prob[2L])
-    expect_equal(value$inference[[field]][1L],target)
-    expect_equal(as.data.frame(value)[[field]][1L],target)
-    expect_equal(as.data.frame(value)$post_prob[1L],f$table$post_prob[2L])
+    expect_equal(value$components$post_prob[1L],f$table$post_prob[2L])
+    expect_equal(value$components[[field]][1L],target)
+    long <- as.data.frame(value)
+    long <- long[long$component=="inclusion",]
+    expect_equal(long[[field]][1L],target)
+    expect_equal(long$post_prob[1L],f$table$post_prob[2L])
   }
 })
 
@@ -27,7 +29,7 @@ test_that("factor interaction cell labels use term axes rather than the global o
   expected <- drop(X[,terms,drop=FALSE] %*% coefficients)
   summary <- summary(f)$estimates
   label <- paste0("h:g[",cells$h,":",cells$g,"]")
-  expect_equal(summary$mean[match(label,summary$parameter)],unname(expected))
+  expect_equal(summary$Mean[match(label,summary$parameter)],unname(expected))
 })
 
 test_that("a conditioning event and a prediction grid can be selected independently", {
@@ -41,18 +43,18 @@ test_that("a conditioning event and a prediction grid can be selected independen
   expect_identical(unique(z$rows$model),2L)
   expect_equal(z$values,predict(f,1,new_data=grid,conditional="x:g",summarize=FALSE)$values)
   expected <- predict(f,1,new_data=grid,averaged=FALSE)[["2"]]
-  expect_equal(predict(f,1,new_data=grid,conditional="x:g")$mean,expected$mean)
+  expect_equal(predict(f,1,new_data=grid,conditional="x:g")$Mean,expected$Mean)
   expect_equal(nrow(predict(f,1,predictor="x:g",conditional=TRUE)),2L)
   expect_equal(nrow(predict(f,1,predictor="g",conditional="x:g",covariates_data=grid["x"])),4L)
   g <- .toy_fit()
   xgrid <- data.frame(x=c(1,.5),g="A")
   with_x <- predict(g,1,new_data=xgrid,predictor="x",conditional=TRUE)
   with_cov <- predict(g,1,predictor="x",conditional=TRUE,covariates_data=xgrid["x"])
-  expect_equal(with_x$mean,with_cov$mean)
-  expect_gt(diff(with_x$mean)^2,0)
+  expect_equal(with_x$Mean,with_cov$Mean)
+  expect_gt(diff(with_x$Mean)^2,0)
   expect_error(predict(g,1,conditional="missing"),class="RoBSA_input_error")
   expect_equal(nrow(plot_survival(f,predictor="g",conditional="x:g",
-                                 samples=100L,plot_type="data")$grid),2L)
+                                 samples=100L,plot_type="data")$metadata$grid),2L)
 })
 
 test_that("likelihood and hazard domains are checked before evaluation", {
@@ -80,13 +82,11 @@ test_that("plotting a rare auxiliary renormalizes log mass within its own family
                          aux=list("weibull-aft"=prior("point",list(5)))))
   expect_equal(z$table$post_prob[2],0)
   expect_error(prepare_survival_plot(z,type=c("trace","hazard")),class="RoBSA_input_error")
-  expect_equal(plot_models(z,"aux",plot_type="data")$data$probability,1)
-  expect_equal(summary(z)$estimates$mean[3],5)
-  if (requireNamespace("ggplot2",quietly=TRUE)) {
-    for (panel in list(plot_models(z,"aux",plot_type="data"),plot(z,"intercept",plot_type="data"),
-                       plot_survival(z,plot_type="data",samples=NULL))) {
-      expect_gt(length(ggplot2::ggplot_build(draw_survival_plot(panel,"ggplot"))$data),0L)
-    }
+  expect_equal(plot_models(z,"aux",plot_type="data")$layers[[2L]]$data$probability[1L],1)
+  expect_equal(summary(z,parameters=TRUE)$estimates_aux$Mean,5)
+  for (panel in list(plot_models(z,"aux",plot_type="data"),plot(z,"intercept",plot_type="data")[["weibull-aft"]],
+                     plot_survival(z,plot_type="data",samples=NULL))) {
+    expect_gt(length(ggplot2::ggplot_build(draw_survival_plot(panel,"ggplot"))$data),0L)
   }
 })
 

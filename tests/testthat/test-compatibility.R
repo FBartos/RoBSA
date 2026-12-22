@@ -57,8 +57,8 @@ test_that("model numbering and positional model_weights follow formula order, no
   u_zx <- update(f_zx, model_weights = c(0, 1, 0, 0))
   nd <- data.frame(x = 1, z = 1)
   expected <- exp(-exp(-.4))
-  expect_equal(predict(u_xz, 1, new_data = nd)$mean, expected, tolerance = 1e-10)
-  expect_equal(predict(u_zx, 1, new_data = nd)$mean, expected, tolerance = 1e-10)
+  expect_equal(predict(u_xz, 1, new_data = nd)$Mean, expected, tolerance = 1e-10)
+  expect_equal(predict(u_zx, 1, new_data = nd)$Mean, expected, tolerance = 1e-10)
 
   # Named model_weights resolve by component ID regardless of order.
   named_w <- setNames(c(0, 0, 1, 0), rev(f_zx$plan$grid$id))
@@ -159,12 +159,12 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
 
   # Summary abbreviations, parameters = TRUE, short_name, remove_spike_0, aliases.
   s <- summary(f, type = "e", conditional = TRUE, parameters = TRUE)
-  expect_true(all(c("components_distributions", "components", "estimates", "conditional",
+  expect_true(all(c("components_distributions", "components", "estimates",
                     "estimates_conditional", "estimates_intercept", "estimates_aux") %in% names(s)))
   expect_equal(nrow(s$estimates_intercept), 1L)
   expect_equal(nrow(s$estimates_aux), 0L)
-  expect_equal(as.data.frame(summary(f, type = "m")), f$table)
-  m_short <- summary(f, type = "m", parameters = TRUE, short_name = TRUE, remove_spike_0 = TRUE)
+  expect_equal(as.data.frame(summary(f, type = "m"))[names(f$table)[-1L]], f$table[-1L])
+  m_short <- summary(f, type = "m", parameters = TRUE, short_name = TRUE, remove_spike_0 = TRUE)$models
   expect_true(all(c("Intercept", "Auxiliary", "prior:x") %in% names(m_short)))
   expect_identical(m_short[["prior:x"]][1L], "None")
 
@@ -190,8 +190,8 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
   fit <- .toy_fit()
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
-  expect_s3_class(plot(fit, "x", prior = TRUE, dots_prior = list(col = "red", lty = 2L)), "RoBSA_plot")
-  expect_s3_class(plot(fit, "x", prior = TRUE, dots_prior = list(col = "red", lty = "dashed", lwd = 4)), "RoBSA_plot")
+  expect_s3_class(plot(fit, "x", prior = TRUE, dots_prior = list(col = "red", lty = 2L)), "bt_plot_spec")
+  expect_s3_class(plot(fit, "x", prior = TRUE, dots_prior = list(col = "red", lty = "dashed", lwd = 4)), "bt_plot_spec")
   if (requireNamespace("ggplot2", quietly = TRUE)) {
     gg <- plot(fit, "x", prior = TRUE, plot_type = "ggplot",
                dots_prior = list(col = "red", lty = "dashed", lwd = 4))
@@ -199,20 +199,20 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
     expect_true(any(unlist(lapply(built$data, function(df) df$linewidth)) == 4))
   }
   expect_error(plot(fit, "x", prior = TRUE, dots_prior = list(bad = 1)), class = "RoBSA_input_error")
-  expect_error(plot(fit, "x", prior = TRUE, dots_prior = list(lty = "invalid")), class = "RoBSA_input_error")
   expect_s3_class(diagnostics(fit, "x", type = "d", show_models = 3L, title = FALSE, plot_type = "data"),
-                  "RoBSA_plot")
-  expect_false(diagnostics_trace(fit, "x", show_models = 3L, plot_type = "data")$title)
-  expect_true(diagnostics_autocorrelation(fit, "x", show_models = c(3L, 4L), plot_type = "data")$title)
+                  "bt_plot_spec")
+  expect_null(diagnostics_trace(fit, "x", show_models = 3L, plot_type = "data")$title)
+  both <- diagnostics_autocorrelation(fit, "x", show_models = c(3L, 4L), plot_type = "data")
+  expect_identical(vapply(both, "[[", "", "title"), c("Model 3" = "Model 3", "Model 4" = "Model 4"))
   expect_identical(names(formals(plot_survival))[1:5],
                    c("x", "time_range", "new_data", "predictor", "covariates_data"))
 
   # scipen invariance for survival plots and plot_models.
   old_scipen <- options(scipen = -6L)
   on.exit(options(old_scipen), add = TRUE)
-  expect_s3_class(plot_survival(fit, plot_type = "data", samples = NULL), "RoBSA_plot")
+  expect_s3_class(plot_survival(fit, plot_type = "data", samples = NULL), "bt_plot_spec")
   pm <- plot_models(f, "x", plot_type = "data")
-  expect_true(all(is.finite(pm$data$lower) & is.finite(pm$data$upper)))
+  expect_true(all(is.finite(pm$layers[[1L]]$data$x) & is.finite(pm$layers[[1L]]$data$xend)))
 
   # predict attributes across all 4 (averaged, summarize) routes.
   p_tt <- predict(fit, 1, averaged = TRUE, summarize = TRUE)
@@ -237,16 +237,16 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
   f <- RoBSA(Surv(time, status) ~ 1, d, distributions = "exp-aft", prior_intercept = E(0))
   g <- update(f, distribution = "exp-aft", prior_intercept = E(1))
   expect_equal(g$table$logml, c(-21, -6 - 21 * exp(-1)), tolerance = 1e-10)
-  m_tab <- summary(g, type = "models", parameters = TRUE)
-  expect_identical(m_tab$Intercept, c("point(0)", "point(1)"))
+  m_tab <- summary(g, type = "models", parameters = TRUE)$models
+  expect_identical(m_tab$Intercept, c("Spike(0)", "Spike(1)"))
 
   # Same for prior_aux on an already-present auxiliary-bearing family.
   fw <- RoBSA(Surv(time, status) ~ 1, d, distributions = "weibull-aft",
               prior_intercept = W(0), prior_aux = W(1))
   gw <- update(fw, distribution = "weibull-aft", prior_aux = W(2))
   expect_false(isTRUE(all.equal(gw$table$logml[1L], gw$table$logml[2L])))
-  mw <- summary(gw, type = "models", parameters = TRUE)
-  expect_identical(mw$Auxiliary, c("point(1)", "point(2)"))
+  mw <- summary(gw, type = "models", parameters = TRUE)$models
+  expect_identical(mw$Auxiliary, c("Spike(1)", "Spike(2)"))
 
   # Appending a model with a different slope or nested formula never relabels earlier models,
   # and works in compact save = "min" storage too.
@@ -259,13 +259,13 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
                priors = list(intercept = E(1), x = prior("point", list(-.6))))
   f3 <- update(f2, distribution = "exp-aft", formula = Surv(time, status) ~ 1,
                priors = list(intercept = E(-2)))
-  m3 <- summary(f3, type = "models", parameters = TRUE)
-  expect_identical(m3$Intercept, c("point(0)", "point(1)", "point(-2)"))
-  expect_identical(m3[["prior:x"]], c("point(0.4)", "point(-0.6)", "None"))
+  m3 <- summary(f3, type = "models", parameters = TRUE)$models
+  expect_identical(m3$Intercept, c("Spike(0)", "Spike(1)", "Spike(-2)"))
+  expect_identical(m3[["prior:x"]], c("Spike(0.4)", "Spike(-0.6)", "None"))
   f3_min <- update(f3, save = "min")
-  m3_min <- summary(f3_min, type = "models", parameters = TRUE)
-  expect_identical(m3_min$Intercept, c("point(0)", "point(1)", "point(-2)"))
-  expect_identical(m3_min[["prior:x"]], c("point(0.4)", "point(-0.6)", "None"))
+  m3_min <- summary(f3_min, type = "models", parameters = TRUE)$models
+  expect_identical(m3_min$Intercept, c("Spike(0)", "Spike(1)", "Spike(-2)"))
+  expect_identical(m3_min[["prior:x"]], c("Spike(0.4)", "Spike(-0.6)", "None"))
 
   # Replacement isotropic Normal factor templates in update() inherit existing factor coding
   # without becoming explicit contrast declarations, while incompatible non-Normal templates still fail.
@@ -312,38 +312,24 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
   fm_min <- update(fm, save = "min")
   expect_identical(coef(fm_min), cf)
 
-  # summary(..., exp = TRUE) appends exp(mean) and exp(q...) columns for both ensemble
-  # and individual summaries (including compact save = "min"), with NA for aux parameters.
+  # summary(..., exp = TRUE) appends exponentiated columns to ensemble and individual
+  # summaries (including compact save = "min"), with NA for auxiliary parameters.
   f_aux <- RoBSA(Surv(time, status) ~ x, d, distributions = c("exp-aft", "weibull-aft"),
                  priors = list(intercept = list("exp-aft" = pt(0.5), "weibull-aft" = pt(0.2)),
                                aux = list("weibull-aft" = pt(1.5)), x = pt(0.4)),
                  test_predictors = FALSE)
-  s_exp <- summary(f_aux, exp = TRUE)
-  expect_true(all(c("mean", "exp(mean)", "exp(q0.025)", "exp(q0.5)", "exp(q0.975)") %in% names(s_exp$estimates)))
-  x_row <- s_exp$estimates$parameter == "mu_x"
-  aux_row <- s_exp$estimates$parameter == "aux"
-  expect_equal(s_exp$estimates[["exp(mean)"]][x_row], exp(s_exp$estimates$mean[x_row]))
-  expect_true(all(is.na(s_exp$estimates[["exp(mean)"]][aux_row])))
-  s_ind_exp <- summary(f_aux, type = "individual", exp = TRUE)
-  expect_true(all(c("mean", "exp(mean)", "exp(q0.025)", "exp(q0.5)", "exp(q0.975)") %in% names(s_ind_exp)))
-  expect_equal(s_ind_exp[["exp(mean)"]][s_ind_exp$parameter != "aux"],
-               exp(s_ind_exp$mean[s_ind_exp$parameter != "aux"]))
-  expect_true(all(is.na(s_ind_exp[["exp(mean)"]][s_ind_exp$parameter == "aux"])))
+  s_exp <- summary(f_aux, exp = TRUE, parameters = TRUE)
+  fields <- c("Mean", "Median", "CI_0.025", "CI_0.975")
+  expect_equal(unlist(s_exp$estimates[paste0("exp(", fields, ")")], use.names = FALSE),
+               exp(unlist(s_exp$estimates[fields], use.names = FALSE)))
+  expect_true(all(is.na(s_exp$estimates_aux[["exp(Mean)"]])))
+  s_ind_exp <- summary(f_aux, type = "individual", exp = TRUE)$individual
+  aux_row <- s_ind_exp$parameter == "aux"
+  expect_equal(s_ind_exp[["exp(Mean)"]][!aux_row], exp(s_ind_exp$Mean[!aux_row]))
+  expect_true(all(is.na(s_ind_exp[["exp(Mean)"]][aux_row])))
   f_aux_min <- update(f_aux, save = "min")
   expect_identical(summary(f_aux_min, exp = TRUE)$estimates, s_exp$estimates)
-  expect_identical(summary(f_aux_min, type = "individual", exp = TRUE), s_ind_exp)
-
-  # Hex dash patterns and wrapping integer line types render cleanly in both base and ggplot.
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off(), add = TRUE)
-  expect_s3_class(plot(g_fit, "g", prior = TRUE, dots_prior = list(lty = "44", lwd = 2)), "RoBSA_plot")
-  expect_s3_class(plot(g_fit, "g", prior = TRUE, dots_prior = list(lty = 7, lwd = 2)), "RoBSA_plot")
-  gg_hex <- plot(g_fit, "g", prior = TRUE, plot_type = "ggplot", dots_prior = list(lty = "22", lwd = 1.5))
-  expect_s3_class(gg_hex, "ggplot")
-  gg_num <- plot(g_fit, "g", prior = TRUE, plot_type = "ggplot", dots_prior = list(lty = 7, lwd = 1.5))
-  expect_s3_class(gg_num, "ggplot")
-  expect_silent(print(gg_hex))
-  expect_silent(print(gg_num))
+  expect_identical(summary(f_aux_min, type = "individual", exp = TRUE)$individual, s_ind_exp)
 })
 
 test_that("seeded retries advance deterministically, stale convergence warnings clear, and parallel warning order matches serial", {

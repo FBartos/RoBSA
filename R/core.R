@@ -5,7 +5,7 @@
 }
 
 .warn <- function(message, class = "RoBSA_warning", ...) {
-  warning(warningCondition(message, class = class, call = NULL, ...))
+  warning(warningCondition(message, class = unique(c(class, "RoBSA_warning")), call = NULL, ...))
 }
 
 .flag <- function(x, name) {

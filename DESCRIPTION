@@ -36,10 +36,8 @@ Imports:
     survival,
     rjags (>= 5-5),
     coda,
-    rlang,
     parallel,
-    stats,
-    graphics
+    stats
 Suggests:
     ggplot2,
     flexsurv,

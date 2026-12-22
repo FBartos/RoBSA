@@ -12,18 +12,11 @@
 }
 
 .format_law_label <- function(law, short_name = FALSE, remove_spike_0 = FALSE) {
-  if (is.null(law)) return("None")
-  if (isTRUE(attr(law, "prior_none", exact=TRUE))) return("None")
+  if (is.null(law) || isTRUE(attr(law, "prior_none", exact=TRUE))) return("None")
   if (identical(law$distribution, "point") && identical(law$lower, 0) && remove_spike_0) return("")
-  if (inherits(law, "structured_law") && !is.null(law$factor_law)) {
-    law <- law$factor_law
-  }
-  if (short_name) return(law$distribution)
-  params <- paste(format(unlist(law$parameters), digits=4, trim=TRUE), collapse=", ")
-  support <- if (law$distribution != "point" && (is.finite(law$lower) || is.finite(law$upper))) {
-    sprintf(" [%g, %g]", law$lower, law$upper)
-  } else ""
-  paste0(law$distribution, "(", params, ")", support)
+  # The contrast of a point prior has no effect.
+  info <- BayesTools::bt_law_info(law, show_contrast = !identical(law$distribution, "point"))
+  if (short_name) info$family_label else info$label
 }
 
 .setup_tables <- function(plan) {

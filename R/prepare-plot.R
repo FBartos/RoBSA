@@ -1,192 +1,319 @@
-# All renderers consume only this table and its labels. Preparation may
-# use an installed model. Drawing never touches a sampler or draw object.
-.panel <- function(panel,series,x,y,kind="line",lower=NA_real_,upper=NA_real_) {
-  data.frame(panel=panel,series=as.character(series),x=x,y=y,kind=kind,
-             lower=lower,upper=upper,row.names=NULL,stringsAsFactors=FALSE)
-}
+# Every plot is a BayesTools plot specification, or a collection with one per
+# panel. Both hold plain data, so drawing needs neither the fit nor a sampler.
+.plot_types <- c("posterior", "models", "trace", "density", "autocorrelation",
+                 "survival", "hazard", "event_density")
 
-.resolve_plot <- function(x,parameter) {
+# Rows of the basis map coefficients to the displayed quantities.
+.resolve_plot <- function(x, parameter) {
   design <- x$plan$design
-  if (is.null(parameter)) parameter <- c(names(x$plan$choices),"intercept")[1L]
-  if (!is.character(parameter) || length(parameter)!=1L || is.na(parameter)) .fail("Specify one parameter.")
-  if (parameter=="aux") return(list(ids="aux",per_family=TRUE))
-  if (parameter %in% design$ids) {
-    index <- match(parameter,design$ids)
-  } else index <- which(design$terms==parameter)
-  if (!length(index)) .fail("Select a declared coefficient, term, intercept or auxiliary.")
-  term <- design$terms[index[1L]]
-  list(ids=design$ids[index],event=term,per_family=term=="intercept")
-}
-
-.density_data <- function(panel, series, values, mass, atoms) {
-  if (anyNA(values) || anyNA(atoms)) .fail("An undefined quantity cannot be drawn as a density.")
-  if (sum(mass)<=0) .fail("The requested population has no probability mass.")
-  w <- mass/sum(mass)
-  result <- list()
-  if (any(atoms)) {
-    locations <- unique(values[atoms])
-    probability <- vapply(locations,function(v) sum(w[atoms & values==v]),0)
-    result$spikes <- .panel(paste(panel,"mass"),series,locations,probability,"spike")
+  if (is.null(parameter)) parameter <- c(names(x$plan$choices), "intercept")[1L]
+  if (!is.character(parameter) || length(parameter) != 1L || is.na(parameter)) .fail("Specify one parameter.")
+  if (parameter == "aux") {
+    return(list(basis = matrix(1, 1L, 1L, dimnames = list("aux", "aux")), per_family = TRUE))
   }
-  continuous <- !atoms & w>0
-  if (any(continuous)) {
-    v <- values[continuous]
-    weight <- w[continuous]
-    if (length(v)<2L || diff(range(v))==0) .fail("A continuous density requires varying posterior draws.")
-    # Bandwidth uses the weighted population spread and Kish sample size.
-    w <- weight/sum(weight)
-    spread <- sqrt(sum(w*(v-sum(w*v))^2))
-    curve <- stats::density(v,weights=w,bw=1.06*spread*sum(w^2)^.2)
-    result$density <- .panel(paste(panel,"density"),series,curve$x,curve$y*sum(weight))
-  }
-  do.call(rbind,unname(result))
+  if (parameter %in% design$terms) {
+    term <- parameter
+    basis <- .term_basis(design, term)
+    # A reference level is fixed at zero in every model.
+    basis <- basis[rowSums(basis != 0) > 0, , drop = FALSE]
+  } else if (parameter %in% design$ids) {
+    term <- design$terms[match(parameter, design$ids)]
+    basis <- matrix(1, 1L, 1L, dimnames = list(.coefficient_label(parameter), parameter))
+  } else .fail("Select a declared coefficient, term, intercept or auxiliary.")
+  list(basis = basis, event = term, per_family = term == "intercept")
 }
 
-.prior_draws <- function(x,models,id,n) {
-  saved <- get0(".Random.seed",envir=globalenv(),inherits=FALSE)
-  on.exit(if (is.null(saved)) {
-    if (exists(".Random.seed",envir=globalenv(),inherits=FALSE)) rm(".Random.seed",envir=globalenv())
-  } else assign(".Random.seed",saved,envir=globalenv()))
-  set.seed(if (is.null(x$controls$seed)) 1L else x$controls$seed)
-  pieces <- lapply(models,function(i) {
-    model <- x$plan$models[[i]]
-    law <- model$priors[[id]]
-    point <- is.null(law) || law$distribution=="point"
-    draws <- if (is.null(law)) 0 else if (point) law$parameters$location else if (inherits(law,"structured_law")) {
-      full <- BayesTools::bt_structured_rng(model$design,model$priors[model$design$ids],n)
-      as.matrix(full)[,id]
-    } else BayesTools::bt_rng(law,n)
-    data.frame(value=draws,atom=point,weight=x$table$effective_prior[i]/length(draws))
-  })
-  do.call(rbind,pieces)
-}
-
-.posterior_data <- function(x,parameter,conditional,prior) {
-  target <- .resolve_plot(x,parameter)
+# A quantity is a point mass in the rows where all its coefficients are fixed.
+.quantity_draws <- function(x, target, conditional) {
   if (conditional && target$per_family) .fail("Condition on a predictor term.")
-  event <- if (conditional) target$event
-  joint <- survival_samples(x,event)
-  rows <- BayesTools::bt_sample_info(joint)
-  models <- x$rows[rows$model]
-  draws <- as.matrix(joint)
-  atoms <- BayesTools::bt_sample_masks(joint)$atom
-  groups <- if (target$per_family) x$table$family[models] else rep("ensemble",length(models))
-  result <- list()
-  for (group in unique(groups)) {
-    if (group=="exp-aft" && identical(target$ids,"aux")) next
-    index <- which(groups==group)
-    mass <- rows$log_weight[index]
-    for (id in target$ids) {
-      key <- paste(group,id)
-      result[[key]] <- .density_data(key,"posterior",draws[index,id],exp(mass-max(mass)),atoms[index,id])
+  joint <- survival_samples(x, if (conditional) target$event)
+  info <- BayesTools::bt_sample_info(joint)
+  ids <- colnames(target$basis)
+  model <- x$rows[info$model]
+  keep <- !identical(ids, "aux") | x$table$family[model] != "exp-aft"
+  if (!any(keep)) .fail("No defined sampled quantities are available for this plot.")
+  free <- !BayesTools::bt_sample_masks(joint)$atom[keep, ids, drop = FALSE]
+  list(model = model[keep], log_weight = info$log_weight[keep],
+       values = as.matrix(joint)[keep, ids, drop = FALSE] %*% t(target$basis),
+       atom = free %*% t(target$basis != 0) == 0)
+}
+
+# The intercept and auxiliary have a separate meaning in each family.
+.panel_rows <- function(x, target, draws) {
+  if (!target$per_family) return(list(ensemble = seq_along(draws$model)))
+  family <- x$table$family[draws$model]
+  split(seq_along(family), factor(family, unique(family)))
+}
+
+.normalize <- function(log_weight) {
+  weight <- exp(log_weight - max(log_weight))
+  weight / sum(weight)
+}
+
+.point_masses <- function(location, mass) {
+  at <- unique(location)
+  data.frame(x = at, mass = vapply(at, function(v) sum(mass[location == v]), 0))
+}
+
+# Range of a weighted sum whose terms have the lower and upper ends in 'ends'.
+.sum_range <- function(weights, ends) {
+  ends <- ends * rep(weights, each = 2L)
+  c(sum(pmin(ends[1L, ], ends[2L, ])), sum(pmax(ends[1L, ], ends[2L, ])))
+}
+
+.quantity_support <- function(laws, weights) {
+  ranges <- vapply(laws, function(law) {
+    .sum_range(weights, vapply(law, function(z) c(z$lower, z$upper), numeric(2)))
+  }, numeric(2))
+  c(min(ranges[1L, ]), max(ranges[2L, ]))
+}
+
+# Weighted kernel density reflected at the support. The bandwidth uses the
+# weighted spread and the Kish sample size.
+.kernel_density <- function(values, weight, support) {
+  if (length(values) < 2L || diff(range(values)) == 0) .fail("A continuous density requires varying posterior draws.")
+  mass <- sum(weight)
+  weight <- weight / mass
+  bw <- 1.06 * sqrt(sum(weight * (values - sum(weight * values))^2)) * sum(weight^2)^.2
+  window <- BayesTools::bt_distribution_range(draws = values, weights = weight, support = support)
+  width <- diff(window$limits)
+  images <- list(values)
+  if (min(values) - support[1L] < 8 * bw) images <- c(images, list(2 * support[1L] - values))
+  if (support[2L] - max(values) < 8 * bw) images <- c(images, list(2 * support[2L] - values))
+  copies <- length(images)
+  curve <- stats::density(unlist(images), weights = rep(weight, copies) / copies, bw = bw, n = 1024L,
+                          from = max(support[1L], window$limits[1L] - width),
+                          to = min(support[2L], window$limits[2L] + width))
+  list(data = data.frame(x = curve$x, y = curve$y * copies * mass), support = support,
+       quantiles = unname(window$quantiles), range_window = window$limits)
+}
+
+# Mix the declared priors of the models by their prior probabilities. A model
+# without the term fixes its coefficients at zero.
+.prior_layers <- function(x, models, laws, weights, window, layer) {
+  mass <- x$table$effective_prior[models]
+  mass <- mass / sum(mass)
+  location <- vapply(laws, function(law) sum(weights * vapply(law, function(z) {
+    if (is.null(z)) 0 else if (z$distribution == "point") z$lower else NA_real_
+  }, 0)), 0)
+  layers <- list()
+  free <- which(is.na(location))
+  if (length(free)) {
+    support <- .quantity_support(laws[free], weights)
+    ranges <- lapply(laws[free], function(law) {
+      .sum_range(weights, vapply(law, function(z) BayesTools::bt_law_range(z)$limits, numeric(2)))
+    })
+    ends <- range(unlist(ranges), window)
+    grid <- c(seq(ends[1L], ends[2L], length.out = 256L), seq(window[1L], window[2L], length.out = 512L))
+    grid <- sort(unique(pmin(pmax(grid, support[1L]), support[2L])))
+    y <- numeric(length(grid))
+    first <- vapply(free, function(j) Position(function(i) identical(laws[[i]], laws[[j]]), free), 0L)
+    for (j in unique(first)) {
+      density <- tryCatch(
+        BayesTools::bt_linear_density(x$plan$models[[models[free[j]]]], weights, grid)$density,
+        BayesTools_linear_target_unavailable = function(e) {
+          .fail(sprintf("The prior density of '%s' is unavailable. Use 'prior = FALSE'.", layer$group),
+                "RoBSA_prior_unavailable")
+        })
+      y <- y + sum(mass[free[first == j]]) * density
+    }
+    poles <- if (identical(unname(weights), 1)) {
+      unique(do.call(rbind, lapply(laws[free], function(law) BayesTools::bt_law_info(law[[1L]])$poles)))
+    }
+    layers <- list(c(layer, list(type = "line", data = data.frame(x = grid, y = y), support = support, poles = poles)))
+  }
+  point <- !is.na(location)
+  if (any(point)) {
+    layers <- c(layers, list(c(layer, list(type = "spike", data = .point_masses(location[point], mass[point])))))
+  }
+  layers
+}
+
+.posterior_panels <- function(x, parameter, conditional, prior, title) {
+  target <- .resolve_plot(x, parameter)
+  draws <- .quantity_draws(x, target, conditional)
+  labels <- rownames(target$basis)
+  colours <- BayesTools::bt_palette(length(labels))
+  panels <- .panel_rows(x, target, draws)
+  Map(function(rows, name) {
+    model <- draws$model[rows]
+    models <- unique(model)
+    weight <- .normalize(draws$log_weight[rows])
+    priors <- posteriors <- list()
+    for (k in seq_along(labels)) {
+      weights <- setNames(target$basis[k, ], colnames(target$basis))
+      weights <- weights[weights != 0]
+      laws <- lapply(models, function(i) x$plan$models[[i]]$priors[names(weights)])
+      values <- draws$values[rows, k]
+      atom <- draws$atom[rows, k]
+      window <- range(values)
+      layer <- list(role = "posterior", group = labels[k], style = list(col = colours[k]))
+      if (any(!atom)) {
+        curve <- .kernel_density(values[!atom], weight[!atom],
+                                 .quantity_support(laws[models %in% model[!atom]], weights))
+        window <- range(curve$data$x)
+        posteriors <- c(posteriors, list(c(layer, list(type = "line"), curve)))
+      }
+      if (any(atom)) {
+        posteriors <- c(posteriors, list(c(layer, list(type = "spike", data = .point_masses(values[atom], weight[atom])))))
+      }
       if (prior) {
-        sample <- .prior_draws(x,unique(models[index]),id,2000L)
-        result[[paste(key,"prior")]] <- .density_data(key,"prior",sample$value,sample$weight,sample$atom)
+        layer$role <- "prior"
+        layer$style <- if (length(labels) == 1L) list(col = "grey55") else list(col = colours[k], lty = 2L)
+        priors <- c(priors, .prior_layers(x, models, laws, weights, window, layer))
       }
     }
-  }
-  do.call(rbind,unname(result))
+    BayesTools::bt_plot_spec("distribution", c(priors, posteriors), id = paste0("RoBSA:posterior:", name),
+      title = if (title && target$per_family) name,
+      axes = list(x = list(title = if (length(labels) == 1L) labels else target$event),
+                  y = list(title = "Density")))
+  }, panels, names(panels))
 }
 
-.model_plot_data <- function(x,parameter,conditional,order,order_by) {
-  target <- .resolve_plot(x,parameter)
-  if (conditional && target$per_family) .fail("Condition on a predictor term.")
-  if (!order_by %in% c("model","estimate","probability","BF") ||
-      !order %in% c("increasing","decreasing")) .fail("Unknown model order or sorting key.")
-  rows <- x$rows
-  if (conditional) rows <- rows[x$plan$grid$included[rows,target$event]]
-  values <- .individual(x)
-  result <- list()
-  for (id in target$ids) {
-    index <- rows
-    if (id=="aux") index <- index[x$table$family[index]!="exp-aft"]
-    if (!length(index)) next
-    records <- values[values$parameter==id,,drop=FALSE]
-    data <- records[match(index,records$model),,drop=FALSE]
-    # The term may have been added to an ensemble by update().
-    missing <- is.na(data$model)
-    data[missing,c("mean","q0.025","q0.975")] <- 0
-    # A rare family's probability can round to zero in the full model
-    # table. Normalize the original log masses on the selected set.
-    mass <- log(x$table$effective_prior[index]) + x$table$logml[index]
-    weight <- exp(mass - max(mass))
-    weight <- weight/sum(weight)
-    key <- switch(order_by, model=index,estimate=data$mean,probability=weight,BF=x$table$logml[index])
-    rank <- base::order(key,decreasing=order=="decreasing")
-    panel <- if (target$per_family) paste(x$table$family[index],id) else id
-    tab <- .panel(panel,"model",match(seq_along(index),rank),data$mean,"interval",data$q0.025,data$q0.975)
-    tab$model <- index
-    tab$probability <- weight
-    result[[id]] <- tab[rank,,drop=FALSE]
-  }
-  do.call(rbind,unname(result))
+# Rows are models in the requested order, followed by the averaged estimate.
+.model_panels <- function(x, parameter, conditional, order, order_by, title) {
+  if (!order_by %in% c("model", "estimate", "probability", "BF") ||
+      !order %in% c("increasing", "decreasing")) .fail("Unknown model order or sorting key.")
+  target <- .resolve_plot(x, parameter)
+  draws <- .quantity_draws(x, target, conditional)
+  labels <- rownames(target$basis)
+  panels <- .panel_rows(x, target, draws)
+  specs <- lapply(names(panels), function(name) lapply(seq_along(labels), function(k) {
+    rows <- panels[[name]]
+    models <- unique(draws$model[rows])
+    summarize <- function(i) {
+      .estimate_table(draws$values[i, k, drop = FALSE], draws$log_weight[i], c(.025, .975))
+    }
+    data <- do.call(rbind, c(lapply(models, function(i) summarize(rows[draws$model[rows] == i])),
+                             list(summarize(rows))))
+    # A rare family can round to zero in the model table. Normalize its log
+    # masses within the displayed models.
+    logml <- x$table$logml[models]
+    probability <- .normalize(log(x$table$effective_prior[models]) + logml)
+    key <- switch(order_by, model = models, estimate = data$Mean[seq_along(models)],
+                  probability = probability, BF = logml)
+    rank <- base::order(key, decreasing = order == "decreasing")
+    size <- length(models)
+    data <- data.frame(model = c(models, NA), probability = c(probability, 1),
+                       x = data$Mean, lower = data$CI_0.025, upper = data$CI_0.975)[c(rank, size + 1L), ]
+    data$y <- (size + 1L):1
+    title <- if (title && target$per_family) name
+    BayesTools::bt_plot_spec("interval", list(
+      list(type = "segment", role = "posterior", group = "interval",
+           data = data.frame(x = data$lower, y = data$y, xend = data$upper, yend = data$y)),
+      list(type = "point", role = "posterior", group = "estimate", data = data,
+           style = list(pch = c(rep(22, size), 23), bg = c(rep("grey70", size), "black"),
+                        cex = .5 + 1.5 * sqrt(data$probability)))
+    ), id = paste0("RoBSA:models:", labels[k]), title = title, legend = list(show = FALSE),
+    axes = list(x = list(title = labels[k]),
+                y = list(title = "Model", limits = c(.5, size + 1.5), ticks = data$y,
+                         labels = c(as.character(data$model[seq_len(size)]), "Average"))))
+  }))
+  specs <- unlist(specs, recursive = FALSE)
+  setNames(specs, if (target$per_family) names(panels) else labels)
 }
 
-.diagnostic_data <- function(x,parameter,kind,show_models,lags) {
-  target <- .resolve_plot(x,parameter)
+.diagnostic_panels <- function(x, parameter, type, show_models, lags, title) {
+  ids <- colnames(.resolve_plot(x, parameter)$basis)
   models <- if (is.null(show_models)) seq_len(nrow(x$table)) else show_models
   if (!is.numeric(models) || !length(models) || anyDuplicated(models) ||
       !all(models %in% seq_along(x$components))) .fail("Select valid model indices.")
-  result <- list()
+  if (type == "autocorrelation") lags <- .count(lags, "lags")
+  specs <- list()
   for (i in models) {
     fit <- x$components[[i]]$fit
     if (is.null(fit)) next
     draws <- as.matrix(fit$population)
     info <- BayesTools::bt_sample_info(fit$population)
-    for (id in intersect(target$ids,colnames(draws))) {
-      if (fit$model$priors[[id]]$distribution=="point") next
-      for (index in split(seq_len(nrow(draws)),info$chain)) {
-        y <- draws[index,id]
-        panel <- paste("Model",i,id)
-        label <- paste("Chain",info$chain[index[1L]])
-        line <- switch(kind,
-          trace=.panel(panel,label,info$iteration[index],y),
-          density=.density_data(panel,label,y,rep(1,length(y)),rep(FALSE,length(y))),
-          autocorrelation={
-            if (stats::var(y)==0) .fail("Autocorrelation is undefined for a constant chain.")
-            a <- stats::acf(y,lag.max=.count(lags,"lags"),plot=FALSE)
-            .panel(panel,label,as.vector(a$lag),as.vector(a$acf))
+    chains <- split(seq_len(nrow(draws)), info$chain)
+    colours <- BayesTools::bt_palette(length(chains))
+    for (id in intersect(ids, colnames(draws))) {
+      if (fit$model$priors[[id]]$distribution == "point") next
+      support <- .quantity_support(list(fit$model$priors[id]), 1)
+      layers <- Map(function(rows, chain, colour) {
+        y <- draws[rows, id]
+        curve <- switch(type,
+          trace = list(data = data.frame(x = info$iteration[rows], y = y)),
+          density = .kernel_density(y, rep(1 / length(y), length(y)), support),
+          autocorrelation = {
+            if (stats::var(y) == 0) .fail("Autocorrelation is undefined for a constant chain.")
+            a <- stats::acf(y, lag.max = lags, plot = FALSE)
+            list(data = data.frame(x = as.vector(a$lag), y = as.vector(a$acf)))
           })
-        result[[length(result)+1L]] <- line
-      }
+        c(list(type = "line", role = if (type == "density") "posterior" else "series",
+               group = paste("Chain", chain), style = list(col = colour)), curve)
+      }, chains, names(chains), colours)
+      label <- .coefficient_label(id)
+      name <- if (length(ids) == 1L) paste("Model", i) else paste("Model", i, label)
+      specs[[name]] <- BayesTools::bt_plot_spec(if (type == "density") "distribution" else "series",
+        unname(layers), id = paste("RoBSA", type, name, sep = ":"), title = if (title) name,
+        axes = switch(type,
+          trace = list(x = list(title = "Iteration"), y = list(title = label)),
+          density = list(x = list(title = label), y = list(title = "Density")),
+          autocorrelation = list(x = list(title = "Lag"), y = list(title = "Autocorrelation"))))
     }
   }
-  do.call(rbind,result)
+  specs
 }
 
-prepare_survival_plot <- function(x, type="posterior", parameter=NULL, conditional=FALSE, prior=FALSE,
-                                  show_models=NULL,lags=30L,order="decreasing",order_by="model",
-                                  time_range=NULL,new_data=NULL,predictor=NULL,covariates_data=NULL,
-                                  samples=10000L,title=TRUE) {
-  .require_fit(x,"plots")
-  if (!is.character(type) || length(type)!=1L || !type %in%
-      c("posterior","models","trace","density","autocorrelation","survival","hazard","event_density")) {
-    .fail("Unknown survival or diagnostic plot.")
-  }
-  if (!type %in% c("survival","hazard","event_density")) .flag(conditional,"conditional")
-  .flag(prior,"prior")
-  title <- .flag(title,"title")
-  grid <- NULL
-  if (type %in% c("trace","density","autocorrelation")) {
-    data <- .diagnostic_data(x,parameter,type,show_models,lags)
-  } else {
-    .check_evidence(x)
-    data <- switch(type,
-      posterior=.posterior_data(x,parameter,conditional,prior),
-      models=.model_plot_data(x,parameter,conditional,order,order_by),
-      {
-        if (is.null(time_range)) time_range <- c(0,max(x$plan$outcomes$time,x$plan$outcomes$end))
-        if (!is.numeric(time_range) || length(time_range)!=2L || any(!is.finite(time_range)) ||
-            time_range[1L]<0 || diff(time_range)<=0) .fail("Use two increasing, nonnegative time limits.")
-        curve <- if (type=="event_density") "density" else type
-        time <- seq(time_range[1L],time_range[2L],length.out=101L)
-        if (time[1L]==0 && curve!="survival") time <- time[-1L]
-        z <- predict(x,time,new_data,predictor,covariates_data,type=curve,conditional=conditional,samples=samples)
-        grid <- attr(z,"grid")
-        .panel(curve,paste("Row",z$row),z$time,z$mean,"band",z$q0.025,z$q0.975)
-      })
-  }
-  if (is.null(data) || !nrow(data)) .fail("No defined sampled quantities are available for this plot.")
-  if (any(!is.finite(data$x) | !is.finite(data$y))) .fail("Plot unavailable for nonfinite coordinates.")
-  structure(list(type=type,data=data,grid=grid,title=title),class="RoBSA_plot")
+# Name each curve by the predictors that differ between the rows of the grid.
+.curve_labels <- function(grid) {
+  varying <- names(grid)[vapply(grid, function(v) length(unique(v)) > 1L, NA)]
+  values <- lapply(grid[varying], function(v) if (is.numeric(v)) format(v, digits = 4L, trim = TRUE) else as.character(v))
+  if (length(varying) > 1L) values <- Map(function(name, v) paste(name, "=", v), varying, values)
+  labels <- if (length(varying)) do.call(paste, c(unname(values), sep = ", ")) else character()
+  if (length(labels) != nrow(grid) || anyDuplicated(labels)) labels <- paste("Row", seq_len(nrow(grid)))
+  list(labels = labels, title = if (length(varying) == 1L) varying)
 }
+
+.prediction_panel <- function(x, type, time_range, new_data, predictor, covariates_data, conditional, samples) {
+  if (is.null(time_range)) time_range <- c(0, max(x$plan$outcomes$time, x$plan$outcomes$end))
+  if (!is.numeric(time_range) || length(time_range) != 2L || any(!is.finite(time_range)) ||
+      time_range[1L] < 0 || diff(time_range) <= 0) .fail("Use two increasing, nonnegative time limits.")
+  time <- seq(time_range[1L], time_range[2L], length.out = 101L)
+  # Densities and hazards can be infinite at zero.
+  if (time[1L] == 0 && type != "survival") time <- time[-1L]
+  z <- predict(x, time, new_data, predictor, covariates_data, type = type, conditional = conditional, samples = samples)
+  if (any(!is.finite(z$Mean))) .fail("Plot unavailable for nonfinite coordinates.")
+  grid <- attr(z, "grid")
+  curves <- .curve_labels(grid)
+  colours <- BayesTools::bt_palette(nrow(grid))
+  layers <- lapply(c("ribbon", "line"), function(shape) lapply(seq_len(nrow(grid)), function(i) {
+    row <- z[z$row == i, ]
+    list(type = shape, role = "posterior", group = curves$labels[i],
+         style = list(col = colours[i], alpha = .16),
+         data = if (shape == "line") data.frame(x = row$time, y = row$Mean) else
+           data.frame(x = row$time, ymin = row$CI_0.025, ymax = row$CI_0.975))
+  }))
+  BayesTools::bt_plot_spec("band", unlist(layers, recursive = FALSE), id = paste0("RoBSA:", type),
+    axes = list(x = list(title = "Time"),
+                y = switch(type,
+                  survival = list(title = "Survival", limits = c(0, 1)),
+                  hazard = list(title = "Hazard", support = c(0, Inf)),
+                  density = list(title = "Density", support = c(0, Inf)))),
+    legend = list(show = NULL, position = "bottom", title = curves$title, entries = list()),
+    metadata = list(grid = grid))
+}
+
+prepare_survival_plot <- function(x, type = "posterior", parameter = NULL, conditional = FALSE, prior = FALSE,
+                                  show_models = NULL, lags = 30L, order = "decreasing", order_by = "model",
+                                  time_range = NULL, new_data = NULL, predictor = NULL, covariates_data = NULL,
+                                  samples = 10000L, title = TRUE) {
+  .require_fit(x, "plots")
+  if (!is.character(type) || length(type) != 1L || !type %in% .plot_types) .fail("Unknown survival or diagnostic plot.")
+  if (!type %in% c("survival", "hazard", "event_density")) .flag(conditional, "conditional")
+  .flag(prior, "prior")
+  .flag(title, "title")
+  if (!type %in% c("trace", "density", "autocorrelation")) .check_evidence(x)
+  panels <- switch(type,
+    posterior = .posterior_panels(x, parameter, conditional, prior, title),
+    models = .model_panels(x, parameter, conditional, order, order_by, title),
+    survival = , hazard = , event_density = list(.prediction_panel(
+      x, if (type == "event_density") "density" else type,
+      time_range, new_data, predictor, covariates_data, conditional, samples)),
+    .diagnostic_panels(x, parameter, type, show_models, lags, title))
+  if (!length(panels)) .fail("No defined sampled quantities are available for this plot.")
+  if (length(panels) == 1L) panels[[1L]] else BayesTools::bt_plot_collection(panels)
+}
+
+bt_prepare_plot.RoBSA <- function(object, ...) prepare_survival_plot(object, ...)
