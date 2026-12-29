@@ -19,7 +19,16 @@
   } else if (parameter %in% design$ids) {
     term <- design$terms[match(parameter, design$ids)]
     basis <- matrix(1, 1L, 1L, dimnames = list(.coefficient_label(parameter), parameter))
-  } else .fail("Select a declared coefficient, term, intercept or auxiliary.")
+  } else {
+    # One level of a factor term, as summary() prints it: g[B]
+    blocks <- lapply(stats::setNames(nm = unique(design$terms)), function(term) .term_basis(design, term))
+    term <- names(blocks)[vapply(blocks, function(block) parameter %in% rownames(block), NA)]
+    if (length(term) != 1L) {
+      .fail(paste0("Unknown parameter '", parameter, "'. Use a term or a coefficient that summary() prints, 'intercept' or 'aux'."))
+    }
+    basis <- blocks[[term]][parameter, , drop = FALSE]
+    if (!any(basis != 0)) .fail(paste0("'", parameter, "' is the reference level and is fixed at zero."))
+  }
   list(basis = basis, event = term, per_family = term == "intercept")
 }
 
