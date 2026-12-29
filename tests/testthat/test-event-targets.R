@@ -28,7 +28,7 @@ test_that("factor interaction cell labels use term axes rather than the global o
   coefficients <- colMeans(as.matrix(survival_samples(f))[,colnames(X)[terms],drop=FALSE])
   expected <- drop(X[,terms,drop=FALSE] %*% coefficients)
   summary <- summary(f)$estimates
-  label <- paste0("h:g[",cells$h,":",cells$g,"]")
+  label <- paste0("h[",cells$h,"]:g[",cells$g,"]")
   expect_equal(summary$Mean[match(label,summary$parameter)],unname(expected))
 })
 

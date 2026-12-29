@@ -160,12 +160,12 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
   # Summary abbreviations, parameters = TRUE, short_name, remove_spike_0, aliases.
   s <- summary(f, type = "e", conditional = TRUE, parameters = TRUE)
   expect_true(all(c("components_distributions", "components", "estimates",
-                    "estimates_conditional", "estimates_intercept", "estimates_aux") %in% names(s)))
+                    "estimates_conditional", "estimates_intercept", "estimates_aux") %in% names(s$tables)))
   expect_equal(nrow(s$estimates_intercept), 1L)
   expect_equal(nrow(s$estimates_aux), 0L)
   expect_equal(as.data.frame(summary(f, type = "m"))[names(f$table)[-1L]], f$table[-1L])
   m_short <- summary(f, type = "m", parameters = TRUE, short_name = TRUE, remove_spike_0 = TRUE)$models
-  expect_true(all(c("Intercept", "Auxiliary", "prior:x") %in% names(m_short)))
+  expect_true(all(c("Intercept", "Auxiliary", "prior:x") %in% colnames(m_short)))
   expect_identical(m_short[["prior:x"]][1L], "None")
 
   # update.RoBSA explicit prior defaults & positional controls.

@@ -28,8 +28,14 @@ test_that("the compact prior comparison excludes undefined auxiliary axes", {
   f <- .toy_fit(save="min")
   results <- summary(f,conditional=TRUE,parameters=TRUE)
   expect_identical(results$estimates_aux$component,"family/lnorm-aft")
-  expect_identical(summary(f,type="individual")$individual,f$retained$individual)
+  expect_identical(as.data.frame(summary(f,type="individual")$individual),f$retained$individual)
   expect_error(summary(f,probs=.5),class="RoBSA_storage_error")
+  # Plain-data summary (no language attribute), $call works, $component filters, and structured axes populated
+  expect_null(attr(results, "robsa_call", exact = TRUE))
+  expect_true(is.call(results$call))
+  expect_true(length(results$estimates_conditional$component) == nrow(results$estimates_conditional))
+  expect_true(nrow(results$estimates_conditional[results$estimates_conditional$component == "conditional/g", ]) > 0L)
+  expect_true(is.data.frame(BayesTools::bt_table_axes(results$estimates)))
 })
 
 test_that("model weights respect predictor inclusion even when the null is a continuous interval", {
