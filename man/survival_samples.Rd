@@ -24,7 +24,7 @@ survival_samples(x, event = NULL, n = NULL, seed = NULL)
 
 \method{print}{RoBSA}(x, ...)
 
-\method{print}{summary.RoBSA}(x, digits = 3L, ...)
+\method{print}{summary.RoBSA}(x, digits = NULL, ...)
 
 \method{as.data.frame}{RoBSA}(x, row.names = NULL, optional = FALSE,
   stringsAsFactors = FALSE, ...)
@@ -50,7 +50,7 @@ the alternative of \code{predictor} or give a term label such as
 Auxiliary parameters receive \code{NA} in exponentiated columns.}
 \item{probs}{Quantile probabilities for the empirical weighted CDF, reported as
 \code{CI_<probability>} next to the median.}
-\item{digits}{Number of printed decimal places.}
+\item{digits}{Number of printed decimal places. By default, three, and Bayes factors have digits that suit their size.}
 \item{logBF,BF01}{Use natural log Bayes factors and/or invert their orientation.}
 \item{transform_factors}{Report level contributions in the fitted contrast basis.
 For interactions the numeric slope is per fitted design unit.}
