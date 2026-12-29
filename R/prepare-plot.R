@@ -215,7 +215,7 @@
                         cex = .5 + 1.5 * sqrt(data$probability)))
     ), id = paste0("RoBSA:models:", labels[k]), title = title, legend = list(show = FALSE),
     axes = list(x = list(title = labels[k]),
-                y = list(title = "Model", limits = c(.5, size + 1.5), ticks = data$y,
+                y = list(title = "Model", limits = c(.5, size + 1.5), categorical = TRUE, ticks = data$y,
                          labels = c(as.character(data$model[seq_len(size)]), "Average"))))
   }))
   specs <- unlist(specs, recursive = FALSE)
