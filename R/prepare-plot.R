@@ -223,7 +223,9 @@
 }
 
 .diagnostic_panels <- function(x, parameter, type, show_models, lags, title) {
-  ids <- colnames(.resolve_plot(x, parameter)$basis)
+  basis <- .resolve_plot(x, parameter)$basis
+  # one level of a factor needs only the coefficients that it consists of
+  ids <- colnames(basis)[colSums(basis != 0) > 0]
   models <- if (is.null(show_models)) seq_len(nrow(x$table)) else show_models
   if (!is.numeric(models) || !length(models) || anyDuplicated(models) ||
       !all(models %in% seq_along(x$components))) .fail("Select valid model indices.")

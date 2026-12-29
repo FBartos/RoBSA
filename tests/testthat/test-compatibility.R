@@ -216,6 +216,8 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
   expect_true(pm$axes$y$categorical)
   expect_identical(utils::tail(pm$axes$y$labels, 1L), "Average")
   expect_equal(pm$axes$y$ticks, pm$layers[[2L]]$data$y)
+  zoomed <- BayesTools::bt_resolve_layout(pm, ylim = c(1, 2))
+  expect_identical(zoomed$axes$y$labels, pm$axes$y$labels[pm$axes$y$ticks <= 2])
   expect_true(all(is.finite(pm$layers[[1L]]$data$x) & is.finite(pm$layers[[1L]]$data$xend)))
 
   # predict attributes across all 4 (averaged, summarize) routes.
