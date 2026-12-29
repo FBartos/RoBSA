@@ -94,10 +94,10 @@ coef.RoBSA <- function(object, ...) {
 }
 
 .summary_titles <- c(
-  components_distributions = "Distributions summary:", components = "Components summary:",
-  estimates = "Model-averaged estimates:", estimates_conditional = "Conditional estimates:",
-  estimates_intercept = "Distribution estimates (intercept):", estimates_aux = "Distribution estimates (auxiliary):",
-  models = "Models overview:", diagnostics = "Diagnostics overview:", individual = "Individual model estimates:")
+  components_distributions = "Distributions summary", components = "Components summary",
+  estimates = "Model-averaged estimates", estimates_conditional = "Conditional estimates",
+  estimates_intercept = "Distribution estimates (intercept)", estimates_aux = "Distribution estimates (auxiliary)",
+  models = "Models overview", diagnostics = "Diagnostics overview", individual = "Individual model estimates")
 
 .robsa_estimates_axes <- function(design, param_labels) {
   if (is.null(design) || !length(design$levels) || !length(param_labels)) return(NULL)
@@ -297,7 +297,7 @@ print.summary.RoBSA <- function(x, digits = NULL, ...) {
     cat("\n")
   }
   printer <- utils::getS3method("print", "bt_table_set")
-  printer(x, digits = digits, na.print = "")
+  printer(x, digits = digits, na.print = "-")
   invisible(x)
 }
 
