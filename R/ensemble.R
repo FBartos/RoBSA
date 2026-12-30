@@ -70,7 +70,7 @@
     data.frame(component=paste0("diagnostics/",i),table,row.names=NULL)
   })
   if (!any(lengths(output))) return(data.frame(component=character(),parameter=character(),
-    R_hat=numeric(),ESS=numeric(),error=numeric(),SD_error=numeric()))
+    MCMC_error=numeric(),MCMC_SD_error=numeric(),ESS=numeric(),R_hat=numeric()))
   do.call(rbind,output)
 }
 

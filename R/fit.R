@@ -3,30 +3,23 @@
 set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL,
                                    max_SD_error=NULL, check_indicators=FALSE,
                                    remove_failed=FALSE, balance_probability=TRUE) {
-  limits <- list(max_Rhat=max_Rhat,min_ESS=min_ESS,max_error=max_error,max_SD_error=max_SD_error)
-  for (key in names(limits)) {
-    value <- limits[[key]]
-    if (!is.null(value) && (!is.numeric(value) || length(value)!=1L || !is.finite(value) ||
-        value<=0 || (key=="max_Rhat" && value<1))) .fail(sprintf("Invalid '%s' limit.",key))
-  }
-  c(limits, list(check_indicators=.flag(check_indicators,"check_indicators"),
-                 remove_failed=.flag(remove_failed,"remove_failed"),
-                 balance_probability=.flag(balance_probability,"balance_probability")))
+  c(.limits(BayesTools::bt_convergence_checks(max_Rhat,min_ESS,max_error,max_SD_error)),
+    list(check_indicators=.flag(check_indicators,"check_indicators"),
+         remove_failed=.flag(remove_failed,"remove_failed"),
+         balance_probability=.flag(balance_probability,"balance_probability")))
 }
 
 set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_SD_error=NULL,
                                 max_time=list(time=60,unit="mins"), sample_extend=1000,
                                 restarts=10, max_extend=10, check_indicators=FALSE) {
-  checks <- set_convergence_checks(max_Rhat,min_ESS,max_error,max_SD_error,
-                                   check_indicators=check_indicators)
-  if (!is.list(max_time) || !is.numeric(max_time$time) || length(max_time$time)!=1L ||
-      is.na(max_time$time) || max_time$time<=0 || !is.character(max_time$unit) ||
-      length(max_time$unit)!=1L || !max_time$unit %in% c("secs","mins","hours","days","weeks","years")) {
-    .fail("Specify positive 'max_time' with a time and unit.")
-  }
-  c(checks[1:4],list(max_time=max_time,sample_extend=.count(sample_extend,"sample_extend"),
-                     restarts=.count(restarts,"restarts",0L),max_extend=.count(max_extend,"max_extend",0L),
-                     check_indicators=checks$check_indicators))
+  settings <- .limits(BayesTools::bt_autofit_control(max_Rhat,min_ESS,max_error,max_SD_error,
+                                                     max_time,sample_extend,restarts,max_extend))
+  settings$check_indicators <- .flag(check_indicators,"check_indicators")
+  settings[names(formals(set_autofit_control))]
+}
+
+.limits <- function(settings) {
+  tryCatch(settings, bt_engine_control_error=function(e) .fail(conditionMessage(e)))
 }
 
 .validate_control <- function(x, constructor) {
@@ -50,41 +43,16 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
 }
 
 .chain_diagnostics <- function(fit) {
-  values <- as.matrix(fit$population)
-  model <- fit$model
-  free <- names(Filter(function(x) x$distribution!="point", model$priors))
-  draws <- BayesTools::bt_sample_info(fit$population)
-  ids <- split(seq_len(nrow(values)),draws$chain)
-  do.call(rbind,lapply(free,function(key) {
-    y <- values[,key]
-    chain <- lapply(ids,function(i) y[i])
-    within <- mean(vapply(chain,stats::var,numeric(1)))
-    rhat <- NA_real_
-    if (length(chain)>1L) {
-      between <- stats::var(vapply(chain,mean,numeric(1)))
-      rhat <- if (within>0) sqrt(1-1/length(chain[[1L]]) + between/within) else Inf
-    }
-    ess <- if (all(vapply(chain,stats::var,numeric(1))>0)) {
-      sum(vapply(chain, function(z) as.numeric(coda::effectiveSize(coda::mcmc(z))), numeric(1)))
-    } else 0
-    data.frame(parameter=key, R_hat=rhat, ESS=ess, error=if (ess>0) stats::sd(y)/sqrt(ess) else Inf,
-               SD_error=if (ess>0) 1/sqrt(ess) else Inf)
-  }))
+  free <- names(Filter(function(x) x$distribution!="point", fit$model$priors))
+  BayesTools::bt_chain_stats(as.matrix(fit$population)[,free,drop=FALSE],
+                             BayesTools::bt_sample_info(fit$population)$chain)
 }
 
-.violations <- function(d, limits) {
+# R-hat of a single chain is unavailable and passes.
+.violations <- function(diagnostics, limits) {
   if (is.null(limits)) return(character())
-  result <- character()
-  metrics <- c(max_Rhat="R_hat",min_ESS="ESS",max_error="error",max_SD_error="SD_error")
-  for (name in names(metrics)) {
-    if (is.null(limits[[name]])) next
-    field <- metrics[[name]]
-    v <- d[[field]]
-    bad <- if (field=="ESS") v<limits[[name]] else v>limits[[name]]
-    ids <- which(bad)
-    if (length(ids)) result <- c(result,sprintf("%s %s %.4g",d$parameter[ids],field,v[ids]))
-  }
-  result
+  failed <- BayesTools::bt_check_convergence(diagnostics,limits,required=FALSE)$failed
+  if (length(failed)) sprintf("%s (%s)",names(failed),failed) else character()
 }
 
 .model_seed <- function(seed, index, attempt = 0L, retry = 0L) {
@@ -95,49 +63,26 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
 
 .sample_component <- function(model, index, control, cores = 1L, retry = 0L) {
   policy <- control$autofit_control
-  start <- Sys.time()
-  elapsed <- function() {
-    if (identical(policy$max_time$unit, "years")) {
-      as.numeric(difftime(Sys.time(), start, units="days")) / 365.25 > policy$max_time$time
-    } else {
-      as.numeric(difftime(Sys.time(), start, units=policy$max_time$unit)) > policy$max_time$time
-    }
+  if (!control$autofit) policy[c("restarts","max_extend")] <- 0L
+  assess <- function(fit, checks, required) {
+    BayesTools::bt_check_convergence(.chain_diagnostics(fit),checks,required=FALSE)
   }
-  settings <- control[c("chains","sample","burnin","adapt","thin","silent")]
-  settings$cores <- as.integer(cores)
-  retries <- if (control$autofit) policy$restarts else 0L
   runtime_warnings <- character()
-  record_warnings <- function(expr) {
-    withCallingHandlers(expr, warning = function(w) {
-      runtime_warnings <<- unique(c(runtime_warnings, sprintf("Model (%d): %s", index, conditionMessage(w))))
-    })
-  }
-  for (attempt in 0:retries) {
-    settings$seed <- .model_seed(control$seed, index, attempt, retry = retry)
-    fit <- tryCatch(
-      record_warnings(do.call(BayesTools::bt_fit, c(list(model=model),settings))),
-      bt_engine_backend_error=identity
-    )
-    if (!inherits(fit,"error")) break
-    if (!control$autofit || attempt==policy$restarts || elapsed()) stop(fit)
-    msg <- sprintf("Retrying model %d after a JAGS error. %s",index,conditionMessage(fit))
-    runtime_warnings <- unique(c(runtime_warnings, msg))
-    .warn(msg)
-  }
-  count <- 0L
-  repeat {
-    diagnostics <- .chain_diagnostics(fit)
-    if (!control$autofit) break
-    bad <- .violations(diagnostics,policy)
-    if (!length(bad)) break
-    if (count>=policy$max_extend || elapsed()) {
-      msg <- sprintf("Model %d reached 'max_extend' or 'max_time'. Inspect %s.", index, paste(bad,collapse=", "))
-      runtime_warnings <- unique(c(runtime_warnings, msg))
-      .warn(msg, "RoBSA_autofit_warning", model=index, diagnostics=diagnostics)
-      break
-    }
-    fit <- record_warnings(BayesTools::bt_refit(fit,policy$sample_extend,cores=settings$cores))
-    count <- count+1L
+  record <- function(message) runtime_warnings <<- unique(c(runtime_warnings,message))
+  fit <- withCallingHandlers(
+    do.call(BayesTools::bt_autofit, c(
+      list(model=model,cores=as.integer(cores),seed=.model_seed(control$seed,index,retry=retry)),
+      control[c("chains","sample","burnin","adapt","thin","silent")],
+      list(control=policy,assess=assess)
+    )),
+    warning=function(w) record(sprintf("Model (%d): %s",index,conditionMessage(w)))
+  )
+  diagnostics <- .chain_diagnostics(fit)
+  bad <- if (control$autofit) .violations(diagnostics,policy)
+  if (length(bad)) {
+    message <- sprintf("Model %d reached 'max_extend' or 'max_time'. Inspect %s.",index,paste(bad,collapse=", "))
+    record(message)
+    .warn(message,"RoBSA_autofit_warning",model=index,diagnostics=diagnostics)
   }
   list(fit=fit,diagnostics=diagnostics,settings=control,
        runtime_warnings=runtime_warnings,retry=as.integer(retry))
