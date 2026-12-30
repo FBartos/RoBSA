@@ -74,7 +74,7 @@ RoBSA.get_option <- function(name) {
 }
 
 is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
-  environmentIsLocked(x) && identical(x$schema, 2L)
+  environmentIsLocked(x) && (identical(x$schema, 2L) || identical(x$schema, 3L))
 
 .require_fit <- function(x, capability = NULL) {
   if (!is.RoBSA(x)) .fail("Refit this analysis with the matched BayesTools and RoBSA packages.",

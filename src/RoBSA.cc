@@ -18,7 +18,7 @@ constexpr double inf = std::numeric_limits<double>::infinity();
 using Params = std::vector<const double*>;
 using Lengths = std::vector<unsigned long>;
 enum Family { Exponential=1, Weibull, LogNormal, LogLogistic, Gamma };
-enum Observation { Right=0, Event, Left, Interval };
+enum Observation { Right=0, Event, Left, Interval, Grouped, OffsetCell };
 
 // log time removes products of very large times and tiny rates.
 // d(log time)/dt = 1/t is required for the observed density.
@@ -121,9 +121,9 @@ public:
 };
 
 // A fully observed likelihood. Codes 0:3 retain the original time and
-// interval endpoints. Code 4 holds event counts and cell statistics.
-// For Weibull and lognormal events the mean log time is logTime - end.
-// Older grouped rows stored the mean in logTime and always had end = 0.
+// interval endpoints. Codes 4 and 5 hold counts and cell statistics.
+// The Weibull and lognormal mean log time is logTime - end. Code 5
+// marks a positive offset. Earlier code 4 rows can also contain one.
 class Cells final : public jags::VectorDist {
 public:
     Cells() : VectorDist("drobsa_cells",10) {}
@@ -139,13 +139,14 @@ public:
         for (size_t i=0; i<len[0]; ++i) if (!std::isfinite(p[0][i])) return false;
         for (size_t i=0; i<len[3]; ++i) {
             const double status=p[3][i], cell=p[5][i], count=p[6][i];
-            if (!(status>=Right && status<=4 && status==std::floor(status)) ||
+            if (!(status>=Right && status<=OffsetCell && status==std::floor(status)) ||
                 !(cell>=1 && cell<=len[0] && cell==std::floor(cell)) ||
                 !std::isfinite(count) || count<0 || count!=std::floor(count) ||
                 !std::isfinite(p[4][i]) || p[4][i]<0 ||
                 !std::isfinite(p[7][i]) || !std::isfinite(p[8][i])) return false;
-            if (count==0 && (status!=4 || (family!=Exponential && family!=Weibull))) return false;
-            if (status==4 && (family==LogLogistic || (family==Weibull && len[9]!=len[3]))) return false;
+            if (count==0 && (status!=Grouped || (family!=Exponential && family!=Weibull))) return false;
+            if (status==OffsetCell && (p[4][i]==0. || (family!=Weibull && family!=LogNormal))) return false;
+            if (status>=Grouped && (family==LogLogistic || (family==Weibull && len[9]!=len[3]))) return false;
         }
         return true;
     }

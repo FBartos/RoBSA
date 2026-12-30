@@ -105,7 +105,9 @@
   comp_warnings <- unlist(lapply(components, function(z) z$warnings), use.names=FALSE)
   warnings <- unique(c(plan$warnings, comp_warnings))
   warnings <- warnings[!is.na(warnings) & nzchar(warnings)]
-  details <- list(schema=2L,call=plan$call,table=table,inference=inference,
+  # Older readers may ignore the log-time offset in a saved cell. Mark
+  # every update too, including those that retain earlier declarations.
+  details <- list(schema=3L,call=plan$call,table=table,inference=inference,
                   diagnostics=diagnostics,warnings=warnings,controls=control,rows=rows,
                   tested_terms=plan$tests,term_names=names(plan$choices),
                   component_priors=plan$component_priors)

@@ -29,6 +29,32 @@ test_that("cell likelihoods replay each original row with changing shape and pre
   }
 })
 
+test_that("a saved cell with a separate replay graph updates to schema 3", {
+  d <- data.frame(time=exp(rep(c(.1,.14,.18,.22),3)), status=1L)
+  f <- RoBSA(Surv(time,status)~1, d, distributions=c("exp-aft","lnorm-aft"),
+             distributions_weights=c(1,0),
+             prior_intercept=list("exp-aft"=prior("point",list(.16)),
+                                  "lnorm-aft"=prior("normal",list(0,.15))),
+             prior_aux=list("lnorm-aft"=prior("invgamma",list(5,.6))),
+             chains=2L, sample=300L, burnin=150L, adapt=500L, seed=78143L,
+             autofit=FALSE, convergence_checks=NULL)
+  expect_identical(f$schema,3L)
+  fields <- as.list.environment(f$plan$models[[2L]],all.names=TRUE)
+  expect_equal(fields$data$status,5L)
+  expect_equal(fields$replay$data$status,5L)
+  fields$data$status <- fields$replay$data$status <- 4L
+  saved <- as.list.environment(f,all.names=TRUE)
+  saved$schema <- 2L
+  saved$plan$models[[2L]] <- BayesTools::bt_record("bt_model",fields)
+  old <- BayesTools::bt_record("RoBSA",saved)
+  expect_identical(update(old)$schema,3L)
+  active <- update(old,model_weights=c(1,1))
+  expect_identical(old$schema,2L)
+  expect_identical(active$schema,3L)
+  expect_equal(active$table$status[2L],"sampled")
+  expect_identical(active$table$logml,update(f,model_weights=c(1,1))$table$logml)
+})
+
 test_that("cell keys preserve distinct doubles and nonzero point nulls", {
   d <- data.frame(time=c(1,1+.Machine$double.eps,1,1), status=1L,
                   x=c(1,1,1+.Machine$double.eps,1))
@@ -54,11 +80,26 @@ test_that("concentrated cells retain the original event likelihood", {
       plan <- RoBSA(Surv(time,status)~1, d, distributions=family, only_priors=TRUE,
                     prior_intercept=setNames(list(prior("normal",list(origin,10*width))),family),
                     prior_aux=setNames(list(prior("point",list(aux))),family))
-      fit <- BayesTools::bt_fit(plan$models[[1L]], chains=1L, sample=40L, burnin=30L,
-                                adapt=500L, seed=349109L)
+      m <- plan$models[[1L]]
+      expect_equal(m$data$status, if (spread > 0) 5L else 4L)
+      sample_cell <- function(model) {
+        BayesTools::bt_fit(model, chains=1L, sample=40L, burnin=30L, adapt=500L, seed=349109L)
+      }
+      fit <- sample_cell(m)
       score <- BayesTools::bt_jags_target(fit)
       reference <- vapply(eta, function(mu) sum(.score(d$time,mu,aux,family,1L)), 0)
-      expect_lt(max(abs(score(cbind(mu_intercept=eta,aux=aux))-reference)),1e-8)
+      values <- cbind(mu_intercept=eta,aux=aux)
+      expect_lt(max(abs(score(values)-reference)),1e-8)
+      fields <- as.list.environment(m,all.names=TRUE)
+      if (spread > 0) {
+        # A saved cell can have a positive offset under the old grouped code.
+        fields$data$status <- 4L
+        old <- sample_cell(BayesTools::bt_record("bt_model",fields))
+        expect_identical(BayesTools::bt_jags_target(old)(values), score(values))
+      } else {
+        fields$data$status <- 5L
+        expect_error(sample_cell(BayesTools::bt_record("bt_model",fields)))
+      }
     }
   }
 })

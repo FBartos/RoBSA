@@ -120,6 +120,8 @@
       distance <- -totals(observed * shift) / pmax(1, count)
       rows$logTime[representative] <- top
       rows$end[representative] <- distance
+      # Prevent readers that ignore the offset from using the anchor as a mean.
+      rows$status[representative[distance > 0]] <- 5L
     } else {
       rows$logTime[representative] <- totals(observed * times) / pmax(1, count)
     }

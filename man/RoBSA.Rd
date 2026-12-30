@@ -198,8 +198,10 @@ Existing axes retain their fitted coding. A failed component is retried
 when requested and still rejected under the new diagnostic thresholds.
 The stored model table identifies \code{exact}, \code{sampled},
 \code{excluded} and \code{failed} states. The latter preserves the stage
-and reason for failure. Inspect them before excluding a model. Earlier
-fits require refitting (\code{RoBSA_refit_required}). Missing evidence
+and reason for failure. Inspect them before excluding a model.
+This version reads fits with schema 2 or 3. New and updated fits use
+schema 3 so older readers cannot misinterpret grouped event times.
+Incompatible fits require refitting (\code{RoBSA_refit_required}). Missing evidence
 and unavailable compact operations raise \code{RoBSA_evidence_error} and
 \code{RoBSA_storage_error}. Every warning inherits
 \code{RoBSA_warning}. Input errors inherit \code{RoBSA_input_error}
