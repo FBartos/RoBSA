@@ -100,6 +100,52 @@
   out
 }
 
+#' Predict survival quantities for new observations
+#'
+#' Evaluate each row of `new_data` or construct a prediction grid from
+#' `predictor` and `covariates_data`. Within a prediction, each selected
+#' posterior row supplies every quantity at all times and grid points.
+#'
+#' @param object A [RoBSA()] fit saved with `save = "all"`.
+#' @param time Vector of finite nonnegative times for survival, hazard
+#'   or density. Omit for a mean or standard deviation.
+#' @param new_data Nonempty data frame supplying every predictor in the
+#'   original units. These rows replace automatic grid construction, even
+#'   when conditioning. Do not combine with `covariates_data`.
+#' @param predictor Predictor name or formula term. Vary its factors over
+#'   all fitted levels unless specified in `covariates_data`.
+#' @param covariates_data Data frame of covariate settings. Supply numeric
+#'   predictor values here to vary a continuous predictor. Unspecified
+#'   covariates default to the first factor level or observed numeric mean.
+#' @param type One of `"survival"` (default), `"hazard"`, `"density"`,
+#'   `"mean"` or `"sd"`. The last two describe survival time.
+#' @param summarize Return weighted summaries or, if `FALSE`, individual draws.
+#' @param averaged Combine models using posterior probabilities. Set to
+#'   `FALSE` for separate results by active model.
+#' @param conditional Use `TRUE` to condition on the alternative for
+#'   `predictor`, or supply a term label such as `"x:g"` to condition
+#'   independently of the prediction grid. The default uses all active models.
+#' @param samples Optional positive number of joint rows to resample with
+#'   replacement using the fit seed, per model if `averaged = FALSE`.
+#'   By default evaluate all rows with their posterior weights.
+#' @param ... Reserved. Additional arguments are rejected.
+#'
+#' @details
+#' Mean hazards and SDs are posterior means of the corresponding conditional
+#' functions. A nonfinite value, including an undefined log-logistic moment,
+#' makes the summary for that grid point unavailable. Its `undefined_mass`
+#' reports the affected weight.
+#'
+#' @returns A data frame with `row`, `time`, `outcome`, `Mean`, `SD`, `Median`,
+#'   `CI_0.025`, `CI_0.975` and `undefined_mass`. The `grid` attribute identifies
+#'   the prediction rows. For survival time moments, `time` is `NA`.
+#'
+#'   With `summarize = FALSE`, a list with `values`, `rows`, `grid`, `time`
+#'   and `outcome`. The matrix has one row per draw and one column per
+#'   prediction, with time varying fastest. The row metadata use original
+#'   model numbers. With `averaged = FALSE`, the result is a list of these
+#'   tables or draw lists named by model number.
+#' @seealso [plot_prediction()], [survival_samples()]
 predict.RoBSA <- function(object,time=NULL,new_data=NULL,predictor=NULL,covariates_data=NULL,
                           type=c("survival","hazard","density","mean","sd"),
                           summarize=TRUE,averaged=TRUE,conditional=FALSE,

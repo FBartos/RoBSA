@@ -84,6 +84,7 @@
   table
 }
 
+#' @rdname survival_samples
 coef.RoBSA <- function(object, ...) {
   .require_fit(object)
   .no_dots(...)
@@ -186,6 +187,86 @@ coef.RoBSA <- function(object, ...) {
   )
 }
 
+#' Summarize a survival ensemble
+#'
+#' Compare families and predictor hypotheses, inspect individual models
+#' and review the numerical diagnostics of sampled coefficients.
+#'
+#' @param object A fitted [RoBSA()] object.
+#' @param type Use `"ensemble"` for model-averaged results, `"models"`
+#'   for a model overview, `"diagnostics"` for Monte Carlo errors, ESS and
+#'   R-hat by model and free coefficient, or `"individual"` for estimates
+#'   by active model. Unambiguous abbreviations are accepted.
+#' @param conditional Add ensemble estimates for each term conditional on
+#'   its own alternative, where available. Always included terms retain
+#'   their full population. Do not combine with `type = "individual"`.
+#' @param exp Append `exp(Mean)`, `exp(Median)` and `exp(CI_...)` to
+#'   ensemble and individual estimates. Auxiliary entries receive `NA`
+#'   in these columns.
+#' @param parameters Add intercept and auxiliary estimates by family to the
+#'   ensemble summary or their priors to the model overview.
+#' @param probs Quantile probabilities in the range from zero to one for
+#'   the weighted empirical distribution. The median always has its own
+#'   column. Use `NULL` for no additional quantiles.
+#' @param logBF Report natural logarithms of ensemble Bayes factors.
+#' @param BF01 Report evidence against inclusion or family membership
+#'   instead of evidence in favor.
+#' @param transform_factors Report ensemble contributions by factor level,
+#'   including reference levels, using the fitted coding. For interactions,
+#'   slopes are per fitted design unit. Use `FALSE` for the underlying
+#'   coefficients. Individual summaries use fitted coefficients.
+#' @param short_name Use short prior labels in the model overview.
+#' @param remove_spike_0 Suppress zero point labels in the model overview.
+#' @param ... Reserved. Additional arguments are rejected.
+#'
+#' @details
+#' The model overview distinguishes specified and effective prior
+#' probabilities and reports log marginal likelihoods and posterior
+#' probabilities. The model and diagnostic tables remain available when
+#' averaging fails. Bayes factors are undefined if only one side of a
+#' comparison has positive prior probability. Compact fits require the
+#' default quantiles and factor transformation for estimate summaries.
+#'
+#' @returns A `summary.RoBSA` object containing a BayesTools table set.
+#'   The ensemble includes `components_distributions` and, where applicable,
+#'   `components` and `estimates`. Optional tables are `estimates_conditional`,
+#'   `estimates_intercept` and `estimates_aux`. Other types return a table
+#'   named `models`, `diagnostics` or `individual`. Access tables by name
+#'   or use `as.data.frame()` to stack them.
+#' @seealso [diagnostics()], [check_RoBSA()], [survival_samples()],
+#'   \link[=summary-extract]{Extracting summary tables}
+#' @examples
+#' \dontrun{
+#' data(cancer, package = "survival")
+#' priors <- calibrate_quartiles(median_t = 5, iq_range_t = 10, prior_sd = 0.5)
+#' df <- data.frame(
+#'   time         = veteran$time / 12,
+#'   status       = veteran$status,
+#'   treatment    = factor(veteran$trt, levels = 1:2, labels = c("standard", "new")),
+#'   karno_scaled = veteran$karno / 100
+#' )
+#' old <- RoBSA.options()
+#' RoBSA.options(check_scaling = FALSE, max_cores = 2L)
+#' fit <- RoBSA(
+#'   Surv(time, status) ~ treatment + karno_scaled,
+#'   data   = df,
+#'   priors = list(
+#'     treatment    = prior_factor("normal", list(mean = 0.30, sd = 0.15),
+#'                                 list(0, Inf), contrast = "treatment"),
+#'     karno_scaled = prior("normal", parameters = list(mean = 0, sd = 1))
+#'   ),
+#'   test_predictors = "treatment",
+#'   prior_intercept = priors[["intercept"]],
+#'   prior_aux       = priors[["aux"]],
+#'   parallel = TRUE, seed = 1
+#' )
+#' do.call(RoBSA.options, old)
+#' summary(fit)
+#' summary(fit, conditional = TRUE)
+#' summary(fit, type = "models")
+#' summary(fit, type = "diagnostics")
+#' summary(fit, type = "individual")
+#' }
 summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
                           parameters=FALSE, probs=c(.025,.975), logBF=FALSE, BF01=FALSE,
                           transform_factors=TRUE, short_name=FALSE, remove_spike_0=FALSE, ...) {
@@ -261,6 +342,18 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   build_set(raw_tables)
 }
 
+#' Extract the call or a table from a survival summary
+#'
+#' Use `x$call` or `x[["call"]]` to recover the stored call. Other lookups
+#' use the BayesTools table set.
+#'
+#' @param x A [summary.RoBSA()] result.
+#' @param name Name of a field or table.
+#' @param i A field name, table name or numeric table position.
+#' @param ... Additional indexing arguments passed to the table set method.
+#' @returns The parsed call (`NULL` if unavailable), the selected field
+#'   or the requested table.
+#' @name summary-extract
 `$.summary.RoBSA` <- function(x, name) {
   if (identical(name, "call")) {
     txt <- .subset2(x, "metadata")$call_text
@@ -269,6 +362,7 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   NextMethod("$")
 }
 
+#' @rdname summary-extract
 `[[.summary.RoBSA` <- function(x, i, ...) {
   if (...length() == 0L && identical(i, "call")) {
     txt <- .subset2(x, "metadata")$call_text
@@ -277,16 +371,27 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   NextMethod("[[")
 }
 
+#' @rdname survival_samples
 as.data.frame.summary.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFactors=FALSE, ...) {
   .no_dots(...)
   NextMethod("as.data.frame")
 }
 
+#' @rdname survival_samples
 as.data.frame.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFactors=FALSE, ...) {
   .no_dots(...)
   as.data.frame(summary(x, type = "models"), row.names = row.names)
 }
 
+#' Print survival summary tables
+#'
+#' Print the stored call, when available, and nonempty result tables.
+#'
+#' @param x A [summary.RoBSA()] object.
+#' @param digits Nonnegative integer number of decimal places. By default
+#'   tables use three places and adapt Bayes factor precision to magnitude.
+#' @param ... Reserved. Additional arguments are rejected.
+#' @returns `x` invisibly. Printing leaves the full-precision tables intact.
 print.summary.RoBSA <- function(x, digits = NULL, ...) {
   .no_dots(...)
   if (!is.null(digits)) digits <- .count(digits, "digits", 0L)
@@ -301,11 +406,28 @@ print.summary.RoBSA <- function(x, digits = NULL, ...) {
   invisible(x)
 }
 
+#' Print a fitted survival ensemble
+#'
+#' Print the model overview from `summary(x, type = "models")`.
+#'
+#' @param x A fitted [RoBSA()] object.
+#' @param ... Arguments to [print.summary.RoBSA()], such as `digits`.
+#' @returns `x` invisibly.
 print.RoBSA <- function(x, ...) {
   print(summary(x, type = "models"), ...)
   invisible(x)
 }
 
+#' Report warnings and errors from a survival analysis
+#'
+#' Emit the recorded warnings and model issues, with a count of failed
+#' models. Check `fit$table$issue` for the failure stage. The count labelled
+#' as failure to converge includes failures at other stages.
+#'
+#' @param fit A fitted [RoBSA()] object.
+#' @returns Invisibly, a character vector of distinct messages or `NULL`
+#'   when there are none.
+#' @seealso [summary.RoBSA()], [update.RoBSA()]
 check_RoBSA <- function(fit) {
   .require_fit(fit)
   failed <- sum(fit$table$status=="failed")

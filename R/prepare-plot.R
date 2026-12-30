@@ -306,6 +306,62 @@
     metadata = list(grid = grid))
 }
 
+#' Prepare and draw survival or diagnostic plots
+#'
+#' Separate the calculation of plot data from drawing. A prepared plot can
+#' be saved with `saveRDS()` and drawn in another session without the fit.
+#' [BayesTools::bt_prepare_plot()] accepts the fit and [BayesTools::bt_draw_plot()]
+#' accepts the resulting specification.
+#'
+#' @order 1
+#' @param x A [RoBSA()] fit saved with `save = "all"`.
+#' @param type Use `"posterior"` for a distribution, `"models"` for model
+#'   estimates, `"survival"`, `"hazard"` or `"event_density"` for predictions,
+#'   and `"trace"`, `"density"` or `"autocorrelation"` for chain diagnostics.
+#' @param parameter A formula term, coefficient ID, displayed level such as
+#'   `"g[B]"`, `"intercept"` or `"aux"`. Defaults to the first predictor
+#'   term or, without predictors, the intercept. Factor terms omit reference
+#'   levels fixed at zero. Posterior and model plots split intercepts and
+#'   auxiliaries by family and omit the undefined exponential auxiliary.
+#' @param conditional For posterior and model plots, select models using
+#'   the predictor term's alternative. For prediction plots, use `TRUE`
+#'   with `predictor` or give a term label as in [predict.RoBSA()].
+#' @param prior Overlay the priors of the displayed models on a posterior
+#'   plot, weighted by effective prior probabilities. Point masses use the
+#'   probability axis. An unavailable prior density can raise
+#'   `RoBSA_prior_unavailable`.
+#' @param show_models Distinct model numbers for diagnostics. The default
+#'   considers all models with retained chains.
+#' @param lags Positive maximum autocorrelation lag in retained draws.
+#' @param order `"decreasing"` or `"increasing"` for model plots.
+#' @param order_by Sort by model number (`"model"`), posterior mean
+#'   (`"estimate"`), posterior model probability (`"probability"`) or log
+#'   marginal likelihood (`"BF"`). The last gives the same order as Bayes
+#'   factors against a common reference.
+#' @param time_range Two increasing finite nonnegative limits. The default
+#'   runs from zero to the largest observed time or interval endpoint.
+#'   Density and hazard curves omit zero because the limit can be infinite.
+#' @inheritParams predict.RoBSA
+#' @param samples Number of joint posterior rows to resample for prediction
+#'   curves. Use `NULL` for all weighted draws.
+#' @param title Show titles for family and diagnostic panels.
+#' @param panel A specification or collection from `prepare_survival_plot()`.
+#' @param plot_type Use `"base"` for base graphics, `"ggplot"` for ggplot2
+#'   or `"data"` to return the prepared specification without drawing.
+#' @param dots_prior Named list of prior styling arguments. Use `col`,
+#'   `lty`, `lwd` and `col.fill` for line color, type, width and fill color.
+#' @param object A fit as for `x`.
+#' @param ... For `bt_prepare_plot()`, arguments to `prepare_survival_plot()`.
+#'   For drawing, graphical options passed to [BayesTools::bt_draw_plot()],
+#'   such as `main`, `xlab`, `ylab`, `xlim`, `ylim`, `col`, `col.fill`,
+#'   `lty`, `lwd` and `legend`.
+#'
+#' @returns Preparation returns a `bt_plot_spec`, or a named
+#'   `bt_plot_collection` for several panels. Prediction plots store the
+#'   grid in `metadata$grid`. Drawing returns a ggplot object or collection
+#'   for `"ggplot"`. Base graphics return the drawn specification or a list
+#'   of specifications invisibly.
+#' @seealso [plot.RoBSA()], [plot_models()], [plot_prediction()], [diagnostics()]
 prepare_survival_plot <- function(x, type = "posterior", parameter = NULL, conditional = FALSE, prior = FALSE,
                                   show_models = NULL, lags = 30L, order = "decreasing", order_by = "model",
                                   time_range = NULL, new_data = NULL, predictor = NULL, covariates_data = NULL,
@@ -327,4 +383,5 @@ prepare_survival_plot <- function(x, type = "posterior", parameter = NULL, condi
   if (length(panels) == 1L) panels[[1L]] else BayesTools::bt_plot_collection(panels)
 }
 
+#' @rdname prepare_survival_plot
 bt_prepare_plot.RoBSA <- function(object, ...) prepare_survival_plot(object, ...)

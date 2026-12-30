@@ -1,5 +1,34 @@
 # Match the ratio of interquartile range to median at unit scale.
 # The AFT multiplier then supplies the requested median exactly.
+#' Calibrate prior distributions from survival quartiles
+#'
+#' Choose priors for the intercept and auxiliary parameter of each family
+#' from a target median survival time and interquartile range.
+#'
+#' @param median_t Positive finite median survival time.
+#' @param iq_range_t Positive finite interquartile range in the same units.
+#' @param prior_sd Positive finite prior SD or a pair of SDs for the
+#'   intercept and auxiliary parameter, respectively. The auxiliary SD
+#'   is on the original scale.
+#' @inheritParams RoBSA
+#' @param verbose Print each calibrated location as a message.
+#' @param search_bounds1 Two increasing finite limits for the log-scale location.
+#' @param search_bounds2 Two increasing positive finite search limits for
+#'   the auxiliary parameter.
+#'
+#' @details
+#' At unit scale, match the ratio of interquartile range to median by
+#' varying the auxiliary parameter. Then shift the location to match the
+#' median. The exponential model uses only the median. Calibration fails
+#' when the requested values cannot be matched within the bounds.
+#'
+#' @returns A list with `intercept` and `aux` lists indexed by family.
+#'   The normal intercept prior is centered at the calibrated location.
+#'   The log-normal auxiliary prior has the calibrated shape or log-time
+#'   SD as its arithmetic mean. Exponential models have no auxiliary entry.
+#' @seealso [calibrate_meta_analytic()], [RoBSA()]
+#' @examples
+#' priors <- calibrate_quartiles(median_t = 5, iq_range_t = 10, prior_sd = 0.5)
 calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.families,
                                 verbose=FALSE,search_bounds1=c(-100,100),search_bounds2=c(.01,100)) {
   .flag(verbose,"verbose")
@@ -76,6 +105,19 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
   data.frame(parameter=names(b),estimate=unname(b),se=unname(s))
 }
 
+#' Extract survival estimates on the AFT scale
+#'
+#' Convert flexsurv coefficients and Wald intervals to the parameterization
+#' used by [RoBSA()]. Exponential and gamma log rates and their slopes
+#' change sign. Auxiliary estimates and interval endpoints are exponentiated.
+#'
+#' @param fit A [flexsurv::flexsurvreg()] fit for a supported AFT family
+#'   with covariates on the location parameter only. Use simple coefficient
+#'   names without parentheses and a fitted covariance matrix (`hessian = TRUE`).
+#' @returns A list with `intercept`, `aux` when present and `parameters`
+#'   for any slopes. Each coefficient has an estimate (`mean`) and approximate
+#'   95 percent Wald interval (`lCI` and `uCI`) based on 1.96 standard errors.
+#' @seealso [calibrate_meta_analytic()]
 extract_flexsurv <- function(fit) {
   p <- .flex_parameters(fit)
   result <- list()
@@ -89,6 +131,31 @@ extract_flexsurv <- function(fit) {
   result
 }
 
+#' Create meta-analytic predictive priors from historical data
+#'
+#' Fit an intercept-only [flexsurv::flexsurvreg()] model to each data set
+#' and pool its estimates separately by family and parameter using
+#' random-effects meta-analysis. Requires the flexsurv package.
+#'
+#' @param datasets Nonempty list of data frames with positive finite `time`
+#'   and binary `status` (1 for an event, 0 for right censoring).
+#' @inheritParams RoBSA
+#' @param prior_mu Prior on the meta-analytic mean.
+#' @param prior_tau Prior with nonnegative support on the between-study SD.
+#' @param ... Sampling settings passed to [BayesTools::bt_fit()].
+#'
+#' @details
+#' Pooling uses the unconstrained flexsurv scales. These are log rate for
+#' exponential and gamma, log scale for Weibull and log-logistic, mean log
+#' time for log-normal, and log shape or log SD for the auxiliary parameter.
+#' The posterior mean of the pooled log rate is negated for the AFT
+#' intercept. The predictive SD is the square root of the posterior variance
+#' of the pooled mean plus the squared posterior mean of heterogeneity.
+#'
+#' @returns A list with `intercept` and `aux` lists indexed by family.
+#'   Intercept priors are normal. Auxiliary priors are log-normal, with
+#'   no entry for the exponential family.
+#' @seealso [calibrate_quartiles()], [extract_flexsurv()]
 calibrate_meta_analytic <- function(datasets,distributions=.families,
                                     prior_mu=prior("cauchy",list(0,100)),
                                     prior_tau=prior("cauchy",list(0,10),list(0,Inf)),...) {

@@ -133,6 +133,46 @@
 
 # A character condition names a tested term, or one family prefixed by
 # 'family:'. The occurrence model column refers to rows in x$rows.
+#' Extract joint posterior draws and model-averaged estimates
+#'
+#' Use `survival_samples()` to select aligned rows of the weighted ensemble.
+#' Each row supplies the predictor coefficients and the auxiliary parameter
+#' from the same model and draw. Use `coef()` for model-averaged posterior
+#' means and `as.data.frame()` for full-precision tables.
+#'
+#' @param x A [RoBSA()] fit, or a [summary.RoBSA()] result for conversion.
+#'   Sample extraction requires `save = "all"`.
+#' @param event Optional formula term label to condition on its alternative,
+#'   or a family name prefixed with `"family:"`, e.g. `"family:weibull-aft"`.
+#' @param n Optional positive integer. By default keep all selected draws
+#'   with their posterior weights. Supply `n` to resample that many joint
+#'   rows with replacement and return equal weights.
+#' @param seed Optional nonnegative integer for resampling. Requires `n`.
+#' @param object A [RoBSA()] fit.
+#' @param row.names Optional row names for the resulting data frame.
+#' @param optional,stringsAsFactors Standard conversion arguments. Columns
+#'   retain their table names and character labels.
+#' @param ... Reserved. Additional arguments are rejected.
+#'
+#' @details
+#' A term absent from a model contributes zero. The exponential auxiliary
+#' is undefined. Use [BayesTools::bt_sample_masks()] to distinguish fixed
+#' and undefined entries. Compact fits retain coefficient means and summary
+#' tables at the default probabilities.
+#'
+#' @returns `survival_samples()` returns a `bt_samples` object. Use
+#'   `as.matrix()` for values and `info <- BayesTools::bt_sample_info(draws)`
+#'   for model, chain, iteration and log weight. For draws from fit `x`,
+#'   `x$rows[info$model]` gives the original model numbers.
+#'
+#'   `coef()` returns a named numeric vector of predictor means, including
+#'   factor level contributions. The vector is empty for an intercept-only
+#'   model. Intercepts and auxiliaries are available by family through
+#'   `summary(object, parameters = TRUE)`.
+#'
+#'   `as.data.frame()` returns a model overview for a fit or stacks the
+#'   tables of a summary, with `component` and `parameter` first.
+#' @seealso [predict.RoBSA()], [summary.RoBSA()]
 survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
   .require_fit(x,"samples")
   .check_evidence(x)

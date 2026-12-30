@@ -1,5 +1,35 @@
 # Goodness of Monte Carlo sampling is assessed on actual free coordinates,
 # excluding each declared point law. Structural constants need no MCMC.
+#' Control adaptive sampling and final convergence checks
+#'
+#' Use `set_autofit_control()` to limit retries and sampling extensions.
+#' Use `set_convergence_checks()` to assess the final draws separately.
+#' Both apply to free coordinates. Set an individual diagnostic bound to
+#' `NULL` to omit it.
+#'
+#' @name RoBSA_control
+#' @param max_Rhat Maximum R-hat. This diagnostic is unavailable for one chain.
+#' @param min_ESS Minimum effective sample size.
+#' @param max_error Maximum Monte Carlo standard error.
+#' @param max_SD_error Maximum ratio of Monte Carlo error to posterior SD.
+#' @param check_indicators Logical compatibility flag with no effect on
+#'   the checks. RoBSA assesses the free parameters within each model.
+#' @param remove_failed If `TRUE`, assign failed models zero effective
+#'   prior probability and renormalize over the remaining models. This
+#'   changes the model space and includes failures of the final diagnostics.
+#'   By default a diagnostic violation warns and the model remains eligible.
+#' @param balance_probability Logical compatibility flag. RoBSA reports the
+#'   original and effective model probabilities separately and does not
+#'   rebalance groups of hypotheses.
+#' @param max_time Per-model limit checked between attempts and extensions.
+#'   Supply `NULL` or a list containing nonnegative `time` and a `unit` of
+#'   `"secs"`, `"mins"`, `"hours"`, `"days"`, `"weeks"` or `"years"`.
+#' @param sample_extend Positive number of additional draws per chain per
+#'   extension or `"auto"` for a size based on the diagnostics.
+#' @param restarts Maximum number of retries after backend errors.
+#' @param max_extend Maximum number of extensions per model.
+#' @returns Each constructor returns a named list of settings.
+#' @seealso [RoBSA()], [update.RoBSA()], [diagnostics()]
 set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL,
                                    max_SD_error=NULL, check_indicators=FALSE,
                                    remove_failed=FALSE, balance_probability=TRUE) {
@@ -9,6 +39,7 @@ set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL,
          balance_probability=.flag(balance_probability,"balance_probability")))
 }
 
+#' @rdname RoBSA_control
 set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_SD_error=NULL,
                                 max_time=list(time=60,unit="mins"), sample_extend=1000,
                                 restarts=10, max_extend=10, check_indicators=FALSE) {
