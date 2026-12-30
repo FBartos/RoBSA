@@ -36,20 +36,29 @@ RoBSA(
 }
 \arguments{
 \item{formula}{Two-sided formula with a \code{\link[survival:Surv]{survival::Surv()}} response,
-an intercept, named predictors and optional interactions. Use exact
+an intercept, named predictors and optional interactions. Offsets
+are unsupported. Use exact
 events, right or left censoring, or intervals. Supply finite endpoints
 and strictly increasing intervals. Zero is allowed for a right censor
 or interval start. Counting process and multistate responses are
-unsupported. The term labels \code{intercept} and \code{aux} are reserved.}
+unsupported. The term labels \code{intercept} and \code{aux} are reserved.
+Create transformed variables as columns before fitting. Inline calls
+can prevent prediction, and a multi-column numeric term such as
+\code{poly(x, 2)} can prevent default summaries and compact storage.}
 
-\item{data}{Nonempty data frame with one complete observation per row.}
+\item{data}{Nonempty data frame with one complete observation per row.
+Use finite numeric predictors or categorical predictors (factor,
+character or logical). Set factor levels explicitly to control their
+order. The first level is the reference under treatment coding.}
 
 \item{priors}{Named list indexed by formula term. A single \code{\link[=prior]{prior()}} or
 \code{\link[=prior_factor]{prior_factor()}} specifies the alternative. For a tested term, supply
 \code{list(null = ..., alt = ...)} to specify both hypotheses. Entries named
 \code{intercept} and \code{aux} are lists indexed by family and take precedence over
 the corresponding defaults. Use priors on the fitted coefficient scale
-without separate multipliers.}
+without separate multipliers. With a single alternative for a tested
+term, the corresponding default supplies the null. Give a pair only
+for a tested term.}
 
 \item{test_predictors}{Character vector of distinct formula term labels
 to test. \code{NULL} or \code{TRUE} tests all terms. \code{FALSE} or \code{""} tests none.
@@ -68,7 +77,8 @@ be positive. Equal weights are the default. Zero disables a family.}
 for terms containing only continuous predictors.}
 
 \item{prior_factor_null, prior_factor_alt}{Default null and alternative
-priors for terms involving factors. See the factor coding rules below.}
+priors for terms involving factors. See the factor coding rules in
+\code{\link[=RoBSA]{RoBSA()}}.}
 
 \item{prior_intercept}{Family-specific list of scalar priors for log time
 scale (mean log time for the log-normal family).}
@@ -87,7 +97,8 @@ The exponential family has no auxiliary parameter.}
 
 \item{thin}{Iterations per draw. Each chain uses \code{sample * thin} sampling
 iterations before extensions, \code{burnin * thin} burn-in iterations and,
-where applicable, \code{adapt * thin} adaptation iterations.}
+where applicable, \code{adapt * thin} adaptation iterations. Use integer
+counts, with positive \code{thin} and nonnegative \code{burnin} and \code{adapt}.}
 
 \item{parallel}{If \code{TRUE}, fit multiple sampled models on a PSOCK worker
 pool or parallelize chains for a single sampled model. Set the budget
@@ -113,7 +124,9 @@ bridge estimation. Prediction also uses this seed when resampling.}
 visible. Model workers run silently.}
 
 \item{rescale_data}{Center continuous predictors and divide by their
-sample SD before fitting. Predictions reuse the fitted transformation.}
+sample SD before forming interactions. This requires positive finite
+SDs. Priors and reported coefficients refer to the resulting design.
+Predictions reuse the fitted transformation.}
 
 \item{...}{Optional logical \code{is_JASP} to use available JASP progress
 callbacks outside the model worker pool.}
@@ -121,11 +134,21 @@ callbacks outside the model worker pool.}
 \item{only_priors}{Return the model specification without fitting.}
 }
 \value{
-A locked \code{RoBSA} record. Its \code{table} reports model probabilities,
-log marginal likelihoods and status (\code{exact}, \code{sampled}, \code{failed} or
-\code{excluded}). Inspect \code{issue} for the stage and reason for failure before
-excluding a model. With \code{only_priors = TRUE} the result is a list with
-the design, outcomes, grid, priors and model declarations.
+A locked \code{RoBSA} environment. Its \code{table} has one row per model.
+The columns from \code{\link[=check_setup]{check_setup()}} identify the model, family, specified
+prior probability and alternatives. \code{status} is \code{exact}, \code{sampled},
+\code{failed} or \code{excluded}. \code{logml} is the log marginal likelihood and
+\code{mcse_logml} its Monte Carlo standard error (zero for exact models).
+Inspect \code{issue} for the stage and reason for failure before excluding
+a model. \code{effective_prior} is the probability after any failure removal.
+\code{post_prob} is the posterior probability, zero for zero effective prior
+and unavailable for positive weights if averaging fails.
+
+The fit also stores \code{controls}, \code{warnings}, \code{diagnostics}, \code{inference}
+and the model indices \code{rows} with positive effective prior. Full fits
+keep the \code{plan}, individual \code{components} and, when averaging succeeds,
+the joint \code{population}. With \code{only_priors = TRUE} the result is a list
+with the design, outcomes, grid, priors and model declarations.
 }
 \description{
 Fit an ensemble of accelerated failure time (AFT) models to the same
@@ -134,17 +157,31 @@ with inclusion Bayes factors. Average estimates and predictions using
 posterior model probabilities.
 }
 \details{
+A one-unit increase in the linear predictor multiplies each conditional
+survival time quantile by \code{exp(1)} at fixed family and auxiliary value.
+For example, without interactions, exponentiating a treatment coefficient
+gives the ratio of survival time quantiles to the reference group.
+The intercept is the log scale at zero values of the design columns
+other than the intercept. With centered factor coding this corresponds
+to averaging over levels on the linear predictor scale.
+
 Each tested term doubles the number of models per family. The grid warns
 above 50 models and rejects more than 100,000. Families vary fastest,
 then tested terms in formula order. The prior weight of a model is the
 family weight times the selected prior weight of every predictor term,
 including compulsory terms. Inclusion refers to the declared alternative.
-A nonzero point null still counts as a null.
+A nonzero point null still counts as a null. Intercept and auxiliary
+prior weights do not enter the model weights. Posterior probabilities
+are proportional to effective prior probabilities times marginal
+likelihoods. For inclusion odds and Bayes factors see \code{\link[=summary.RoBSA]{summary.RoBSA()}}.
 
 RoBSA compiles the design and priors for each model with BayesTools.
 When all parameters are fixed, the observed log likelihood gives the
 log marginal likelihood directly. Otherwise RoBSA samples with JAGS and
 uses an independent JAGS likelihood replay for bridge sampling.
+Exact events contribute a density in the observed time units.
+Censored observations contribute the probability of the corresponding
+time range. The response and design retain the input row order.
 }
 \section{Factor coding}{
 

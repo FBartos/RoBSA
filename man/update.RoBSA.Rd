@@ -37,8 +37,11 @@
 \item{object}{A \code{\link[=RoBSA]{RoBSA()}} fit saved with \code{save = "all"}.}
 
 \item{refit_failed}{Retry failed models with positive weight. When
-reassessing a retained chain, reuse it if the new criteria accept it
-and sampling settings were left unchanged.}
+reassessing a retained chain that failed convergence checks, reuse it
+if the new criteria accept it and sampling settings were left unchanged.
+Retries also apply when appending or reweighting models. Use \code{FALSE}
+to reassess without retrying failures. Models enabled for the first
+time still need fitting.}
 
 \item{formula}{Optional two-sided formula for the added models. Use the
 same response and compatible predictor scaling, factor coding and
@@ -48,10 +51,12 @@ An omitted term contributes zero to a nested model.}
 \item{priors}{Term and family priors for added models as in \code{\link[=RoBSA]{RoBSA()}}.
 If omitted, reuse the most recent alternative and last declared null
 for each term, and the stored family priors. A missing null uses the
-corresponding default.}
+corresponding default. Supplying a list, even a partial one, uses
+defaults for unspecified entries instead of copying term-specific
+and family-specific declarations from \code{object$plan}.}
 
 \item{test_predictors}{Terms to test in added models. The default \code{""}
-tests none. Give term labels to test a subset or \code{TRUE} or \code{NULL} to
+tests none, as does \code{FALSE}. Give labels to test a subset or \code{TRUE} or \code{NULL} to
 test all terms in the added formula.}
 
 \item{distribution}{One or more distinct family names as in \code{\link[=RoBSA]{RoBSA()}}.
@@ -64,7 +69,10 @@ terms. Otherwise replace the complete vector of model weights in model
 order, or name it by every ID in \code{object$plan$grid$id}. Repeated
 configurations acquire suffixes \verb{#1}, \verb{#2}, etc. Use finite nonnegative
 weights with at least one positive entry. A zero disables a family on
-addition or a single model on reweighting.}
+addition or a single model on reweighting. The added weights enter
+the same normalization as the existing unnormalized model weights.
+Reweighting replaces those weights directly, without any further
+multiplication by prior weights.}
 
 \item{prior_beta_null, prior_beta_alt}{Explicit replacements for the
 inherited continuous predictor defaults in added models.}
@@ -92,11 +100,19 @@ callbacks outside the model worker pool.}
 }
 \value{
 A new \code{RoBSA} record with updated probabilities and summaries.
+Its stored call is the original \code{\link[=RoBSA]{RoBSA()}} call.
 }
 \description{
 Add models, replace model weights, retry failed components or reassess
 retained chains under different diagnostic limits. Successful fits keep
 their original draws.
+}
+\details{
+Changing the final checks reassesses retained sampled models and
+chains that failed those checks. Disabling a successful model preserves
+its fit for reuse. The table marks it \code{excluded} while its weight is
+zero. Terms absent from some models count as tested in the combined
+ensemble. Use \code{\link[=check_RoBSA]{check_RoBSA()}} to inspect recorded warnings.
 }
 \seealso{
 \code{\link[=check_RoBSA]{check_RoBSA()}}, \code{\link[=summary.RoBSA]{summary.RoBSA()}}, \code{\link[=check_setup]{check_setup()}}

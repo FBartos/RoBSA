@@ -63,15 +63,20 @@
 #'
 #' Check the formula, data, priors and fitting settings without sampling.
 #' By default the printed overview gives model counts and prior probabilities
-#' by family and by tested term.
+#' by family and by tested term. Counts include zero-weight models.
+#' For each tested term the count and probability refer to its alternative.
+#' Use `models = TRUE` to inspect prior labels before fitting. Avoid predictor
+#' names `Model`, `Distribution`, `Intercept`, `Auxiliary` and `prior_prob`
+#' in this display because they clash with its column labels.
 #'
 #' @inheritParams RoBSA
 #' @param models If `TRUE`, show each model's family, priors and probability.
 #' @param silent Suppress the printed overview. Validation still runs.
 #' @param ... Optional logical `is_JASP` flag, validated only.
-#' @returns Invisibly, a data frame of model numbers, families, prior
-#'   probabilities and inclusion flags, or the list of compiled model
-#'   declarations if `models = TRUE`.
+#' @returns Invisibly, a data frame with `model`, `family`, `prior_prob`
+#'   and a logical `include:<term>` column for each predictor term.
+#'   With `models = TRUE` the result is a list of compiled `bt_model`
+#'   declarations in the same order.
 #' @seealso [RoBSA()], [get_default_prior_aux()]
 #' @examples
 #' d <- data.frame(time = c(1, 2, 3, 4), observed = c(1, 0, 1, 1))
@@ -126,18 +131,27 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' posterior model probabilities.
 #'
 #' @param formula Two-sided formula with a [survival::Surv()] response,
-#'   an intercept, named predictors and optional interactions. Use exact
+#'   an intercept, named predictors and optional interactions. Offsets
+#'   are unsupported. Use exact
 #'   events, right or left censoring, or intervals. Supply finite endpoints
 #'   and strictly increasing intervals. Zero is allowed for a right censor
 #'   or interval start. Counting process and multistate responses are
 #'   unsupported. The term labels `intercept` and `aux` are reserved.
+#'   Create transformed variables as columns before fitting. Inline calls
+#'   can prevent prediction, and a multi-column numeric term such as
+#'   `poly(x, 2)` can prevent default summaries and compact storage.
 #' @param data Nonempty data frame with one complete observation per row.
+#'   Use finite numeric predictors or categorical predictors (factor,
+#'   character or logical). Set factor levels explicitly to control their
+#'   order. The first level is the reference under treatment coding.
 #' @param priors Named list indexed by formula term. A single [prior()] or
 #'   [prior_factor()] specifies the alternative. For a tested term, supply
 #'   `list(null = ..., alt = ...)` to specify both hypotheses. Entries named
 #'   `intercept` and `aux` are lists indexed by family and take precedence over
 #'   the corresponding defaults. Use priors on the fitted coefficient scale
-#'   without separate multipliers.
+#'   without separate multipliers. With a single alternative for a tested
+#'   term, the corresponding default supplies the null. Give a pair only
+#'   for a tested term.
 #' @param test_predictors Character vector of distinct formula term labels
 #'   to test. `NULL` or `TRUE` tests all terms. `FALSE` or `""` tests none.
 #'   Untested terms use their alternative in every model. Use the labels
@@ -151,7 +165,8 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' @param prior_beta_null,prior_beta_alt Default null and alternative priors
 #'   for terms containing only continuous predictors.
 #' @param prior_factor_null,prior_factor_alt Default null and alternative
-#'   priors for terms involving factors. See the factor coding rules below.
+#'   priors for terms involving factors. See the factor coding rules in
+#'   [RoBSA()].
 #' @param prior_intercept Family-specific list of scalar priors for log time
 #'   scale (mean log time for the log-normal family).
 #' @param prior_aux Family-specific list of scalar priors with positive
@@ -163,7 +178,8 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' @param adapt Adaptation length per chain, in draws at the chosen thinning.
 #' @param thin Iterations per draw. Each chain uses `sample * thin` sampling
 #'   iterations before extensions, `burnin * thin` burn-in iterations and,
-#'   where applicable, `adapt * thin` adaptation iterations.
+#'   where applicable, `adapt * thin` adaptation iterations. Use integer
+#'   counts, with positive `thin` and nonnegative `burnin` and `adapt`.
 #' @param parallel If `TRUE`, fit multiple sampled models on a PSOCK worker
 #'   pool or parallelize chains for a single sampled model. Set the budget
 #'   with `RoBSA.options(max_cores = 2L)`. See [RoBSA.options()].
@@ -181,23 +197,39 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' @param silent Suppress progress messages. Diagnostic warnings remain
 #'   visible. Model workers run silently.
 #' @param rescale_data Center continuous predictors and divide by their
-#'   sample SD before fitting. Predictions reuse the fitted transformation.
+#'   sample SD before forming interactions. This requires positive finite
+#'   SDs. Priors and reported coefficients refer to the resulting design.
+#'   Predictions reuse the fitted transformation.
 #' @param ... Optional logical `is_JASP` to use available JASP progress
 #'   callbacks outside the model worker pool.
 #' @param only_priors Return the model specification without fitting.
 #'
 #' @details
+#' A one-unit increase in the linear predictor multiplies each conditional
+#' survival time quantile by `exp(1)` at fixed family and auxiliary value.
+#' For example, without interactions, exponentiating a treatment coefficient
+#' gives the ratio of survival time quantiles to the reference group.
+#' The intercept is the log scale at zero values of the design columns
+#' other than the intercept. With centered factor coding this corresponds
+#' to averaging over levels on the linear predictor scale.
+#'
 #' Each tested term doubles the number of models per family. The grid warns
 #' above 50 models and rejects more than 100,000. Families vary fastest,
 #' then tested terms in formula order. The prior weight of a model is the
 #' family weight times the selected prior weight of every predictor term,
 #' including compulsory terms. Inclusion refers to the declared alternative.
-#' A nonzero point null still counts as a null.
+#' A nonzero point null still counts as a null. Intercept and auxiliary
+#' prior weights do not enter the model weights. Posterior probabilities
+#' are proportional to effective prior probabilities times marginal
+#' likelihoods. For inclusion odds and Bayes factors see [summary.RoBSA()].
 #'
 #' RoBSA compiles the design and priors for each model with BayesTools.
 #' When all parameters are fixed, the observed log likelihood gives the
 #' log marginal likelihood directly. Otherwise RoBSA samples with JAGS and
 #' uses an independent JAGS likelihood replay for bridge sampling.
+#' Exact events contribute a density in the observed time units.
+#' Censored observations contribute the probability of the corresponding
+#' time range. The response and design retain the input row order.
 #'
 #' @section Factor coding:
 #' A main effect sets its factor's coding. Without a main effect, an
@@ -215,11 +247,21 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' bases, use a scalar law without a contrast. Incompatible templates raise
 #' a contrast error.
 #'
-#' @returns A locked `RoBSA` record. Its `table` reports model probabilities,
-#'   log marginal likelihoods and status (`exact`, `sampled`, `failed` or
-#'   `excluded`). Inspect `issue` for the stage and reason for failure before
-#'   excluding a model. With `only_priors = TRUE` the result is a list with
-#'   the design, outcomes, grid, priors and model declarations.
+#' @returns A locked `RoBSA` environment. Its `table` has one row per model.
+#'   The columns from [check_setup()] identify the model, family, specified
+#'   prior probability and alternatives. `status` is `exact`, `sampled`,
+#'   `failed` or `excluded`. `logml` is the log marginal likelihood and
+#'   `mcse_logml` its Monte Carlo standard error (zero for exact models).
+#'   Inspect `issue` for the stage and reason for failure before excluding
+#'   a model. `effective_prior` is the probability after any failure removal.
+#'   `post_prob` is the posterior probability, zero for zero effective prior
+#'   and unavailable for positive weights if averaging fails.
+#'
+#'   The fit also stores `controls`, `warnings`, `diagnostics`, `inference`
+#'   and the model indices `rows` with positive effective prior. Full fits
+#'   keep the `plan`, individual `components` and, when averaging succeeds,
+#'   the joint `population`. With `only_priors = TRUE` the result is a list
+#'   with the design, outcomes, grid, priors and model declarations.
 #' @section Conditions:
 #' Incompatible fits require refitting (`RoBSA_refit_required`).
 #' Missing evidence raises `RoBSA_evidence_error` and operations requiring
@@ -295,8 +337,11 @@ RoBSA <- function(formula, data, priors=NULL, test_predictors=NULL,
 #'
 #' @param object A [RoBSA()] fit saved with `save = "all"`.
 #' @param refit_failed Retry failed models with positive weight. When
-#'   reassessing a retained chain, reuse it if the new criteria accept it
-#'   and sampling settings were left unchanged.
+#'   reassessing a retained chain that failed convergence checks, reuse it
+#'   if the new criteria accept it and sampling settings were left unchanged.
+#'   Retries also apply when appending or reweighting models. Use `FALSE`
+#'   to reassess without retrying failures. Models enabled for the first
+#'   time still need fitting.
 #' @param distribution One or more distinct family names as in [RoBSA()].
 #'   Supply this argument to append models, including additional models
 #'   from a family already fitted.
@@ -307,9 +352,11 @@ RoBSA <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' @param priors Term and family priors for added models as in [RoBSA()].
 #'   If omitted, reuse the most recent alternative and last declared null
 #'   for each term, and the stored family priors. A missing null uses the
-#'   corresponding default.
+#'   corresponding default. Supplying a list, even a partial one, uses
+#'   defaults for unspecified entries instead of copying term-specific
+#'   and family-specific declarations from `object$plan`.
 #' @param test_predictors Terms to test in added models. The default `""`
-#'   tests none. Give term labels to test a subset or `TRUE` or `NULL` to
+#'   tests none, as does `FALSE`. Give labels to test a subset or `TRUE` or `NULL` to
 #'   test all terms in the added formula.
 #' @param model_weights With `distribution`, give one weight per added family
 #'   (default one), multiplied by the chosen prior weights of all predictor
@@ -317,7 +364,10 @@ RoBSA <- function(formula, data, priors=NULL, test_predictors=NULL,
 #'   order, or name it by every ID in `object$plan$grid$id`. Repeated
 #'   configurations acquire suffixes `#1`, `#2`, etc. Use finite nonnegative
 #'   weights with at least one positive entry. A zero disables a family on
-#'   addition or a single model on reweighting.
+#'   addition or a single model on reweighting. The added weights enter
+#'   the same normalization as the existing unnormalized model weights.
+#'   Reweighting replaces those weights directly, without any further
+#'   multiplication by prior weights.
 #' @param prior_beta_null,prior_beta_alt Explicit replacements for the
 #'   inherited continuous predictor defaults in added models.
 #' @param prior_factor_null,prior_factor_alt Explicit replacements for the
@@ -335,7 +385,15 @@ RoBSA <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' @param save,silent Storage and progress settings as in [RoBSA()].
 #'   `NULL` retains the fit's settings.
 #' @inheritParams RoBSA
+#' @details
+#' Changing the final checks reassesses retained sampled models and
+#' chains that failed those checks. Disabling a successful model preserves
+#' its fit for reuse. The table marks it `excluded` while its weight is
+#' zero. Terms absent from some models count as tested in the combined
+#' ensemble. Use [check_RoBSA()] to inspect recorded warnings.
+#'
 #' @returns A new `RoBSA` record with updated probabilities and summaries.
+#'   Its stored call is the original [RoBSA()] call.
 #' @seealso [check_RoBSA()], [summary.RoBSA()], [check_setup()]
 update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
                          test_predictors="", distribution=NULL, model_weights=NULL,

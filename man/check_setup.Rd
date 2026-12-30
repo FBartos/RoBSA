@@ -36,20 +36,29 @@ check_setup(
 }
 \arguments{
 \item{formula}{Two-sided formula with a \code{\link[survival:Surv]{survival::Surv()}} response,
-an intercept, named predictors and optional interactions. Use exact
+an intercept, named predictors and optional interactions. Offsets
+are unsupported. Use exact
 events, right or left censoring, or intervals. Supply finite endpoints
 and strictly increasing intervals. Zero is allowed for a right censor
 or interval start. Counting process and multistate responses are
-unsupported. The term labels \code{intercept} and \code{aux} are reserved.}
+unsupported. The term labels \code{intercept} and \code{aux} are reserved.
+Create transformed variables as columns before fitting. Inline calls
+can prevent prediction, and a multi-column numeric term such as
+\code{poly(x, 2)} can prevent default summaries and compact storage.}
 
-\item{data}{Nonempty data frame with one complete observation per row.}
+\item{data}{Nonempty data frame with one complete observation per row.
+Use finite numeric predictors or categorical predictors (factor,
+character or logical). Set factor levels explicitly to control their
+order. The first level is the reference under treatment coding.}
 
 \item{priors}{Named list indexed by formula term. A single \code{\link[=prior]{prior()}} or
 \code{\link[=prior_factor]{prior_factor()}} specifies the alternative. For a tested term, supply
 \code{list(null = ..., alt = ...)} to specify both hypotheses. Entries named
 \code{intercept} and \code{aux} are lists indexed by family and take precedence over
 the corresponding defaults. Use priors on the fitted coefficient scale
-without separate multipliers.}
+without separate multipliers. With a single alternative for a tested
+term, the corresponding default supplies the null. Give a pair only
+for a tested term.}
 
 \item{test_predictors}{Character vector of distinct formula term labels
 to test. \code{NULL} or \code{TRUE} tests all terms. \code{FALSE} or \code{""} tests none.
@@ -68,7 +77,8 @@ be positive. Equal weights are the default. Zero disables a family.}
 for terms containing only continuous predictors.}
 
 \item{prior_factor_null, prior_factor_alt}{Default null and alternative
-priors for terms involving factors. See the factor coding rules below.}
+priors for terms involving factors. See the factor coding rules in
+\code{\link[=RoBSA]{RoBSA()}}.}
 
 \item{prior_intercept}{Family-specific list of scalar priors for log time
 scale (mean log time for the log-normal family).}
@@ -87,7 +97,8 @@ The exponential family has no auxiliary parameter.}
 
 \item{thin}{Iterations per draw. Each chain uses \code{sample * thin} sampling
 iterations before extensions, \code{burnin * thin} burn-in iterations and,
-where applicable, \code{adapt * thin} adaptation iterations.}
+where applicable, \code{adapt * thin} adaptation iterations. Use integer
+counts, with positive \code{thin} and nonnegative \code{burnin} and \code{adapt}.}
 
 \item{parallel}{If \code{TRUE}, fit multiple sampled models on a PSOCK worker
 pool or parallelize chains for a single sampled model. Set the budget
@@ -112,21 +123,28 @@ bridge estimation. Prediction also uses this seed when resampling.}
 \item{silent}{Suppress the printed overview. Validation still runs.}
 
 \item{rescale_data}{Center continuous predictors and divide by their
-sample SD before fitting. Predictions reuse the fitted transformation.}
+sample SD before forming interactions. This requires positive finite
+SDs. Priors and reported coefficients refer to the resulting design.
+Predictions reuse the fitted transformation.}
 
 \item{models}{If \code{TRUE}, show each model's family, priors and probability.}
 
 \item{...}{Optional logical \code{is_JASP} flag, validated only.}
 }
 \value{
-Invisibly, a data frame of model numbers, families, prior
-probabilities and inclusion flags, or the list of compiled model
-declarations if \code{models = TRUE}.
+Invisibly, a data frame with \code{model}, \code{family}, \code{prior_prob}
+and a logical \verb{include:<term>} column for each predictor term.
+With \code{models = TRUE} the result is a list of compiled \code{bt_model}
+declarations in the same order.
 }
 \description{
 Check the formula, data, priors and fitting settings without sampling.
 By default the printed overview gives model counts and prior probabilities
-by family and by tested term.
+by family and by tested term. Counts include zero-weight models.
+For each tested term the count and probability refer to its alternative.
+Use \code{models = TRUE} to inspect prior labels before fitting. Avoid predictor
+names \code{Model}, \code{Distribution}, \code{Intercept}, \code{Auxiliary} and \code{prior_prob}
+in this display because they clash with its column labels.
 }
 \examples{
 d <- data.frame(time = c(1, 2, 3, 4), observed = c(1, 0, 1, 1))
