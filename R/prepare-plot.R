@@ -19,7 +19,16 @@
   } else if (parameter %in% design$ids) {
     term <- design$terms[match(parameter, design$ids)]
     basis <- matrix(1, 1L, 1L, dimnames = list(.coefficient_label(parameter), parameter))
-  } else .fail("Select a declared coefficient, term, intercept or auxiliary.")
+  } else {
+    # One level of a factor term, as summary() prints it: g[B]
+    blocks <- lapply(stats::setNames(nm = unique(design$terms)), function(term) .term_basis(design, term))
+    term <- names(blocks)[vapply(blocks, function(block) parameter %in% rownames(block), NA)]
+    if (length(term) != 1L) {
+      .fail(paste0("Unknown parameter '", parameter, "'. Use a term or a coefficient that summary() prints, 'intercept' or 'aux'."))
+    }
+    basis <- blocks[[term]][parameter, , drop = FALSE]
+    if (!any(basis != 0)) .fail(paste0("'", parameter, "' is the reference level and is fixed at zero."))
+  }
   list(basis = basis, event = term, per_family = term == "intercept")
 }
 
@@ -206,7 +215,7 @@
                         cex = .5 + 1.5 * sqrt(data$probability)))
     ), id = paste0("RoBSA:models:", labels[k]), title = title, legend = list(show = FALSE),
     axes = list(x = list(title = labels[k]),
-                y = list(title = "Model", limits = c(.5, size + 1.5), ticks = data$y,
+                y = list(title = "Model", limits = c(.5, size + 1.5), categorical = TRUE, ticks = data$y,
                          labels = c(as.character(data$model[seq_len(size)]), "Average"))))
   }))
   specs <- unlist(specs, recursive = FALSE)
@@ -214,7 +223,9 @@
 }
 
 .diagnostic_panels <- function(x, parameter, type, show_models, lags, title) {
-  ids <- colnames(.resolve_plot(x, parameter)$basis)
+  basis <- .resolve_plot(x, parameter)$basis
+  # one level of a factor needs only the coefficients that it consists of
+  ids <- colnames(basis)[colSums(basis != 0) > 0]
   models <- if (is.null(show_models)) seq_len(nrow(x$table)) else show_models
   if (!is.numeric(models) || !length(models) || anyDuplicated(models) ||
       !all(models %in% seq_along(x$components))) .fail("Select valid model indices.")

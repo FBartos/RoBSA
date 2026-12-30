@@ -116,9 +116,18 @@
 
   # The compact contract retains precomputed summaries and diagnostics,
   # with neither model chains nor bridge arrays held via closures.
-  retained <- if (!is.null(inference)) list(
-    estimates=.term_estimates(fit,FALSE), conditional=.term_estimates(fit,TRUE),
-    family=.family_estimates(fit), individual=.model_estimates(fit))
+  retained <- if (!is.null(inference)) {
+    est <- .term_estimates(fit, FALSE)
+    cond <- .term_estimates(fit, TRUE)
+    list(
+      estimates = est,
+      estimates_axes = if (!is.null(est)) .robsa_estimates_axes(plan$design, as.character(est$parameter)) else NULL,
+      conditional = cond,
+      conditional_axes = if (!is.null(cond)) .robsa_estimates_axes(plan$design, as.character(cond$parameter)) else NULL,
+      family = .family_estimates(fit),
+      individual = .model_estimates(fit)
+    )
+  }
   BayesTools::bt_record("RoBSA", c(details,list(retained=retained,capabilities=character())))
 }
 

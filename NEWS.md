@@ -6,6 +6,7 @@
 - prepare survival, model and diagnostic plots for rendering in another session
 - draw plots in the shared BayesTools style, with factor terms shown by level
 - `summary()` and `predict()` tables use `Mean`, `SD`, `Median` and `CI_` columns, and `as.data.frame()` stacks the summary tables
+- tables print Bayes factors with digits that suit their size, and those below one as `1/x`
 - report fit and evidence failures separately from excluded and constant models
 
 ## version 1.2.0

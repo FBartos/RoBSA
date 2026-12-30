@@ -184,3 +184,13 @@ test_that("prior curves are the declared densities weighted by prior model proba
   x <- curve(panel,"prior")
   expect_equal(x$y,dnorm(x$x,0,.5*sqrt(2/3)),tolerance=1e-8)
 })
+
+test_that("a plot shows one printed level of a factor", {
+  fit <- .toy_fit()
+  term <- prepare_survival_plot(fit, "posterior", "g")
+  level <- prepare_survival_plot(fit, "posterior", "g[B]")
+  curve <- function(panel) Filter(function(layer) layer$type == "line" && layer$group == "g[B]", panel$layers)[[1L]]$data
+  expect_equal(curve(level), curve(term))
+  expect_error(prepare_survival_plot(fit, "posterior", "g[A]"), "reference level", class = "RoBSA_input_error")
+  expect_error(prepare_survival_plot(fit, "posterior", "g[C]"), "summary() prints", fixed = TRUE, class = "RoBSA_input_error")
+})

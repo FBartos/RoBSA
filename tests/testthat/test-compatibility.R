@@ -160,12 +160,12 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
   # Summary abbreviations, parameters = TRUE, short_name, remove_spike_0, aliases.
   s <- summary(f, type = "e", conditional = TRUE, parameters = TRUE)
   expect_true(all(c("components_distributions", "components", "estimates",
-                    "estimates_conditional", "estimates_intercept", "estimates_aux") %in% names(s)))
+                    "estimates_conditional", "estimates_intercept", "estimates_aux") %in% names(s$tables)))
   expect_equal(nrow(s$estimates_intercept), 1L)
   expect_equal(nrow(s$estimates_aux), 0L)
   expect_equal(as.data.frame(summary(f, type = "m"))[names(f$table)[-1L]], f$table[-1L])
   m_short <- summary(f, type = "m", parameters = TRUE, short_name = TRUE, remove_spike_0 = TRUE)$models
-  expect_true(all(c("Intercept", "Auxiliary", "prior:x") %in% names(m_short)))
+  expect_true(all(c("Intercept", "Auxiliary", "prior:x") %in% colnames(m_short)))
   expect_identical(m_short[["prior:x"]][1L], "None")
 
   # update.RoBSA explicit prior defaults & positional controls.
@@ -212,6 +212,12 @@ test_that("restored exports, controls, summary, check_RoBSA, check_setup, plots 
   on.exit(options(old_scipen), add = TRUE)
   expect_s3_class(plot_survival(fit, plot_type = "data", samples = NULL), "bt_plot_spec")
   pm <- plot_models(f, "x", plot_type = "data")
+  # The rows keep the numbers of the models instead of their positions
+  expect_true(pm$axes$y$categorical)
+  expect_identical(utils::tail(pm$axes$y$labels, 1L), "Average")
+  expect_equal(pm$axes$y$ticks, pm$layers[[2L]]$data$y)
+  zoomed <- BayesTools::bt_resolve_layout(pm, ylim = c(1, 2))
+  expect_identical(zoomed$axes$y$labels, pm$axes$y$labels[pm$axes$y$ticks <= 2])
   expect_true(all(is.finite(pm$layers[[1L]]$data$x) & is.finite(pm$layers[[1L]]$data$xend)))
 
   # predict attributes across all 4 (averaged, summarize) routes.

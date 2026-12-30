@@ -2,27 +2,16 @@
 .coefficient_label <- function(id) BayesTools::bt_term_label(sub("^mu_", "", id))
 
 # Rows map the coefficients of a term to its displayed quantities: one row per
-# cell of a term with factors, and the coefficient itself otherwise.
+# cell of a term with factors using canonical predictor-attached naming via
+# BayesTools::bt_term_cells(), and the coefficient itself otherwise.
 .term_basis <- function(design, term) {
   ids <- design$ids[design$terms == term]
   used <- design$variables[design$columns[match(term, design$terms), ] > 0]
   if (!any(used %in% names(design$levels))) {
     return(matrix(1, 1L, 1L, dimnames = list(term, ids)))
   }
-  grid <- BayesTools::bt_grid(design, term)
-  # A numeric-by-factor interaction is the slope per design unit. Use the
-  # value one on numeric axes, retaining only factor levels.
-  for (axis in intersect(design$variables, names(design$scale))) {
-    grid[[axis]] <- design$center[[axis]] + design$scale[[axis]]
-  }
-  grid <- unique(grid)
-  basis <- BayesTools::bt_design_at(design, grid)[, ids, drop = FALSE]
-  # The term's contrast axes carry the declared interaction order, which can
-  # differ from the global grid's column order.
-  axes <- names(design$term_contrast[[term]])
-  cells <- do.call(paste, c(lapply(grid[axes], as.character), list(sep = ":")))
-  rownames(basis) <- paste0(term, "[", cells, "]")
-  basis
+  tc <- BayesTools::bt_term_cells(design, term, keep_reference = TRUE)
+  tc$block
 }
 
 .estimate_table <- function(values, log_weight, probs = c(.025, .975)) {
@@ -104,6 +93,99 @@ coef.RoBSA <- function(object, ...) {
   setNames(table$Mean, table$parameter)
 }
 
+.summary_titles <- c(
+  components_distributions = "Distributions summary", components = "Components summary",
+  estimates = "Model-averaged estimates", estimates_conditional = "Conditional estimates",
+  estimates_intercept = "Distribution estimates (intercept)", estimates_aux = "Distribution estimates (auxiliary)",
+  models = "Models overview", diagnostics = "Diagnostics overview", individual = "Individual model estimates")
+
+.robsa_estimates_axes <- function(design, param_labels) {
+  if (is.null(design) || !length(design$levels) || !length(param_labels)) return(NULL)
+  parts <- list()
+  for (tm in setdiff(unique(design$terms), "intercept")) {
+    used <- design$variables[design$columns[match(tm, design$terms), ] > 0]
+    if (!any(used %in% names(design$levels))) next
+    tc <- tryCatch(BayesTools::bt_term_cells(design, tm, keep_reference = TRUE), error = function(e) NULL)
+    if (is.null(tc) || !length(tc$labels)) next
+    pos <- match(tc$labels, param_labels)
+    ok <- which(!is.na(pos))
+    if (!length(ok)) next
+    sub_cells <- tc$cells[tc$cells$row %in% ok, , drop = FALSE]
+    if (!nrow(sub_cells)) next
+    sub_cells$row <- pos[sub_cells$row]
+    parts[[length(parts) + 1L]] <- sub_cells
+  }
+  if (!length(parts)) return(NULL)
+  out <- do.call(rbind, parts)
+  rownames(out) <- NULL
+  out
+}
+
+.robsa_bt_table <- function(df, id, title, axes = NULL) {
+  if (is.null(df) || !is.data.frame(df)) return(NULL)
+  n <- nrow(df)
+  comp_vec <- if ("component" %in% names(df)) as.character(df$component) else rep(id, n)
+  param_vec <- if ("parameter" %in% names(df)) as.character(df$parameter) else as.character(seq_len(n))
+  show_comp <- any(grepl("/", comp_vec, fixed = TRUE))
+  data_cols <- setdiff(names(df), "component")
+  if (show_comp) data_cols <- c("component", data_cols)
+  clean <- as.data.frame(lapply(data_cols, function(nm) {
+    v <- df[[nm]]
+    if (is.logical(v)) { attributes(v) <- NULL; v }
+    else if (is.factor(v)) as.character(v)
+    else if (is.integer(v)) { attributes(v) <- NULL; v }
+    else if (is.numeric(v)) { attributes(v) <- NULL; v }
+    else as.character(v)
+  }), stringsAsFactors = FALSE, check.names = FALSE, optional = TRUE)
+  names(clean) <- data_cols
+  rownames(clean) <- NULL
+
+  col_specs <- lapply(data_cols, function(nm) {
+    v <- clean[[nm]]
+    if (grepl("BF(10|01)$", nm)) {
+      is_log <- startsWith(nm, "log_")
+      is_01 <- endsWith(nm, "01")
+      lbl <- if (is_log) paste0("log(", if (is_01) "BF01" else "BF10", ")") else nm
+      return(BayesTools::bt_column_spec(
+        nm, lbl, type = "bf",
+        bf = list(kind = "inclusion", direction = if (is_01) "01" else "10",
+                  scale = if (is_log) "log" else "linear"),
+        export_name = nm
+      ))
+    }
+    if (startsWith(nm, "CI_")) {
+      p_val <- suppressWarnings(as.numeric(sub("^CI_", "", nm)))
+      iv <- if (is.finite(p_val) && p_val >= 0 && p_val <= 1) list(kind = "CI", probability = p_val) else NULL
+      return(BayesTools::bt_column_spec(nm, nm, type = "number", interval = iv, export_name = nm))
+    }
+    tp <- if (nm %in% c("prior_prob", "post_prob")) "prob"
+      else if (nm == "ESS") "ess"
+      else if (nm %in% c("R_hat", "Rhat")) "rhat"
+      else if (nm == "MCMC_error") "mcse"
+      else if (is.logical(v)) "logical"
+      else if (is.integer(v)) "integer"
+      else if (is.numeric(v)) "number"
+      else "string"
+    BayesTools::bt_column_spec(nm, nm, type = tp, export_name = nm)
+  })
+
+  rows_df <- data.frame(
+    id = if (n) paste0(id, ":", seq_len(n)) else character(0),
+    component = comp_vec,
+    parameter = param_vec,
+    label = param_vec,
+    role = rep(if (id %in% c("components", "components_distributions")) "inclusion"
+               else if (id == "models") "model" else "estimate", n),
+    stringsAsFactors = FALSE
+  )
+  BayesTools::bt_table(
+    id = id, data = clean, columns = col_specs, rows = rows_df,
+    title = title, component = if (n) comp_vec[1L] else id,
+    axes = axes,
+    metadata = list(show_row_names = FALSE)
+  )
+}
+
 summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
                           parameters=FALSE, probs=c(.025,.975), logBF=FALSE, BF01=FALSE,
                           transform_factors=TRUE, short_name=FALSE, remove_spike_0=FALSE, ...) {
@@ -122,11 +204,31 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   }
   # The median has its own column.
   probs <- setdiff(probs, .5)
-  record <- function(...) {
-    structure(list(call = object$call, title = "Robust Bayesian survival analysis", ...), class = "summary.RoBSA")
+  build_set <- function(raw_tables) {
+    tbls <- list()
+    for (nm in names(raw_tables)) {
+      if (!is.null(raw_tables[[nm]])) {
+        ax <- if (nm %in% c("estimates", "estimates_conditional") && isTRUE(transform_factors)) {
+          if (!is.null(object$plan$design)) {
+            .robsa_estimates_axes(object$plan$design, as.character(raw_tables[[nm]]$parameter))
+          } else if (!is.null(object$retained)) {
+            if (nm == "estimates") object$retained$estimates_axes else object$retained$conditional_axes
+          } else NULL
+        } else NULL
+        tbls[[nm]] <- .robsa_bt_table(raw_tables[[nm]], nm, .summary_titles[[nm]], axes = ax)
+      }
+    }
+    call_txt <- if (!is.null(object$call)) paste(deparse(object$call), collapse = "\n") else NULL
+    res <- BayesTools::bt_table_set(
+      tables = tbls, id = "summary.RoBSA",
+      title = "Robust Bayesian survival analysis",
+      metadata = list(call_text = call_txt)
+    )
+    class(res) <- c("summary.RoBSA", class(res))
+    res
   }
-  if (type == "models") return(record(models = .model_overview(object, parameters, short_name, remove_spike_0)))
-  if (type == "diagnostics") return(record(diagnostics = object$diagnostics))
+  if (type == "models") return(build_set(list(models = .model_overview(object, parameters, short_name, remove_spike_0))))
+  if (type == "diagnostics") return(build_set(list(diagnostics = object$diagnostics)))
   .check_evidence(object)
   retained <- object$retained
   if (!is.null(retained) && (!transform_factors || !setequal(probs, c(.025, .975)))) {
@@ -135,44 +237,49 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   finish <- if (exp) .add_exp_columns else identity
   if (type == "individual") {
     if (conditional) .fail("Use 'type = \"ensemble\"' for conditioning.")
-    return(record(individual = finish(if (is.null(retained)) .model_estimates(object, probs) else retained$individual)))
+    return(build_set(list(individual = finish(if (is.null(retained)) .model_estimates(object, probs) else retained$individual))))
   }
   inference <- object$inference
   if (BF01) inference$log_BF <- -inference$log_BF
   if (!logBF) inference$log_BF <- base::exp(inference$log_BF)
   names(inference)[names(inference) == "log_BF"] <- paste0(if (logBF) "log_", if (BF01) "BF01" else "BF10")
   tested <- inference$component == "inclusion" & inference$parameter %in% object$tested_terms
-  out <- record(components_distributions = inference[inference$component == "distribution", ],
-                components = if (any(tested)) inference[tested, ])
-  out$estimates <- finish(if (is.null(retained)) .term_estimates(object, FALSE, probs, transform_factors) else retained$estimates)
+  raw_tables <- list(
+    components_distributions = inference[inference$component == "distribution", ],
+    components = if (any(tested)) inference[tested, ] else NULL,
+    estimates = finish(if (is.null(retained)) .term_estimates(object, FALSE, probs, transform_factors) else retained$estimates)
+  )
   if (conditional) {
-    out$estimates_conditional <- finish(
+    raw_tables$estimates_conditional <- finish(
       if (is.null(retained)) .term_estimates(object, TRUE, probs, transform_factors) else retained$conditional)
   }
   if (parameters) {
     family <- finish(if (is.null(retained)) .family_estimates(object, probs) else retained$family)
-    out$estimates_intercept <- family[family$parameter == "intercept", ]
-    out$estimates_aux <- family[family$parameter == "aux", ]
+    raw_tables$estimates_intercept <- family[family$parameter == "intercept", ]
+    raw_tables$estimates_aux <- family[family$parameter == "aux", ]
   }
-  out
+  build_set(raw_tables)
 }
 
-.summary_titles <- c(
-  components_distributions = "Distributions summary:", components = "Components summary:",
-  estimates = "Model-averaged estimates:", estimates_conditional = "Conditional estimates:",
-  estimates_intercept = "Distribution estimates (intercept):", estimates_aux = "Distribution estimates (auxiliary):",
-  models = "Models overview:", diagnostics = "Diagnostics overview:", individual = "Individual model estimates:")
+`$.summary.RoBSA` <- function(x, name) {
+  if (identical(name, "call")) {
+    txt <- .subset2(x, "metadata")$call_text
+    return(if (is.character(txt) && length(txt) == 1L && nzchar(txt)) tryCatch(str2lang(txt), error = function(e) NULL) else NULL)
+  }
+  NextMethod("$")
+}
+
+`[[.summary.RoBSA` <- function(x, i, ...) {
+  if (...length() == 0L && identical(i, "call")) {
+    txt <- .subset2(x, "metadata")$call_text
+    return(if (is.character(txt) && length(txt) == 1L && nzchar(txt)) tryCatch(str2lang(txt), error = function(e) NULL) else NULL)
+  }
+  NextMethod("[[")
+}
 
 as.data.frame.summary.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFactors=FALSE, ...) {
   .no_dots(...)
-  tables <- Filter(is.data.frame, x[intersect(names(.summary_titles), names(x))])
-  fields <- unique(unlist(lapply(tables, names)))
-  out <- do.call(rbind, unname(lapply(tables, function(table) {
-    for (id in setdiff(fields, names(table))) table[[id]] <- rep(NA, nrow(table))
-    table[fields]
-  })))
-  rownames(out) <- row.names
-  out
+  NextMethod("as.data.frame")
 }
 
 as.data.frame.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFactors=FALSE, ...) {
@@ -180,29 +287,17 @@ as.data.frame.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFact
   as.data.frame(summary(x, type = "models"), row.names = row.names)
 }
 
-.print_table <- function(table, title, digits) {
-  shown <- lapply(names(table), function(id) {
-    value <- table[[id]]
-    if (grepl("BF(10|01)$", id)) return(BayesTools::bt_format_bf(value, digits, log = startsWith(id, "log_")))
-    text <- if (is.double(value)) formatC(value, digits = digits, format = "f") else as.character(value)
-    ifelse(is.na(value), "", text)
-  })
-  names(shown) <- names(table)
-  # A plain component repeats the title. A path also names a model or a term.
-  if (!any(grepl("/", table$component))) shown$component <- NULL
-  cat("\n", title, "\n", sep = "")
-  print(data.frame(shown, check.names = FALSE), row.names = FALSE)
-}
-
-print.summary.RoBSA <- function(x, digits=3L, ...) {
+print.summary.RoBSA <- function(x, digits = NULL, ...) {
   .no_dots(...)
-  digits <- .count(digits, "digits", 0L)
-  cat("Call:\n")
-  print(x$call)
-  cat("\n", x$title, "\n", sep = "")
-  for (id in intersect(names(.summary_titles), names(x))) {
-    if (NROW(x[[id]])) .print_table(x[[id]], .summary_titles[[id]], digits)
+  if (!is.null(digits)) digits <- .count(digits, "digits", 0L)
+  cl <- x$call
+  if (!is.null(cl)) {
+    cat("Call:\n")
+    print(cl)
+    cat("\n")
   }
+  printer <- utils::getS3method("print", "bt_table_set")
+  printer(x, digits = digits, na.print = "-")
   invisible(x)
 }
 
