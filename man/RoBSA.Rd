@@ -151,7 +151,7 @@ probabilities remain reported separately.}
 \item{remove_failed}{Explicitly exclude failed models, including those
 failing the final diagnostics. This changes the model space. By default
 numerical failures prevent averaging and diagnostic failures warn.}
-\item{max_time}{A list with positive \code{time} and \code{unit} in
+\item{max_time}{A list with nonnegative \code{time} and \code{unit} in
 \code{secs}, \code{mins}, \code{hours}, \code{days}, \code{weeks} or
 \code{years}, or \code{NULL}. The limit is checked between model sampling attempts and extensions.}
 \item{sample_extend,restarts,max_extend}{Draws per extension or \code{"auto"}, retries

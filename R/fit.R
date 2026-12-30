@@ -48,10 +48,15 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
                              BayesTools::bt_sample_info(fit$population)$chain)
 }
 
-# R-hat of a single chain is unavailable and passes.
+# R-hat of a single chain is unavailable and passes. A parameter that never
+# moves has no ESS and fails.
+.check_diagnostics <- function(diagnostics, limits) {
+  BayesTools::bt_check_convergence(diagnostics,limits,required=diagnostics$parameter[is.na(diagnostics$ESS)])
+}
+
 .violations <- function(diagnostics, limits) {
   if (is.null(limits)) return(character())
-  failed <- BayesTools::bt_check_convergence(diagnostics,limits,required=FALSE)$failed
+  failed <- .check_diagnostics(diagnostics,limits)$failed
   if (length(failed)) sprintf("%s (%s)",names(failed),failed) else character()
 }
 
@@ -64,9 +69,7 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
 .sample_component <- function(model, index, control, cores = 1L, retry = 0L) {
   policy <- control$autofit_control
   if (!control$autofit) policy[c("restarts","max_extend")] <- 0L
-  assess <- function(fit, checks, required) {
-    BayesTools::bt_check_convergence(.chain_diagnostics(fit),checks,required=FALSE)
-  }
+  assess <- function(fit, checks, required) .check_diagnostics(.chain_diagnostics(fit),checks)
   runtime_warnings <- character()
   record <- function(message) runtime_warnings <<- unique(c(runtime_warnings,message))
   fit <- withCallingHandlers(
@@ -75,7 +78,14 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
       control[c("chains","sample","burnin","adapt","thin","silent")],
       list(control=policy,assess=assess)
     )),
-    warning=function(w) record(sprintf("Model (%d): %s",index,conditionMessage(w)))
+    warning=function(w) {
+      message <- sprintf("Model (%d): %s",index,conditionMessage(w))
+      record(message)
+      if (inherits(w,"bt_autofit_warning")) {
+        .warn(message,"RoBSA_autofit_warning",model=index)
+        invokeRestart("muffleWarning")
+      }
+    }
   )
   diagnostics <- .chain_diagnostics(fit)
   bad <- if (control$autofit) .violations(diagnostics,policy)
