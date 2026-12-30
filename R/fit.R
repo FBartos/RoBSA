@@ -66,7 +66,41 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   }
 }
 
-.sample_component <- function(model, index, control, cores = 1L, retry = 0L) {
+# The Gamma scale and shape move together. Learn the slice directions
+# near the data, with chain-specific starts that keep the initial mean
+# exp(intercept) * shape fixed. Otherwise keep the usual JAGS samplers.
+.gamma_block <- function(model, time, chains) {
+  sites <- model$sites
+  intercept <- model$design$ids[model$design$terms == "intercept"]
+  coordinates <- c(intercept, "aux")
+  if (!all(model$bindings[coordinates] %in% names(sites)) ||
+      !all(vapply(model$priors, function(law) isTRUE(law$distribution %in% c("normal","point")), TRUE))) {
+    return(NULL)
+  }
+
+  positive <- time[time > 0]
+  if (!length(positive)) return(NULL)
+  spread <- if (chains == 1L) 0 else seq(-1, 1, length.out=chains) / sqrt(length(positive))
+  location <- mean(log(positive)) - spread
+  aux <- exp(spread)
+  inside <- function(x, law) all(x > law$lower & x < law$upper)
+  if (!inside(location, model$priors[[intercept]]) || !inside(aux, model$priors$aux)) return(NULL)
+  inits <- lapply(seq_len(chains), function(i) {
+    BayesTools::bt_initial(model, setNames(c(location[i], aux[i]), coordinates))
+  })
+
+  sites <- lapply(sites, function(site) {
+    site$role <- "coefficient"
+    site$term <- model$groups[[site$id]]
+    site$scale <- BayesTools::bt_sampler_scale(site$law)
+    site
+  })
+  if (any(vapply(sites, function(site) is.null(site$scale), TRUE))) return(NULL)
+  block <- list(method="FactorSlice", nodes=names(sites))
+  list(model=BayesTools::bt_sampler_program(model, list(block), sites), inits=inits)
+}
+
+.sample_component <- function(model, index, control, cores = 1L, retry = 0L, inits = NULL) {
   policy <- control$autofit_control
   if (!control$autofit) policy[c("restarts","max_extend")] <- 0L
   assess <- function(fit, checks, required) .check_diagnostics(.chain_diagnostics(fit),checks)
@@ -74,7 +108,7 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   record <- function(message) runtime_warnings <<- unique(c(runtime_warnings,message))
   fit <- withCallingHandlers(
     do.call(BayesTools::bt_autofit, c(
-      list(model=model,cores=as.integer(cores),seed=.model_seed(control$seed,index,retry=retry)),
+      list(model=model,cores=as.integer(cores),seed=.model_seed(control$seed,index,retry=retry),inits=inits),
       control[c("chains","sample","burnin","adapt","thin","silent")],
       list(control=policy,assess=assess)
     )),
@@ -125,7 +159,11 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
       return(.exact_component(model,plan$grid$family[i],plan$outcomes))
     }
     stage <- "sampling"
-    .sample_component(model,i,control,cores=cores,retry=retry)
+    block <- if (plan$grid$family[i] == "gamma-aft") {
+      .gamma_block(model, plan$outcomes$time, control$chains)
+    }
+    if (!is.null(block)) model <- block$model
+    .sample_component(model,i,control,cores=cores,retry=retry,inits=block$inits)
   }, error=function(e) {
     message <- sprintf("Model %d failed during %s. %s",i,stage,conditionMessage(e))
     .warn(message,"RoBSA_component_warning",model=i,stage=stage)

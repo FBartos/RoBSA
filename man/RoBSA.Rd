@@ -179,6 +179,11 @@ Rows with identical predictor values in that component share one linear
 predictor. Terms fixed at zero do not distinguish rows. The likelihood
 retains each event density in the original time units and each censoring
 probability, including when observations are grouped.
+For Gamma components with normal priors on the free coefficients and
+shape, a joint slice sampler updates the regression and shape together.
+Chains start near the mean log positive observation time with shape near
+one. The usual JAGS samplers apply when the intercept or shape is fixed,
+a starting value lies outside the prior support, or no time is positive.
 \code{update} accepts new models with the same response and compatible
 predictor axes. A predictor not present in a nested model contributes zero.
 Later additions without a formula use the union of the existing predictors.
