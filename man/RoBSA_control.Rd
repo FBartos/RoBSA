@@ -29,13 +29,17 @@ set_autofit_control(
 )
 }
 \arguments{
-\item{max_Rhat}{Maximum R-hat. This diagnostic is unavailable for one chain.}
+\item{max_Rhat}{Maximum R-hat, at least one. With one chain, R-hat
+is unavailable. A missing R-hat alone does not fail a parameter
+with an available effective sample size.}
 
-\item{min_ESS}{Minimum effective sample size.}
+\item{min_ESS}{Minimum effective sample size, at least zero.}
 
-\item{max_error}{Maximum Monte Carlo standard error.}
+\item{max_error}{Positive upper limit on the Monte Carlo standard error
+of the mean, in the units of the fitted parameter.}
 
-\item{max_SD_error}{Maximum ratio of Monte Carlo error to posterior SD.}
+\item{max_SD_error}{Maximum ratio of that error to posterior SD. Use
+a positive fraction at most one.}
 
 \item{check_indicators}{Logical compatibility flag with no effect on
 the checks. RoBSA assesses the free parameters within each model.}
@@ -43,7 +47,9 @@ the checks. RoBSA assesses the free parameters within each model.}
 \item{remove_failed}{If \code{TRUE}, assign failed models zero effective
 prior probability and renormalize over the remaining models. This
 changes the model space and includes failures of the final diagnostics.
-By default a diagnostic violation warns and the model remains eligible.}
+By default a diagnostic violation warns and the model remains eligible.
+A failed likelihood, sampling or evidence calculation then prevents
+averaging for the whole ensemble.}
 
 \item{balance_probability}{Logical compatibility flag. RoBSA reports the
 original and effective model probabilities separately and does not
@@ -56,9 +62,10 @@ Supply \code{NULL} or a list containing nonnegative \code{time} and a \code{unit
 \item{sample_extend}{Positive number of additional draws per chain per
 extension or \code{"auto"} for a size based on the diagnostics.}
 
-\item{restarts}{Maximum number of retries after backend errors.}
+\item{restarts}{Nonnegative integer limit on retries after backend errors
+during initial fitting.}
 
-\item{max_extend}{Maximum number of extensions per model.}
+\item{max_extend}{Nonnegative integer limit on extensions per model.}
 }
 \value{
 Each constructor returns a named list of settings.
@@ -67,7 +74,17 @@ Each constructor returns a named list of settings.
 Use \code{set_autofit_control()} to limit retries and sampling extensions.
 Use \code{set_convergence_checks()} to assess the final draws separately.
 Both apply to free coordinates. Set an individual diagnostic bound to
-\code{NULL} to omit it.
+\code{NULL} to omit it. Supply finite numbers for all other bounds. With
+\code{autofit = FALSE}, final checks still apply. Use \code{convergence_checks = NULL}
+in \code{\link[=RoBSA]{RoBSA()}} to skip them.
+}
+\details{
+Inspect \code{summary(fit, type = "diagnostics")} for the measured values.
+An unavailable diagnostic counts as a violation when its bound is
+enabled and the coefficient has no ESS. An unmet adaptive target can
+produce \code{RoBSA_autofit_warning}. A violation of the final criteria
+produces \code{RoBSA_convergence_warning}. Use \code{\link[=check_RoBSA]{check_RoBSA()}} to review
+the recorded messages.
 }
 \seealso{
 \code{\link[=RoBSA]{RoBSA()}}, \code{\link[=update.RoBSA]{update.RoBSA()}}, \code{\link[=diagnostics]{diagnostics()}}
