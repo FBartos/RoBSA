@@ -5,8 +5,8 @@
 \alias{prior_informed_medicine_names}
 \title{Medical fields for informed priors}
 \format{
-A character vector of field names including \code{"Cochrane"} for
-the combined database.
+A character vector of medical field names plus \code{"Cochrane"} for
+the combined database. Availability depends on the measure and parameter.
 }
 \usage{
 prior_informed_medicine_names

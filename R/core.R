@@ -61,16 +61,22 @@
 #'
 #' @name RoBSA_options
 #' @param ... Named options to change. Set `check_scaling` (default `TRUE`)
-#'   to control warnings about unscaled continuous predictors. Set
+#'   to control warnings about unscaled continuous predictors. With
+#'   `rescale_data = FALSE` a mean more than 0.01 from zero or a sample SD
+#'   more than 0.01 from one triggers `RoBSA_scaling_warning`. Set
 #'   `max_cores` to a positive integer to limit parallel fitting. It defaults
 #'   to one fewer than the number of logical cores, with a minimum and
 #'   fallback of one.
 #' @param name A single option name, `"check_scaling"`, `"max_cores"` or
-#'   the read-only `"distributions"`.
+#'   the read-only `"distributions"` (the ordered character vector of
+#'   available AFT families).
 #' @returns `RoBSA.options()` invisibly returns the named list of writable
 #'   options after any changes. `RoBSA.get_option()` returns the requested value.
 #' @examples
+#' old <- RoBSA.options()
+#' RoBSA.options(max_cores = 2L)
 #' RoBSA.get_option("distributions")
+#' do.call(RoBSA.options, old)
 RoBSA.options <- function(...) {
   .current_options()
   changes <- list(...)
@@ -93,7 +99,8 @@ RoBSA.get_option <- function(name) {
 
 #' Identify a fitted survival ensemble
 #'
-#' Check the class, locked environment and schema used by [RoBSA()].
+#' Check the class, locked environment and schema version (2) used by
+#' [RoBSA()]. A fit can pass this check even if some of its models failed.
 #'
 #' @param x Any R object.
 #' @returns A single logical value.
@@ -140,11 +147,20 @@ is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
 #' @details
 #' For the two centered codings use an untruncated normal centered at
 #' zero, a zero point or a centered multivariate Student or Cauchy prior.
-#' The latter two share a scale across the term and cannot be truncated.
+#' The latter two require centered coding, share a scale across the term
+#' and cannot be truncated. `"mnormal"` uses the normal coefficient law.
+#'
+#' For a main effect with `k` levels these centered priors make the level
+#' deviations exchangeable and constrain them to sum to zero. With
+#' `"meandif"` the specified normal SD or Student scale applies to each
+#' level's deviation from the grand mean, regardless of `k`. With
+#' `"orthonormal"` that marginal SD or scale is the coefficient SD or
+#' scale times `sqrt((k - 1) / k)`.
 #' Use treatment coding for a prior on a specific difference from the
 #' reference level. See [RoBSA()] for interactions and shared factor coding.
 #'
-#' @returns A BayesTools prior with the requested contrast.
+#' @returns A `bt_law` with the requested contrast. Multivariate Student
+#'   and Cauchy priors also inherit from `structured_law`.
 #' @seealso [contr.orthonormal()], [get_default_prior_factor_alt()]
 #' @examples
 #' p1 <- prior_factor(distribution = "mnormal", contrast = "orthonormal",
@@ -161,7 +177,8 @@ prior_factor <- function(distribution, parameters,
 #'
 #' Use this prior for a predictor, for example as the null in a comparison.
 #' It appears as `None` in the model overview. Intercepts and auxiliary
-#' parameters require other priors.
+#' parameters require other priors. The position of this prior in a
+#' `null` and `alt` pair determines which hypothesis it represents.
 #'
 #' @inheritParams prior
 #' @returns A `bt_law` for a point mass at zero with a `prior_none` attribute.
@@ -194,6 +211,7 @@ prior_none <- function(prior_weights = 1) {
 #' mass at zero under the null and a standard normal prior under the
 #' alternative. Each log-scale intercept has a normal prior with mean zero
 #' and SD five. Each auxiliary parameter has a standard half-normal prior.
+#' All default prior weights are one.
 #' @returns The beta and factor helpers return individual prior laws.
 #'   The intercept and auxiliary helpers return lists named by family.
 #'   The exponential auxiliary entry is `NULL`.
@@ -218,7 +236,8 @@ get_default_prior_aux <- function() {
 #'
 #' Use [BayesTools::prior()] to specify a scalar prior for a regression
 #' coefficient, intercept or auxiliary parameter. Use [prior_factor()] to
-#' specify a factor coding along with the prior.
+#' specify a factor coding along with the prior. Use
+#' [plot()][BayesTools::plot.bt_law] to visualize a scalar prior.
 #'
 #' @name prior
 #' @aliases NULL prior
@@ -232,22 +251,29 @@ get_default_prior_aux <- function() {
 #'   the natural support. A single named limit gives one-sided truncation.
 #' @param prior_weights Positive finite relative weight. [RoBSA()] multiplies
 #'   the selected predictor weights by the family weight for each model.
-#'   The weight does not change the prior density.
+#'   Each term contributes its weight once, even with several coefficients.
+#'   The weight does not change the prior density. Intercept and auxiliary
+#'   weights do not enter the model probabilities.
 #'
 #' @details
 #' Use `"point"` with `location`, `"normal"` with `mean, sd`, `"lognormal"`
 #' with `meanlog, sdlog`, `"cauchy"` or `"laplace"` with `location, scale`,
-#' and `"t"` with `location, scale, df`.
+#' and `"t"` with `location, scale, df`. The Cauchy is a Student distribution
+#' with one degree of freedom.
 #'
 #' For positive parameters, `"gamma"` takes `shape, rate`, `"invgamma"` takes
 #' `shape, scale` and `"exponential"` (also `"exp"`) takes `rate`. For gamma
-#' and exponential priors a named `scale` can replace `rate`. Use `"beta"`
+#' and exponential priors a named `scale` can replace `rate` and is converted
+#' by taking its reciprocal. An inverse-gamma prior uses the reciprocal of
+#' an auxiliary gamma variable with rate equal to `scale` in JAGS. Use `"beta"`
 #' with `alpha, beta` or `"uniform"` with `lower, upper` (also `a, b`).
 #' See [BayesTools::prior()] for further distributions and constraints.
 #'
 #' @returns A `bt_law` containing the distribution, parameters, weight,
 #'   support bounds and contrast information.
-#' @seealso [prior_none()], [prior_informed()], [get_default_prior_beta_alt()]
+#' @seealso [prior_none()], [prior_informed()], [get_default_prior_beta_alt()],
+#'   [stats::Normal], [stats::Lognormal], [stats::Cauchy], [stats::Beta],
+#'   [stats::Exponential], [stats::Gamma]
 #' @examples
 #' # Normal prior and its restriction to positive values
 #' p1 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1))
@@ -281,10 +307,20 @@ get_default_prior_aux <- function() {
 #' @param type Medical effect measure. Use `"smd"` for standardized mean
 #'   differences, `"logOR"` for log odds ratios, `"logRR"` for log risk
 #'   ratios, `"RD"` for risk differences or `"logHR"` for log hazard ratios.
-#'   Some combinations have no calibrated prior.
+#'   A missing calibration raises `BayesTools_informed_unavailable`.
+#'   Psychology priors fix both the parameter and the measure.
 #' @returns A `bt_law` with a `provenance` attribute identifying the source,
 #'   field, name, measure, parameter and revision.
 #' @details
+#' The van Erp prior for between-study heterogeneity is inverse-gamma
+#' with shape 1 and scale 0.15. The Oosterwijk prior for an effect is a
+#' Student distribution with location 0.35, scale 0.102 and three degrees
+#' of freedom, truncated below at zero. Medical priors use Cochrane
+#' meta-analyses. They give a zero-centered Student distribution for the
+#' effect and an inverse-gamma distribution for heterogeneity, except
+#' for risk differences, where heterogeneity has a normal distribution
+#' truncated below at zero.
+#'
 #' For the psychology priors see \insertCite{erp2017estimates;textual}{BayesTools}
 #' and \insertCite{gronau2017bayesian;textual}{BayesTools}. For the medical
 #' priors see \insertCite{bartos2021bayesian;textual}{BayesTools} and
@@ -292,8 +328,10 @@ get_default_prior_aux <- function() {
 #' @references \insertAllCited{}
 #' @seealso [prior()], [calibrate_meta_analytic()]
 #' @examples
+#' # Elicited effect size in social psychology
 #' p1 <- prior_informed("Oosterwijk")
 #' plot(p1)
+#' # Empirical prior for standardized mean differences in oral health
 #' p2 <- prior_informed("Oral Health", parameter = "effect", type = "smd")
 #' print(p2)
 
@@ -321,12 +359,20 @@ get_default_prior_aux <- function() {
 #'   type = c("right", "left", "interval", "counting", "interval2"), origin = 0)
 #' @param time Observation time or first endpoint.
 #' @param time2 Second endpoint. In the two-argument form this position
-#'   holds the event indicator.
+#'   holds the event indicator for a right or left censored response.
+#'   For `type = "interval2"` use two endpoints. Equal endpoints denote
+#'   an event. Use `NA` for the open end of a one-sided observation.
 #' @param event Event or censoring indicator. See [survival::Surv()] for codes.
 #' @param type Response format. Counting process and multistate responses
 #'   cannot be fitted with [RoBSA()].
 #' @param origin Time origin for counting process data.
 #' @returns A `Surv` object.
+#' @details
+#' [RoBSA()] requires positive event and left-censoring times. A right
+#' censoring time or the lower bound of a finite interval can be zero.
+#' Finite intervals must have increasing endpoints. The fitted outcomes
+#' use codes 0 for right censoring, 1 for events, 2 for left censoring and
+#' 3 for interval censoring.
 
 # Surv codes are 0 right, 1 event, 2 left, 3 interval. Never permute the
 # response independently of the model matrix. A time of zero can be a
@@ -363,7 +409,9 @@ get_default_prior_aux <- function() {
 #' columns centered across levels. `contr.meandif()` rescales these columns
 #' so each row has unit length. With independent normal coefficients of equal
 #' SD, each level's deviation from the grand mean then has that SD.
-#' `contr.independent()` gives an indicator for each level.
+#' Under orthonormal coding with `k` levels the corresponding SD is
+#' multiplied by `sqrt((k - 1) / k)`. `contr.independent()` gives an
+#' indicator for each level.
 #'
 #' For background on orthonormal contrasts see
 #' \insertCite{rouder2012default;textual}{BayesTools}.
@@ -378,7 +426,8 @@ get_default_prior_aux <- function() {
 #'   at least two levels.
 #' @param contrasts Compute contrasts. Use `FALSE` for the identity matrix.
 #' @returns A matrix with one row per level. Centered contrasts have one
-#'   fewer column than rows. Independent coding always gives a square matrix.
+#'   fewer column than rows when `contrasts = TRUE`. Independent coding
+#'   always gives a square matrix.
 #' @seealso [prior_factor()]
 #' @examples
 #' contr.orthonormal(c(1, 2))
@@ -404,8 +453,8 @@ get_default_prior_aux <- function() {
 #' @aliases NULL prior_informed_medicine_names
 #' @docType data
 #' @usage prior_informed_medicine_names
-#' @format A character vector of field names including `"Cochrane"` for
-#'   the combined database.
+#' @format A character vector of medical field names plus `"Cochrane"` for
+#'   the combined database. Availability depends on the measure and parameter.
 #' @keywords datasets
 #' @examples
 #' utils::head(prior_informed_medicine_names)

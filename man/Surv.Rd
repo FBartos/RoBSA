@@ -11,7 +11,9 @@ Surv(time, time2, event,
 \item{time}{Observation time or first endpoint.}
 
 \item{time2}{Second endpoint. In the two-argument form this position
-holds the event indicator.}
+holds the event indicator for a right or left censored response.
+For \code{type = "interval2"} use two endpoints. Equal endpoints denote
+an event. Use \code{NA} for the open end of a one-sided observation.}
 
 \item{event}{Event or censoring indicator. See \code{\link[survival:Surv]{survival::Surv()}} for codes.}
 
@@ -27,4 +29,11 @@ A \code{Surv} object.
 RoBSA re-exports \code{\link[survival:Surv]{survival::Surv()}}. Use a right, left or interval
 censored response in a \code{\link[=RoBSA]{RoBSA()}} formula. For example, in
 \code{Surv(time, status)} use 1 for an event and 0 for right censoring.
+}
+\details{
+\code{\link[=RoBSA]{RoBSA()}} requires positive event and left-censoring times. A right
+censoring time or the lower bound of a finite interval can be zero.
+Finite intervals must have increasing endpoints. The fitted outcomes
+use codes 0 for right censoring, 1 for events, 2 for left censoring and
+3 for interval censoring.
 }

@@ -13,5 +13,6 @@ is.RoBSA(x)
 A single logical value.
 }
 \description{
-Check the class, locked environment and schema used by \code{\link[=RoBSA]{RoBSA()}}.
+Check the class, locked environment and schema version (2) used by
+\code{\link[=RoBSA]{RoBSA()}}. A fit can pass this check even if some of its models failed.
 }

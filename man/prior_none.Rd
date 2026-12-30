@@ -9,7 +9,9 @@ prior_none(prior_weights = 1)
 \arguments{
 \item{prior_weights}{Positive finite relative weight. \code{\link[=RoBSA]{RoBSA()}} multiplies
 the selected predictor weights by the family weight for each model.
-The weight does not change the prior density.}
+Each term contributes its weight once, even with several coefficients.
+The weight does not change the prior density. Intercept and auxiliary
+weights do not enter the model probabilities.}
 }
 \value{
 A \code{bt_law} for a point mass at zero with a \code{prior_none} attribute.
@@ -17,7 +19,8 @@ A \code{bt_law} for a point mass at zero with a \code{prior_none} attribute.
 \description{
 Use this prior for a predictor, for example as the null in a comparison.
 It appears as \code{None} in the model overview. Intercepts and auxiliary
-parameters require other priors.
+parameters require other priors. The position of this prior in a
+\code{null} and \code{alt} pair determines which hypothesis it represents.
 }
 \examples{
 p0 <- prior_none()

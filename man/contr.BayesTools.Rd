@@ -19,14 +19,17 @@ at least two levels.}
 }
 \value{
 A matrix with one row per level. Centered contrasts have one
-fewer column than rows. Independent coding always gives a square matrix.
+fewer column than rows when \code{contrasts = TRUE}. Independent coding
+always gives a square matrix.
 }
 \description{
 Construct factor coding matrices. \code{contr.orthonormal()} gives orthonormal
 columns centered across levels. \code{contr.meandif()} rescales these columns
 so each row has unit length. With independent normal coefficients of equal
 SD, each level's deviation from the grand mean then has that SD.
-\code{contr.independent()} gives an indicator for each level.
+Under orthonormal coding with \code{k} levels the corresponding SD is
+multiplied by \code{sqrt((k - 1) / k)}. \code{contr.independent()} gives an
+indicator for each level.
 }
 \details{
 For background on orthonormal contrasts see

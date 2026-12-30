@@ -25,7 +25,9 @@ the natural support. A single named limit gives one-sided truncation.}
 
 \item{prior_weights}{Positive finite relative weight. \code{\link[=RoBSA]{RoBSA()}} multiplies
 the selected predictor weights by the family weight for each model.
-The weight does not change the prior density.}
+Each term contributes its weight once, even with several coefficients.
+The weight does not change the prior density. Intercept and auxiliary
+weights do not enter the model probabilities.}
 
 \item{contrast}{Use \code{"orthonormal"} for orthonormal contrasts, \code{"meandif"}
 for scaled differences from the grand mean, \code{"treatment"} (or \code{"dummy"})
@@ -34,7 +36,8 @@ coefficient per level. With an intercept, independent coding gives a
 redundant design column.}
 }
 \value{
-A BayesTools prior with the requested contrast.
+A \code{bt_law} with the requested contrast. Multivariate Student
+and Cauchy priors also inherit from \code{structured_law}.
 }
 \description{
 Declare the coefficient prior and coding of a categorical predictor.
@@ -44,7 +47,15 @@ The default factor priors supplied by \code{\link[=RoBSA]{RoBSA()}} use treatmen
 \details{
 For the two centered codings use an untruncated normal centered at
 zero, a zero point or a centered multivariate Student or Cauchy prior.
-The latter two share a scale across the term and cannot be truncated.
+The latter two require centered coding, share a scale across the term
+and cannot be truncated. \code{"mnormal"} uses the normal coefficient law.
+
+For a main effect with \code{k} levels these centered priors make the level
+deviations exchangeable and constrain them to sum to zero. With
+\code{"meandif"} the specified normal SD or Student scale applies to each
+level's deviation from the grand mean, regardless of \code{k}. With
+\code{"orthonormal"} that marginal SD or scale is the coefficient SD or
+scale times \code{sqrt((k - 1) / k)}.
 Use treatment coding for a prior on a specific difference from the
 reference level. See \code{\link[=RoBSA]{RoBSA()}} for interactions and shared factor coding.
 }

@@ -17,7 +17,8 @@ use \code{"Cochrane"} for the combined database or a name from
 \item{type}{Medical effect measure. Use \code{"smd"} for standardized mean
 differences, \code{"logOR"} for log odds ratios, \code{"logRR"} for log risk
 ratios, \code{"RD"} for risk differences or \code{"logHR"} for log hazard ratios.
-Some combinations have no calibrated prior.}
+A missing calibration raises \code{BayesTools_informed_unavailable}.
+Psychology priors fix both the parameter and the measure.}
 }
 \value{
 A \code{bt_law} with a \code{provenance} attribute identifying the source,
@@ -30,14 +31,25 @@ A prior on log hazard ratios is on a different scale from an AFT
 coefficient.
 }
 \details{
+The van Erp prior for between-study heterogeneity is inverse-gamma
+with shape 1 and scale 0.15. The Oosterwijk prior for an effect is a
+Student distribution with location 0.35, scale 0.102 and three degrees
+of freedom, truncated below at zero. Medical priors use Cochrane
+meta-analyses. They give a zero-centered Student distribution for the
+effect and an inverse-gamma distribution for heterogeneity, except
+for risk differences, where heterogeneity has a normal distribution
+truncated below at zero.
+
 For the psychology priors see \insertCite{erp2017estimates;textual}{BayesTools}
 and \insertCite{gronau2017bayesian;textual}{BayesTools}. For the medical
 priors see \insertCite{bartos2021bayesian;textual}{BayesTools} and
 \insertCite{bartos2023empirical;textual}{BayesTools}.
 }
 \examples{
+# Elicited effect size in social psychology
 p1 <- prior_informed("Oosterwijk")
 plot(p1)
+# Empirical prior for standardized mean differences in oral health
 p2 <- prior_informed("Oral Health", parameter = "effect", type = "smd")
 print(p2)
 }

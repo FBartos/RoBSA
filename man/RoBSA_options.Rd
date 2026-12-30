@@ -12,13 +12,16 @@ RoBSA.get_option(name)
 }
 \arguments{
 \item{...}{Named options to change. Set \code{check_scaling} (default \code{TRUE})
-to control warnings about unscaled continuous predictors. Set
+to control warnings about unscaled continuous predictors. With
+\code{rescale_data = FALSE} a mean more than 0.01 from zero or a sample SD
+more than 0.01 from one triggers \code{RoBSA_scaling_warning}. Set
 \code{max_cores} to a positive integer to limit parallel fitting. It defaults
 to one fewer than the number of logical cores, with a minimum and
 fallback of one.}
 
 \item{name}{A single option name, \code{"check_scaling"}, \code{"max_cores"} or
-the read-only \code{"distributions"}.}
+the read-only \code{"distributions"} (the ordered character vector of
+available AFT families).}
 }
 \value{
 \code{RoBSA.options()} invisibly returns the named list of writable
@@ -29,5 +32,8 @@ Read or change session settings. Call \code{RoBSA.options()} without arguments
 to inspect the writable options.
 }
 \examples{
+old <- RoBSA.options()
+RoBSA.options(max_cores = 2L)
 RoBSA.get_option("distributions")
+do.call(RoBSA.options, old)
 }

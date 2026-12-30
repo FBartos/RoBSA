@@ -19,7 +19,9 @@ the natural support. A single named limit gives one-sided truncation.}
 
 \item{prior_weights}{Positive finite relative weight. \code{\link[=RoBSA]{RoBSA()}} multiplies
 the selected predictor weights by the family weight for each model.
-The weight does not change the prior density.}
+Each term contributes its weight once, even with several coefficients.
+The weight does not change the prior density. Intercept and auxiliary
+weights do not enter the model probabilities.}
 }
 \value{
 A \code{bt_law} containing the distribution, parameters, weight,
@@ -28,16 +30,20 @@ support bounds and contrast information.
 \description{
 Use \code{\link[BayesTools:laws]{BayesTools::prior()}} to specify a scalar prior for a regression
 coefficient, intercept or auxiliary parameter. Use \code{\link[=prior_factor]{prior_factor()}} to
-specify a factor coding along with the prior.
+specify a factor coding along with the prior. Use
+\link[BayesTools:bt_law_info]{plot()} to visualize a scalar prior.
 }
 \details{
 Use \code{"point"} with \code{location}, \code{"normal"} with \verb{mean, sd}, \code{"lognormal"}
 with \verb{meanlog, sdlog}, \code{"cauchy"} or \code{"laplace"} with \verb{location, scale},
-and \code{"t"} with \verb{location, scale, df}.
+and \code{"t"} with \verb{location, scale, df}. The Cauchy is a Student distribution
+with one degree of freedom.
 
 For positive parameters, \code{"gamma"} takes \verb{shape, rate}, \code{"invgamma"} takes
 \verb{shape, scale} and \code{"exponential"} (also \code{"exp"}) takes \code{rate}. For gamma
-and exponential priors a named \code{scale} can replace \code{rate}. Use \code{"beta"}
+and exponential priors a named \code{scale} can replace \code{rate} and is converted
+by taking its reciprocal. An inverse-gamma prior uses the reciprocal of
+an auxiliary gamma variable with rate equal to \code{scale} in JAGS. Use \code{"beta"}
 with \verb{alpha, beta} or \code{"uniform"} with \verb{lower, upper} (also \verb{a, b}).
 See \code{\link[BayesTools:laws]{BayesTools::prior()}} for further distributions and constraints.
 }
@@ -49,5 +55,7 @@ p2 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1),
 plot(p1)
 }
 \seealso{
-\code{\link[=prior_none]{prior_none()}}, \code{\link[=prior_informed]{prior_informed()}}, \code{\link[=get_default_prior_beta_alt]{get_default_prior_beta_alt()}}
+\code{\link[=prior_none]{prior_none()}}, \code{\link[=prior_informed]{prior_informed()}}, \code{\link[=get_default_prior_beta_alt]{get_default_prior_beta_alt()}},
+\link[stats:Normal]{stats::Normal}, \link[stats:Lognormal]{stats::Lognormal}, \link[stats:Cauchy]{stats::Cauchy}, \link[stats:Beta]{stats::Beta},
+\link[stats:Exponential]{stats::Exponential}, \link[stats:family]{stats::Gamma}
 }

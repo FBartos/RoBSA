@@ -36,6 +36,7 @@ Continuous slopes and treatment-coded factor coefficients have a point
 mass at zero under the null and a standard normal prior under the
 alternative. Each log-scale intercept has a normal prior with mean zero
 and SD five. Each auxiliary parameter has a standard half-normal prior.
+All default prior weights are one.
 }
 \seealso{
 \code{\link[=prior]{prior()}}, \code{\link[=prior_factor]{prior_factor()}}, \code{\link[=calibrate_quartiles]{calibrate_quartiles()}}
