@@ -161,10 +161,11 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
       return(.exact_component(model,plan$grid$family[i],plan$outcomes))
     }
     stage <- "sampling"
-    # FactorSlice needs 2m + 10 adaptation updates to learn directions
-    # for m sites. The engine runs thin updates per adaptation step.
+    # With short adaptation, directions can reflect the transient from
+    # shape one. Use the default adaptation budget as the minimum.
+    # The engine runs thin updates per adaptation step.
     block <- if (plan$grid$family[i] == "gamma-aft" &&
-                 as.double(control$adapt) * control$thin >= 2 * length(model$sites) + 10) {
+                 as.double(control$adapt) * control$thin >= 500) {
       .gamma_block(model, plan$outcomes$time, control$chains)
     }
     if (!is.null(block)) model <- block$model

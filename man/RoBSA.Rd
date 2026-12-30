@@ -181,8 +181,7 @@ retains each event density in the original time units and each censoring
 probability, including when observations are grouped.
 For Gamma components with normal priors on the free coefficients and
 shape, a joint slice sampler updates up to 32 free parameters together.
-For \eqn{m} free parameters it requires at least \eqn{2m + 10}
-adaptation updates (\code{adapt * thin}) to learn the sampling directions.
+It requires at least 500 adaptation updates (\code{adapt * thin}).
 Chains start near the mean log positive observation time with shape near
 one. The usual JAGS samplers apply for larger models or shorter adaptation,
 when the intercept or shape is fixed, when a starting value lies outside
