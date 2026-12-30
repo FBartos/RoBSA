@@ -194,3 +194,17 @@ test_that("a plot shows one printed level of a factor", {
   expect_error(prepare_survival_plot(fit, "posterior", "g[A]"), "reference level", class = "RoBSA_input_error")
   expect_error(prepare_survival_plot(fit, "posterior", "g[C]"), "summary() prints", fixed = TRUE, class = "RoBSA_input_error")
 })
+
+test_that("a chain that never moves fails and a retry names its model", {
+  model <- BayesTools::bt_model("model { y ~ dnorm(x, 1) }", list(y = 1), list(x = BayesTools::prior("normal", list(0, 1))))
+  fit <- BayesTools::bt_fit(model, chains = 2, sample = 20, burnin = 10, adapt = 10, seed = 1)
+  chains <- fit$execution
+  for (value in list(c(1, 1), 1:2)) {
+    for (j in 1:2) chains$chains[[j]][, "x"] <- value[j]
+    diagnostics <- .chain_diagnostics(BayesTools:::.bind_fit(model, chains, 1L))
+    expect_match(.violations(diagnostics, set_convergence_checks()), "x .*R_hat")
+  }
+  broken <- BayesTools::bt_model("model { y ~ dnorm(x, unknown) }", list(y = 1), model$priors)
+  control <- .control(1, 20, 10, 10, 1, FALSE, TRUE, set_autofit_control(restarts = 1), NULL, "all", 1, TRUE)
+  expect_warning(expect_error(.sample_component(broken, 2L, control)), "Model \\(2\\): .*Retrying", class = "RoBSA_warning")
+})
