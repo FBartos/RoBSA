@@ -199,10 +199,13 @@ coef.RoBSA <- function(object, ...) {
 #'   by active model. Unambiguous abbreviations are accepted.
 #' @param conditional Add ensemble estimates for each term conditional on
 #'   its own alternative, where available. Always included terms retain
-#'   their full population. Do not combine with `type = "individual"`.
+#'   their full population. Terms with no active alternative are omitted.
+#'   This option has no effect on model or diagnostic tables. Do not combine
+#'   with `type = "individual"`.
 #' @param exp Append `exp(Mean)`, `exp(Median)` and `exp(CI_...)` to
 #'   ensemble and individual estimates. Auxiliary entries receive `NA`
-#'   in these columns.
+#'   in these columns. The transformation comes after summarizing. Thus
+#'   `exp(Mean)` exponentiates the posterior mean on the log scale.
 #' @param parameters Add intercept and auxiliary estimates by family to the
 #'   ensemble summary or their priors to the model overview.
 #' @param probs Quantile probabilities in the range from zero to one for
@@ -212,7 +215,9 @@ coef.RoBSA <- function(object, ...) {
 #' @param BF01 Report evidence against inclusion or family membership
 #'   instead of evidence in favor.
 #' @param transform_factors Report ensemble contributions by factor level,
-#'   including reference levels, using the fitted coding. For interactions,
+#'   including reference levels, using the fitted coding. Centered contrasts
+#'   give deviations from the unweighted grand mean across levels. Treatment
+#'   coding gives differences from the first level. For interactions,
 #'   slopes are per fitted design unit. Use `FALSE` for the underlying
 #'   coefficients. Individual summaries use fitted coefficients.
 #' @param short_name Use short prior labels in the model overview.
@@ -220,19 +225,48 @@ coef.RoBSA <- function(object, ...) {
 #' @param ... Reserved. Additional arguments are rejected.
 #'
 #' @details
-#' The model overview distinguishes specified and effective prior
-#' probabilities and reports log marginal likelihoods and posterior
-#' probabilities. The model and diagnostic tables remain available when
-#' averaging fails. Bayes factors are undefined if only one side of a
-#' comparison has positive prior probability. Compact fits require the
-#' default quantiles and factor transformation for estimate summaries.
+#' For each family or tested term, `n_models` counts active models in
+#' that family or using the term's alternative. `prior_prob` sums their
+#' effective prior probabilities and `post_prob` sums their posterior
+#' probabilities. `BF10` divides posterior odds by prior odds against all
+#' other active models. A declared nonzero null belongs to the comparison
+#' group. A one-sided model space gives `NA` for the Bayes factor.
+#' `BF01` reverses the odds comparison and `logBF` prefixes the column
+#' name with `log_`. Neither changes the reported probabilities.
 #'
-#' @returns A `summary.RoBSA` object containing a BayesTools table set.
+#' Estimates give the posterior `Mean`, `SD`, `Median` and `CI_<probability>`
+#' quantiles. Ensemble estimates weight models by posterior probability
+#' and include the null contributions. Conditional estimates renormalize
+#' the weights separately for each term. Intercept and auxiliary summaries
+#' condition on family, regardless of `conditional`. The exponential family
+#' has no auxiliary. Within each model the draws have equal weight.
+#'
+#' Predictor contributions and intercepts are on the fitted log time
+#' scale. With `rescale_data = TRUE`, a numeric main effect is per sample
+#' SD. An interaction row gives only that term's contribution. For example,
+#' under treatment coding, add the main slope to the interaction slope
+#' to obtain a level-specific slope. Use [predict.RoBSA()] to combine
+#' terms within each draw. Auxiliary parameters are on their original
+#' shape or log-time SD scale.
+#'
+#' The model overview identifies models by number in `parameter`. It
+#' distinguishes specified and effective prior probabilities and reports
+#' log marginal likelihoods and posterior probabilities. See [RoBSA()]
+#' for the model fields. The diagnostic table reports `MCMC_error`,
+#' its ratio to posterior SD (`MCMC_SD_error`), `ESS` and `R_hat` for
+#' retained free coefficients, including those from excluded models
+#' with diagnostics. The model and diagnostic tables remain available
+#' when averaging fails. Compact fits require the default quantiles and
+#' factor transformation for estimate summaries.
+#'
+#' @returns A `summary.RoBSA` object inheriting from `bt_table_set`.
 #'   The ensemble includes `components_distributions` and, where applicable,
 #'   `components` and `estimates`. Optional tables are `estimates_conditional`,
 #'   `estimates_intercept` and `estimates_aux`. Other types return a table
 #'   named `models`, `diagnostics` or `individual`. Access tables by name
-#'   or use `as.data.frame()` to stack them.
+#'   or use `as.data.frame()` to stack them at full precision. The
+#'   `component` column of the stacked result identifies the population,
+#'   for example `conditional/treatment`, `family/weibull-aft` or `model/2`.
 #' @seealso [diagnostics()], [check_RoBSA()], [survival_samples()],
 #'   \link[=summary-extract]{Extracting summary tables}
 #' @examples
@@ -262,8 +296,11 @@ coef.RoBSA <- function(object, ...) {
 #' )
 #' do.call(RoBSA.options, old)
 #' summary(fit)
+#' # Condition each term on its own alternative.
 #' summary(fit, conditional = TRUE)
+#' # Compare model probabilities and log marginal likelihoods.
 #' summary(fit, type = "models")
+#' # Inspect free coefficients by model. See diagnostics() for plots.
 #' summary(fit, type = "diagnostics")
 #' summary(fit, type = "individual")
 #' }
@@ -345,14 +382,15 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
 #' Extract the call or a table from a survival summary
 #'
 #' Use `x$call` or `x[["call"]]` to recover the stored call. Other lookups
-#' use the BayesTools table set.
+#' use the BayesTools table set. For example, `x$estimates` selects the
+#' model-averaged estimates and `x[[1]]` selects the first table.
 #'
 #' @param x A [summary.RoBSA()] result.
 #' @param name Name of a field or table.
 #' @param i A field name, table name or numeric table position.
 #' @param ... Additional indexing arguments passed to the table set method.
 #' @returns The parsed call (`NULL` if unavailable), the selected field
-#'   or the requested table.
+#'   or the requested `bt_table`. An unknown name returns `NULL`.
 #' @name summary-extract
 `$.summary.RoBSA` <- function(x, name) {
   if (identical(name, "call")) {
@@ -385,7 +423,8 @@ as.data.frame.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFact
 
 #' Print survival summary tables
 #'
-#' Print the stored call, when available, and nonempty result tables.
+#' Print the original fit call, when available, and nonempty result tables.
+#' Missing values appear as dashes. The call does not record later updates.
 #'
 #' @param x A [summary.RoBSA()] object.
 #' @param digits Nonnegative integer number of decimal places. By default
@@ -408,7 +447,8 @@ print.summary.RoBSA <- function(x, digits = NULL, ...) {
 
 #' Print a fitted survival ensemble
 #'
-#' Print the model overview from `summary(x, type = "models")`.
+#' Print the original fit call and the model overview from
+#' `summary(x, type = "models")`. Use `coef(x)` for predictor estimates.
 #'
 #' @param x A fitted [RoBSA()] object.
 #' @param ... Arguments to [print.summary.RoBSA()], such as `digits`.
@@ -422,7 +462,9 @@ print.RoBSA <- function(x, ...) {
 #'
 #' Emit the recorded warnings and model issues, with a count of failed
 #' models. Check `fit$table$issue` for the failure stage. The count labelled
-#' as failure to converge includes failures at other stages.
+#' as failure to converge includes failures at other stages. Each distinct
+#' message produces a `RoBSA_check_warning`. The count uses the current
+#' `failed` status, but recorded messages can also concern excluded models.
 #'
 #' @param fit A fitted [RoBSA()] object.
 #' @returns Invisibly, a character vector of distinct messages or `NULL`

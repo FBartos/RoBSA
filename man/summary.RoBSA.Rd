@@ -29,11 +29,14 @@ by active model. Unambiguous abbreviations are accepted.}
 
 \item{conditional}{Add ensemble estimates for each term conditional on
 its own alternative, where available. Always included terms retain
-their full population. Do not combine with \code{type = "individual"}.}
+their full population. Terms with no active alternative are omitted.
+This option has no effect on model or diagnostic tables. Do not combine
+with \code{type = "individual"}.}
 
 \item{exp}{Append \code{exp(Mean)}, \code{exp(Median)} and \code{exp(CI_...)} to
 ensemble and individual estimates. Auxiliary entries receive \code{NA}
-in these columns.}
+in these columns. The transformation comes after summarizing. Thus
+\code{exp(Mean)} exponentiates the posterior mean on the log scale.}
 
 \item{parameters}{Add intercept and auxiliary estimates by family to the
 ensemble summary or their priors to the model overview.}
@@ -48,7 +51,9 @@ column. Use \code{NULL} for no additional quantiles.}
 instead of evidence in favor.}
 
 \item{transform_factors}{Report ensemble contributions by factor level,
-including reference levels, using the fitted coding. For interactions,
+including reference levels, using the fitted coding. Centered contrasts
+give deviations from the unweighted grand mean across levels. Treatment
+coding gives differences from the first level. For interactions,
 slopes are per fitted design unit. Use \code{FALSE} for the underlying
 coefficients. Individual summaries use fitted coefficients.}
 
@@ -59,24 +64,53 @@ coefficients. Individual summaries use fitted coefficients.}
 \item{...}{Reserved. Additional arguments are rejected.}
 }
 \value{
-A \code{summary.RoBSA} object containing a BayesTools table set.
+A \code{summary.RoBSA} object inheriting from \code{bt_table_set}.
 The ensemble includes \code{components_distributions} and, where applicable,
 \code{components} and \code{estimates}. Optional tables are \code{estimates_conditional},
 \code{estimates_intercept} and \code{estimates_aux}. Other types return a table
 named \code{models}, \code{diagnostics} or \code{individual}. Access tables by name
-or use \code{as.data.frame()} to stack them.
+or use \code{as.data.frame()} to stack them at full precision. The
+\code{component} column of the stacked result identifies the population,
+for example \code{conditional/treatment}, \code{family/weibull-aft} or \code{model/2}.
 }
 \description{
 Compare families and predictor hypotheses, inspect individual models
 and review the numerical diagnostics of sampled coefficients.
 }
 \details{
-The model overview distinguishes specified and effective prior
-probabilities and reports log marginal likelihoods and posterior
-probabilities. The model and diagnostic tables remain available when
-averaging fails. Bayes factors are undefined if only one side of a
-comparison has positive prior probability. Compact fits require the
-default quantiles and factor transformation for estimate summaries.
+For each family or tested term, \code{n_models} counts active models in
+that family or using the term's alternative. \code{prior_prob} sums their
+effective prior probabilities and \code{post_prob} sums their posterior
+probabilities. \code{BF10} divides posterior odds by prior odds against all
+other active models. A declared nonzero null belongs to the comparison
+group. A one-sided model space gives \code{NA} for the Bayes factor.
+\code{BF01} reverses the odds comparison and \code{logBF} prefixes the column
+name with \code{log_}. Neither changes the reported probabilities.
+
+Estimates give the posterior \code{Mean}, \code{SD}, \code{Median} and \verb{CI_<probability>}
+quantiles. Ensemble estimates weight models by posterior probability
+and include the null contributions. Conditional estimates renormalize
+the weights separately for each term. Intercept and auxiliary summaries
+condition on family, regardless of \code{conditional}. The exponential family
+has no auxiliary. Within each model the draws have equal weight.
+
+Predictor contributions and intercepts are on the fitted log time
+scale. With \code{rescale_data = TRUE}, a numeric main effect is per sample
+SD. An interaction row gives only that term's contribution. For example,
+under treatment coding, add the main slope to the interaction slope
+to obtain a level-specific slope. Use \code{\link[=predict.RoBSA]{predict.RoBSA()}} to combine
+terms within each draw. Auxiliary parameters are on their original
+shape or log-time SD scale.
+
+The model overview identifies models by number in \code{parameter}. It
+distinguishes specified and effective prior probabilities and reports
+log marginal likelihoods and posterior probabilities. See \code{\link[=RoBSA]{RoBSA()}}
+for the model fields. The diagnostic table reports \code{MCMC_error},
+its ratio to posterior SD (\code{MCMC_SD_error}), \code{ESS} and \code{R_hat} for
+retained free coefficients, including those from excluded models
+with diagnostics. The model and diagnostic tables remain available
+when averaging fails. Compact fits require the default quantiles and
+factor transformation for estimate summaries.
 }
 \examples{
 \dontrun{
@@ -105,8 +139,11 @@ fit <- RoBSA(
 )
 do.call(RoBSA.options, old)
 summary(fit)
+# Condition each term on its own alternative.
 summary(fit, conditional = TRUE)
+# Compare model probabilities and log marginal likelihoods.
 summary(fit, type = "models")
+# Inspect free coefficients by model. See diagnostics() for plots.
 summary(fit, type = "diagnostics")
 summary(fit, type = "individual")
 }

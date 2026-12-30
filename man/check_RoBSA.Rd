@@ -16,7 +16,9 @@ when there are none.
 \description{
 Emit the recorded warnings and model issues, with a count of failed
 models. Check \code{fit$table$issue} for the failure stage. The count labelled
-as failure to converge includes failures at other stages.
+as failure to converge includes failures at other stages. Each distinct
+message produces a \code{RoBSA_check_warning}. The count uses the current
+\code{failed} status, but recorded messages can also concern excluded models.
 }
 \seealso{
 \code{\link[=summary.RoBSA]{summary.RoBSA()}}, \code{\link[=update.RoBSA]{update.RoBSA()}}

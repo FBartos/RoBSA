@@ -21,9 +21,10 @@
 }
 \value{
 The parsed call (\code{NULL} if unavailable), the selected field
-or the requested table.
+or the requested \code{bt_table}. An unknown name returns \code{NULL}.
 }
 \description{
 Use \code{x$call} or \code{x[["call"]]} to recover the stored call. Other lookups
-use the BayesTools table set.
+use the BayesTools table set. For example, \code{x$estimates} selects the
+model-averaged estimates and \code{x[[1]]} selects the first table.
 }

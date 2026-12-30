@@ -18,5 +18,6 @@ tables use three places and adapt Bayes factor precision to magnitude.}
 \code{x} invisibly. Printing leaves the full-precision tables intact.
 }
 \description{
-Print the stored call, when available, and nonempty result tables.
+Print the original fit call, when available, and nonempty result tables.
+Missing values appear as dashes. The call does not record later updates.
 }

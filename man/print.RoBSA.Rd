@@ -15,5 +15,6 @@
 \code{x} invisibly.
 }
 \description{
-Print the model overview from \code{summary(x, type = "models")}.
+Print the original fit call and the model overview from
+\code{summary(x, type = "models")}. Use \code{coef(x)} for predictor estimates.
 }
