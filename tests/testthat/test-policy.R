@@ -21,6 +21,7 @@ test_that("chains preserve thinning and extend together", {
   expect_equal(as.numeric(table(info$chain)),c(200,200))
   expect_equal(diff(info$iteration[info$chain==1]),rep(2,199))
   expect_equal(summary(f,type="diagnostics")$diagnostics$parameter,"intercept")
+  expect_named(f$diagnostics,c("component","parameter","MCMC_error","MCMC_SD_error","ESS","R_hat"))
   expect_equal(f$table$status,"sampled")
 })
 
