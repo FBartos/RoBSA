@@ -63,6 +63,7 @@ plot_hazard(
 
 \item{time_range}{Two increasing finite nonnegative limits. The default
 runs from zero to the largest observed time or interval endpoint.
+The initial grid has 101 equally spaced times in response units.
 Density and hazard curves omit zero because the limit can be infinite.}
 
 \item{new_data}{Nonempty data frame supplying every predictor in the

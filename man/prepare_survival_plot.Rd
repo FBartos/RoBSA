@@ -33,17 +33,22 @@ draw_survival_plot(panel, plot_type = "base", dots_prior = NULL, ...)
 
 \item{type}{Use \code{"posterior"} for a distribution, \code{"models"} for model
 estimates, \code{"survival"}, \code{"hazard"} or \code{"event_density"} for predictions,
-and \code{"trace"}, \code{"density"} or \code{"autocorrelation"} for chain diagnostics.}
+and \code{"trace"}, \code{"density"} or \code{"autocorrelation"} for chain diagnostics.
+Use the full names here. The \code{"density"} option in \code{\link[=plot_prediction]{plot_prediction()}}
+corresponds to \code{"event_density"} here.}
 
 \item{parameter}{A formula term, coefficient ID, displayed level such as
 \code{"g[B]"}, \code{"intercept"} or \code{"aux"}. Defaults to the first predictor
 term or, without predictors, the intercept. Factor terms omit reference
 levels fixed at zero. Posterior and model plots split intercepts and
-auxiliaries by family and omit the undefined exponential auxiliary.}
+auxiliaries by family and omit the undefined exponential auxiliary.
+See \code{x$plan$design$ids} for coefficient IDs and \code{\link[=summary.RoBSA]{summary.RoBSA()}}
+for level labels. Specify a nonreference level when selecting one.}
 
 \item{conditional}{For posterior and model plots, select models using
 the predictor term's alternative. For prediction plots, use \code{TRUE}
-with \code{predictor} or give a term label as in \code{\link[=predict.RoBSA]{predict.RoBSA()}}.}
+with \code{predictor} or give a term label as in \code{\link[=predict.RoBSA]{predict.RoBSA()}}.
+Diagnostics always use individual models.}
 
 \item{prior}{Overlay the priors of the displayed models on a posterior
 plot, weighted by effective prior probabilities. Point masses use the
@@ -51,19 +56,23 @@ probability axis. An unavailable prior density can raise
 \code{RoBSA_prior_unavailable}.}
 
 \item{show_models}{Distinct model numbers for diagnostics. The default
-considers all models with retained chains.}
+considers all models with retained chains, even if they failed final
+checks or have zero weight.}
 
-\item{lags}{Positive maximum autocorrelation lag in retained draws.}
+\item{lags}{Positive integer maximum autocorrelation lag in retained
+draws. Lag zero is included.}
 
 \item{order}{\code{"decreasing"} or \code{"increasing"} for model plots.}
 
 \item{order_by}{Sort by model number (\code{"model"}), posterior mean
 (\code{"estimate"}), posterior model probability (\code{"probability"}) or log
 marginal likelihood (\code{"BF"}). The last gives the same order as Bayes
-factors against a common reference.}
+factors against a common reference. Ranking by each model's
+inclusion Bayes factor against all remaining models can differ.}
 
 \item{time_range}{Two increasing finite nonnegative limits. The default
 runs from zero to the largest observed time or interval endpoint.
+The initial grid has 101 equally spaced times in response units.
 Density and hazard curves omit zero because the limit can be infinite.}
 
 \item{new_data}{Nonempty data frame supplying every predictor in the
@@ -81,7 +90,8 @@ Each supplied row is crossed with the unspecified levels of the
 selected factors. With no settings or predictor, the grid has one row.}
 
 \item{samples}{Number of joint posterior rows to resample for prediction
-curves. Use \code{NULL} for all weighted draws.}
+curves. The default resamples 10,000 rows with replacement and uses
+the fit seed when available. Use \code{NULL} for all weighted draws.}
 
 \item{title}{Show titles for family and diagnostic panels.}
 
@@ -103,7 +113,9 @@ such as \code{main}, \code{xlab}, \code{ylab}, \code{xlim}, \code{ylim}, \code{c
 \value{
 Preparation returns a \code{bt_plot_spec}, or a named
 \code{bt_plot_collection} for several panels. Prediction plots store the
-grid in \code{metadata$grid}. Drawing returns a ggplot object or collection
+grid in \code{metadata$grid}. Each layer stores its coordinates in \code{data}.
+With \code{plot_type = "data"} drawing returns the input unchanged.
+Drawing returns a ggplot object or collection
 for \code{"ggplot"}. Base graphics return the drawn specification or a list
 of specifications invisibly.
 }

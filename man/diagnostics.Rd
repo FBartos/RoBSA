@@ -65,9 +65,11 @@ for autocorrelations. The three main names can be abbreviated.}
 or \code{"data"} to return the prepared specification without drawing.}
 
 \item{show_models}{Distinct model numbers for diagnostics. The default
-considers all models with retained chains.}
+considers all models with retained chains, even if they failed final
+checks or have zero weight.}
 
-\item{lags}{Positive maximum autocorrelation lag in retained draws.}
+\item{lags}{Positive integer maximum autocorrelation lag in retained
+draws. Lag zero is included.}
 
 \item{title}{Include model numbers in panel titles. Defaults to \code{TRUE}
 unless a single model number is supplied.}

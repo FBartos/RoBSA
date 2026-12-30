@@ -318,32 +318,42 @@
 #' @param type Use `"posterior"` for a distribution, `"models"` for model
 #'   estimates, `"survival"`, `"hazard"` or `"event_density"` for predictions,
 #'   and `"trace"`, `"density"` or `"autocorrelation"` for chain diagnostics.
+#'   Use the full names here. The `"density"` option in [plot_prediction()]
+#'   corresponds to `"event_density"` here.
 #' @param parameter A formula term, coefficient ID, displayed level such as
 #'   `"g[B]"`, `"intercept"` or `"aux"`. Defaults to the first predictor
 #'   term or, without predictors, the intercept. Factor terms omit reference
 #'   levels fixed at zero. Posterior and model plots split intercepts and
 #'   auxiliaries by family and omit the undefined exponential auxiliary.
+#'   See `x$plan$design$ids` for coefficient IDs and [summary.RoBSA()]
+#'   for level labels. Specify a nonreference level when selecting one.
 #' @param conditional For posterior and model plots, select models using
 #'   the predictor term's alternative. For prediction plots, use `TRUE`
 #'   with `predictor` or give a term label as in [predict.RoBSA()].
+#'   Diagnostics always use individual models.
 #' @param prior Overlay the priors of the displayed models on a posterior
 #'   plot, weighted by effective prior probabilities. Point masses use the
 #'   probability axis. An unavailable prior density can raise
 #'   `RoBSA_prior_unavailable`.
 #' @param show_models Distinct model numbers for diagnostics. The default
-#'   considers all models with retained chains.
-#' @param lags Positive maximum autocorrelation lag in retained draws.
+#'   considers all models with retained chains, even if they failed final
+#'   checks or have zero weight.
+#' @param lags Positive integer maximum autocorrelation lag in retained
+#'   draws. Lag zero is included.
 #' @param order `"decreasing"` or `"increasing"` for model plots.
 #' @param order_by Sort by model number (`"model"`), posterior mean
 #'   (`"estimate"`), posterior model probability (`"probability"`) or log
 #'   marginal likelihood (`"BF"`). The last gives the same order as Bayes
-#'   factors against a common reference.
+#'   factors against a common reference. Ranking by each model's
+#'   inclusion Bayes factor against all remaining models can differ.
 #' @param time_range Two increasing finite nonnegative limits. The default
 #'   runs from zero to the largest observed time or interval endpoint.
+#'   The initial grid has 101 equally spaced times in response units.
 #'   Density and hazard curves omit zero because the limit can be infinite.
 #' @inheritParams predict.RoBSA
 #' @param samples Number of joint posterior rows to resample for prediction
-#'   curves. Use `NULL` for all weighted draws.
+#'   curves. The default resamples 10,000 rows with replacement and uses
+#'   the fit seed when available. Use `NULL` for all weighted draws.
 #' @param title Show titles for family and diagnostic panels.
 #' @param panel A specification or collection from `prepare_survival_plot()`.
 #' @param plot_type Use `"base"` for base graphics, `"ggplot"` for ggplot2
@@ -358,7 +368,9 @@
 #'
 #' @returns Preparation returns a `bt_plot_spec`, or a named
 #'   `bt_plot_collection` for several panels. Prediction plots store the
-#'   grid in `metadata$grid`. Drawing returns a ggplot object or collection
+#'   grid in `metadata$grid`. Each layer stores its coordinates in `data`.
+#'   With `plot_type = "data"` drawing returns the input unchanged.
+#'   Drawing returns a ggplot object or collection
 #'   for `"ggplot"`. Base graphics return the drawn specification or a list
 #'   of specifications invisibly.
 #' @seealso [plot.RoBSA()], [plot_models()], [plot_prediction()], [diagnostics()]

@@ -22,7 +22,9 @@
 \code{"g[B]"}, \code{"intercept"} or \code{"aux"}. Defaults to the first predictor
 term or, without predictors, the intercept. Factor terms omit reference
 levels fixed at zero. Posterior and model plots split intercepts and
-auxiliaries by family and omit the undefined exponential auxiliary.}
+auxiliaries by family and omit the undefined exponential auxiliary.
+See \code{x$plan$design$ids} for coefficient IDs and \code{\link[=summary.RoBSA]{summary.RoBSA()}}
+for level labels. Specify a nonreference level when selecting one.}
 
 \item{conditional}{If \code{TRUE}, restrict the plot to the alternative for
 the selected predictor term. This option requires a predictor.}
@@ -35,7 +37,8 @@ or \code{"data"} to return the prepared specification without drawing.}
 \item{order_by}{Sort by model number (\code{"model"}), posterior mean
 (\code{"estimate"}), posterior model probability (\code{"probability"}) or log
 marginal likelihood (\code{"BF"}). The last gives the same order as Bayes
-factors against a common reference.}
+factors against a common reference. Ranking by each model's
+inclusion Bayes factor against all remaining models can differ.}
 
 \item{...}{Graphical settings passed to \code{\link[=draw_survival_plot]{draw_survival_plot()}}, including
 \code{main}, \code{xlab}, \code{ylab}, \code{xlim}, \code{ylim}, \code{col}, \code{col.fill}, \code{lty} and \code{lwd}.}

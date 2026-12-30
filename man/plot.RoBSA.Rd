@@ -21,7 +21,9 @@
 \code{"g[B]"}, \code{"intercept"} or \code{"aux"}. Defaults to the first predictor
 term or, without predictors, the intercept. Factor terms omit reference
 levels fixed at zero. Posterior and model plots split intercepts and
-auxiliaries by family and omit the undefined exponential auxiliary.}
+auxiliaries by family and omit the undefined exponential auxiliary.
+See \code{x$plan$design$ids} for coefficient IDs and \code{\link[=summary.RoBSA]{summary.RoBSA()}}
+for level labels. Specify a nonreference level when selecting one.}
 
 \item{conditional}{If \code{TRUE}, restrict the plot to the alternative for
 the selected predictor term. This option requires a predictor.}
