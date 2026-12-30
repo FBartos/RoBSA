@@ -71,6 +71,8 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
 # exp(intercept) * shape fixed. Otherwise keep the usual JAGS samplers.
 .gamma_block <- function(model, time, chains) {
   sites <- model$sites
+  # FactorSlice learns principal directions for at most 32 scalar sites.
+  if (length(sites) > 32L) return(NULL)
   intercept <- model$design$ids[model$design$terms == "intercept"]
   coordinates <- c(intercept, "aux")
   if (!all(model$bindings[coordinates] %in% names(sites)) ||

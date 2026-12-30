@@ -35,3 +35,17 @@ test_that("Gamma starts respect the declared priors and observations", {
   expect_null(block(list(aux=list("gamma-aft"=prior("normal", list(2,1),list(1.5,Inf))))))
   expect_null(block(list(intercept=list("gamma-aft"=prior("cauchy", list(0,1))))))
 })
+
+test_that("the Gamma block stays within the FactorSlice dimension limit", {
+  block <- function(n) {
+    # Intercept, n - 1 contrasts and shape.
+    d <- data.frame(g=factor(rep(seq_len(n), each=2L)), time=seq_len(2L*n), status=1)
+    plan <- RoBSA(Surv(time,status)~g, d, distributions="gamma-aft",
+                  test_predictors=FALSE, only_priors=TRUE)
+    model <- plan$models[[1L]]
+    expect_length(model$sites, n+1L)
+    .gamma_block(model,d$time,1L)
+  }
+  expect_length(block(31L)$model$sampler_plan[[1L]]$nodes, 32L)
+  expect_null(block(32L))
+})
