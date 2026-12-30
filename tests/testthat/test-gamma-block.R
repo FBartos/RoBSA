@@ -49,3 +49,21 @@ test_that("the Gamma block stays within the FactorSlice dimension limit", {
   expect_length(block(31L)$model$sampler_plan[[1L]]$nodes, 32L)
   expect_null(block(32L))
 })
+
+test_that("Gamma sampling uses the adaptation budget for each component", {
+  sampled <- function(adapt, thin) {
+    # The ordinary samplers can warn about incomplete adaptation here.
+    fit <- suppressWarnings(RoBSA(Surv(time,status)~g, .toy(), distributions="gamma-aft",
+      seed=97103L, chains=2L, sample=180L, adapt=adapt, thin=thin, burnin=150L,
+      autofit=FALSE, convergence_checks=NULL), classes="bt_engine_adaptation_warning")
+    expect_identical(fit$table$status,rep("sampled",2L))
+    sites <- vapply(fit$plan$models,function(m) length(m$sites),0L)
+    joint <- vapply(fit$components,function(z) {
+      "BayesTools::FactorSlice" %in% names(z$fit$execution$samplers)
+    },TRUE)
+    unname(joint[order(sites)])
+  }
+  expect_identical(sampled(0L,1L),c(FALSE,FALSE))
+  expect_identical(sampled(7L,2L),c(TRUE,FALSE))
+  expect_identical(sampled(8L,2L),c(TRUE,TRUE))
+})
