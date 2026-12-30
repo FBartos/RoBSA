@@ -22,21 +22,27 @@
 \item{object}{A \code{\link[=RoBSA]{RoBSA()}} fit saved with \code{save = "all"}.}
 
 \item{time}{Vector of finite nonnegative times for survival, hazard
-or density. Omit for a mean or standard deviation.}
+or density, in the units of the fitted response. Omit for a mean or
+standard deviation.}
 
 \item{new_data}{Nonempty data frame supplying every predictor in the
 original units. These rows replace automatic grid construction, even
-when conditioning. Do not combine with \code{covariates_data}.}
+when conditioning. Use known factor levels. Do not combine with
+\code{covariates_data}.}
 
 \item{predictor}{Predictor name or formula term. Vary its factors over
 all fitted levels unless specified in \code{covariates_data}.}
 
 \item{covariates_data}{Data frame of covariate settings. Supply numeric
 predictor values here to vary a continuous predictor. Unspecified
-covariates default to the first factor level or observed numeric mean.}
+covariates default to the first factor level or observed numeric mean.
+Each supplied row is crossed with the unspecified levels of the
+selected factors. With no settings or predictor, the grid has one row.}
 
 \item{type}{One of \code{"survival"} (default), \code{"hazard"}, \code{"density"},
-\code{"mean"} or \code{"sd"}. The last two describe survival time.}
+\code{"mean"} or \code{"sd"}. Survival is the probability of surviving beyond
+\code{time}. Hazard and density are per unit time. The last two describe
+survival time in the original response units.}
 
 \item{summarize}{Return weighted summaries or, if \code{FALSE}, individual draws.}
 
@@ -45,24 +51,33 @@ covariates default to the first factor level or observed numeric mean.}
 
 \item{conditional}{Use \code{TRUE} to condition on the alternative for
 \code{predictor}, or supply a term label such as \code{"x:g"} to condition
-independently of the prediction grid. The default uses all active models.}
+independently of the prediction grid. This restricts both averaged and
+separate results. An always included term keeps all active models,
+as does the default \code{FALSE}. The selected event must have positive mass.}
 
-\item{samples}{Optional positive number of joint rows to resample with
-replacement using the fit seed, per model if \code{averaged = FALSE}.
+\item{samples}{Optional positive integer number of joint rows to resample with
+replacement, per model if \code{averaged = FALSE}. Resampling uses the fit
+seed when set and gives each selected occurrence equal weight.
 By default evaluate all rows with their posterior weights.}
 
 \item{...}{Reserved. Additional arguments are rejected.}
 }
 \value{
 A data frame with \code{row}, \code{time}, \code{outcome}, \code{Mean}, \code{SD}, \code{Median},
-\code{CI_0.025}, \code{CI_0.975} and \code{undefined_mass}. The \code{grid} attribute identifies
-the prediction rows. For survival time moments, \code{time} is \code{NA}.
+\code{CI_0.025}, \code{CI_0.975} and \code{undefined_mass}. Each \code{row} indexes the grid.
+The intervals use the pointwise 2.5 and 97.5 percent posterior quantiles.
+For survival time moments, \code{time} is \code{NA}.
 
 With \code{summarize = FALSE}, a list with \code{values}, \code{rows}, \code{grid}, \code{time}
 and \code{outcome}. The matrix has one row per draw and one column per
-prediction, with time varying fastest. The row metadata use original
-model numbers. With \code{averaged = FALSE}, the result is a list of these
-tables or draw lists named by model number.
+prediction, with time varying fastest. The \code{rows} data frame records
+\code{chain}, \code{iteration}, \code{source}, \code{occurrence}, original \code{model} number,
+\code{log_weight} and \code{family}.
+
+With \code{averaged = FALSE}, the result is a list of these tables or draw
+lists named by model number. Each element also has \code{model} and
+\code{distribution} attributes. All forms carry the prediction settings
+as attributes \code{grid} (also \code{data}), \code{time} and \code{outcome}.
 }
 \description{
 Evaluate each row of \code{new_data} or construct a prediction grid from
@@ -70,10 +85,24 @@ Evaluate each row of \code{new_data} or construct a prediction grid from
 posterior row supplies every quantity at all times and grid points.
 }
 \details{
-Mean hazards and SDs are posterior means of the corresponding conditional
-functions. A nonfinite value, including an undefined log-logistic moment,
-makes the summary for that grid point unavailable. Its \code{undefined_mass}
-reports the affected weight.
+Predictions describe a new observation at the specified covariates.
+Supply unscaled inputs even when the fit standardized predictors.
+For prediction, create transformed predictors as named columns before
+fitting. Inline transformations such as \code{log(x)} can fit successfully
+but leave the prediction grid without the original variable.
+
+Each draw gives the requested function of its fitted survival distribution.
+For example, with \code{type = "sd"}, \code{Mean} averages the within-draw survival
+time SDs and \code{SD} measures posterior uncertainty in those SDs. Likewise,
+the mean hazard averages the draw-specific hazards. It can differ from
+the ratio of the averaged density to the averaged survival probability.
+
+Model weights are proportional to effective prior probability times
+marginal likelihood within the selected population. A nonfinite value,
+including an undefined log-logistic moment, makes all five summary
+statistics unavailable for that row and time. \code{undefined_mass} sums
+the affected weights among the evaluated draws. A positive value
+triggers a \code{RoBSA_prediction_warning}.
 }
 \seealso{
 \code{\link[=plot_prediction]{plot_prediction()}}, \code{\link[=survival_samples]{survival_samples()}}

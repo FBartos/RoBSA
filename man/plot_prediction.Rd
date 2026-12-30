@@ -67,18 +67,23 @@ Density and hazard curves omit zero because the limit can be infinite.}
 
 \item{new_data}{Nonempty data frame supplying every predictor in the
 original units. These rows replace automatic grid construction, even
-when conditioning. Do not combine with \code{covariates_data}.}
+when conditioning. Use known factor levels. Do not combine with
+\code{covariates_data}.}
 
 \item{predictor}{Predictor name or formula term. Vary its factors over
 all fitted levels unless specified in \code{covariates_data}.}
 
 \item{covariates_data}{Data frame of covariate settings. Supply numeric
 predictor values here to vary a continuous predictor. Unspecified
-covariates default to the first factor level or observed numeric mean.}
+covariates default to the first factor level or observed numeric mean.
+Each supplied row is crossed with the unspecified levels of the
+selected factors. With no settings or predictor, the grid has one row.}
 
 \item{conditional}{Use \code{TRUE} to condition on the alternative for
 \code{predictor}, or supply a term label such as \code{"x:g"} to condition
-independently of the prediction grid. The default uses all active models.}
+independently of the prediction grid. This restricts both averaged and
+separate results. An always included term keeps all active models,
+as does the default \code{FALSE}. The selected event must have positive mass.}
 
 \item{plot_type}{Use \code{"base"} for base graphics, \code{"ggplot"} for ggplot2
 or \code{"data"} to return the prepared specification without drawing.}

@@ -68,14 +68,17 @@ Density and hazard curves omit zero because the limit can be infinite.}
 
 \item{new_data}{Nonempty data frame supplying every predictor in the
 original units. These rows replace automatic grid construction, even
-when conditioning. Do not combine with \code{covariates_data}.}
+when conditioning. Use known factor levels. Do not combine with
+\code{covariates_data}.}
 
 \item{predictor}{Predictor name or formula term. Vary its factors over
 all fitted levels unless specified in \code{covariates_data}.}
 
 \item{covariates_data}{Data frame of covariate settings. Supply numeric
 predictor values here to vary a continuous predictor. Unspecified
-covariates default to the first factor level or observed numeric mean.}
+covariates default to the first factor level or observed numeric mean.
+Each supplied row is crossed with the unspecified levels of the
+selected factors. With no settings or predictor, the grid has one row.}
 
 \item{samples}{Number of joint posterior rows to resample for prediction
 curves. Use \code{NULL} for all weighted draws.}
