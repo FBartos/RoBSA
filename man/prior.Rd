@@ -57,5 +57,5 @@ plot(p1)
 \seealso{
 \code{\link[=prior_none]{prior_none()}}, \code{\link[=prior_informed]{prior_informed()}}, \code{\link[=get_default_prior_beta_alt]{get_default_prior_beta_alt()}},
 \link[stats:Normal]{stats::Normal}, \link[stats:Lognormal]{stats::Lognormal}, \link[stats:Cauchy]{stats::Cauchy}, \link[stats:Beta]{stats::Beta},
-\link[stats:Exponential]{stats::Exponential}, \link[stats:family]{stats::Gamma}
+\link[stats:Exponential]{stats::Exponential}, \code{\link[stats:GammaDist]{stats::dgamma()}}
 }

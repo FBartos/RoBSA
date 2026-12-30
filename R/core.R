@@ -273,7 +273,7 @@ get_default_prior_aux <- function() {
 #'   support bounds and contrast information.
 #' @seealso [prior_none()], [prior_informed()], [get_default_prior_beta_alt()],
 #'   [stats::Normal], [stats::Lognormal], [stats::Cauchy], [stats::Beta],
-#'   [stats::Exponential], [stats::Gamma]
+#'   [stats::Exponential], [stats::dgamma()]
 #' @examples
 #' # Normal prior and its restriction to positive values
 #' p1 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1))
