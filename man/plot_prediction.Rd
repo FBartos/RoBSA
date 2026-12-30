@@ -90,7 +90,8 @@ as does the default \code{FALSE}. The selected event must have positive mass.}
 or \code{"data"} to return the prepared specification without drawing.}
 
 \item{samples}{Number of joint posterior rows to resample for the
-curves. Use \code{NULL} for all weighted draws.}
+curves. By default, resample 10,000 rows with replacement, using the
+fit seed when available. Use \code{NULL} for all weighted draws.}
 
 \item{...}{Graphical settings passed to \code{\link[=draw_survival_plot]{draw_survival_plot()}}.}
 }
@@ -102,7 +103,10 @@ specification or list of specifications invisibly.
 \description{
 Plot the posterior mean and pointwise central 95 percent interval for
 each prediction row. The three shortcuts select the corresponding
-quantity in \code{plot_prediction()}.
+quantity in \code{plot_prediction()}. Lines and ribbons use \code{\link[=predict.RoBSA]{predict.RoBSA()}}
+with model averaging over the selected population. Time is in response
+units. The hazard curve averages draw-specific hazards and the ribbons
+describe uncertainty in the curves at each time.
 }
 \examples{
 \dontrun{

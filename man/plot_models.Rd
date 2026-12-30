@@ -41,7 +41,9 @@ factors against a common reference. Ranking by each model's
 inclusion Bayes factor against all remaining models can differ.}
 
 \item{...}{Graphical settings passed to \code{\link[=draw_survival_plot]{draw_survival_plot()}}, including
-\code{main}, \code{xlab}, \code{ylab}, \code{xlim}, \code{ylim}, \code{col}, \code{col.fill}, \code{lty} and \code{lwd}.}
+\code{main} for the title, \code{xlab} and \code{ylab} for axis labels, \code{xlim} and
+\code{ylim} for axis limits, \code{col} and \code{col.fill} for line and fill colors,
+and \code{lty} and \code{lwd} for line type and width.}
 }
 \value{
 For \code{"data"}, the prepared plot or collection. For \code{"ggplot"},
@@ -51,7 +53,11 @@ specification or list of specifications invisibly.
 \description{
 Plot the posterior mean and central 95 percent interval for each model
 and the average over the displayed models. Marker sizes reflect posterior
-model probabilities within the panel.
+model probabilities within the panel. The final row summarizes the
+posterior mixture using these probabilities. Its interval uses the
+quantiles of the mixture. The point layer records \code{model}, \code{probability},
+\code{x} (mean), \code{lower}, \code{upper} and \code{y} (row position). The average row
+has \code{model = NA} and \code{probability = 1}.
 }
 \examples{
 \dontrun{
@@ -79,6 +85,7 @@ fit <- RoBSA(
   parallel = TRUE, seed = 1
 )
 do.call(RoBSA.options, old)
+# Compare the treatment effect across models and with the average.
 plot_models(fit, parameter = "treatment")
 }
 }

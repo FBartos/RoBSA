@@ -40,7 +40,9 @@ probability axis. An unavailable prior density can raise
 \code{lty}, \code{lwd} and \code{col.fill} for line color, type, width and fill color.}
 
 \item{...}{Graphical settings passed to \code{\link[=draw_survival_plot]{draw_survival_plot()}}, including
-\code{main}, \code{xlab}, \code{ylab}, \code{xlim}, \code{ylim}, \code{col}, \code{col.fill}, \code{lty} and \code{lwd}.}
+\code{main} for the title, \code{xlab} and \code{ylab} for axis labels, \code{xlim} and
+\code{ylim} for axis limits, \code{col} and \code{col.fill} for line and fill colors,
+and \code{lty} and \code{lwd} for line type and width.}
 }
 \value{
 For \code{"data"}, the prepared plot or collection. For \code{"ggplot"},
@@ -51,6 +53,14 @@ specification or list of specifications invisibly.
 Display model-averaged or conditional posterior distributions, with
 optional prior curves. A factor term shows a distribution for each
 nonreference level. For predicted curves see \code{\link[=plot_prediction]{plot_prediction()}}.
+}
+\details{
+Predictor effects are on the fitted log time scale. Within a panel
+the posterior weights sum to one for each displayed quantity. Spikes
+give the probability at fixed values. The continuous curve is a
+weighted kernel density scaled by the remaining probability. Prior
+overlays use the same models and normalize their effective prior
+probabilities within the panel.
 }
 \examples{
 \dontrun{
@@ -78,6 +88,7 @@ fit <- RoBSA(
   parallel = TRUE, seed = 1
 )
 do.call(RoBSA.options, old)
+# Model-averaged log time ratio for the new treatment versus standard
 plot(fit, parameter = "treatment")
 }
 }

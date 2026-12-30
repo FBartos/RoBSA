@@ -55,7 +55,8 @@
 
 \item{parameter}{Term, coefficient ID, displayed level, \code{"intercept"}
 or \code{"aux"}. Defaults to the first predictor term or the intercept
-for an intercept-only model.}
+for an intercept-only model. See \code{fit$plan$design$ids} for coefficient
+IDs. Reference levels fixed at zero are unavailable.}
 
 \item{type}{Use \code{"trace"} for iteration traces, \code{"density"} (also
 \code{"densities"}) for overlaid chain densities or \code{"autocorrelation"}
@@ -85,7 +86,11 @@ specification or list of specifications invisibly.
 Compare chains for each free coefficient of the selected term and
 model. A factor level selects the coefficients that contribute to it.
 Fixed coefficients and models without chains are skipped. Use
-\code{summary(fit, type = "diagnostics")} for numerical diagnostics.
+\code{summary(fit, type = "diagnostics")} for numerical diagnostics and
+\code{summary(fit, type = "individual")} for estimates by active model.
+Diagnostics require at least one retained chain with a free coefficient
+for the selection. Density and autocorrelation plots require variation
+within each displayed chain.
 }
 \seealso{
 \code{\link[=summary.RoBSA]{summary.RoBSA()}}, \code{\link[=check_RoBSA]{check_RoBSA()}}, \code{\link[=set_convergence_checks]{set_convergence_checks()}}

@@ -25,11 +25,20 @@ draw_survival_plot <- function(panel, plot_type = "base", dots_prior = NULL, ...
 #' optional prior curves. A factor term shows a distribution for each
 #' nonreference level. For predicted curves see [plot_prediction()].
 #'
+#' Predictor effects are on the fitted log time scale. Within a panel
+#' the posterior weights sum to one for each displayed quantity. Spikes
+#' give the probability at fixed values. The continuous curve is a
+#' weighted kernel density scaled by the remaining probability. Prior
+#' overlays use the same models and normalize their effective prior
+#' probabilities within the panel.
+#'
 #' @inheritParams prepare_survival_plot
 #' @param conditional If `TRUE`, restrict the plot to the alternative for
 #'   the selected predictor term. This option requires a predictor.
 #' @param ... Graphical settings passed to [draw_survival_plot()], including
-#'   `main`, `xlab`, `ylab`, `xlim`, `ylim`, `col`, `col.fill`, `lty` and `lwd`.
+#'   `main` for the title, `xlab` and `ylab` for axis labels, `xlim` and
+#'   `ylim` for axis limits, `col` and `col.fill` for line and fill colors,
+#'   and `lty` and `lwd` for line type and width.
 #' @returns For `"data"`, the prepared plot or collection. For `"ggplot"`,
 #'   a ggplot object or collection. Base graphics return the drawn
 #'   specification or list of specifications invisibly.
@@ -60,6 +69,7 @@ draw_survival_plot <- function(panel, plot_type = "base", dots_prior = NULL, ...
 #'   parallel = TRUE, seed = 1
 #' )
 #' do.call(RoBSA.options, old)
+#' # Model-averaged log time ratio for the new treatment versus standard
 #' plot(fit, parameter = "treatment")
 #' }
 plot.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",prior=FALSE,dots_prior=NULL,...) {
@@ -71,7 +81,11 @@ plot.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",prior
 #'
 #' Plot the posterior mean and central 95 percent interval for each model
 #' and the average over the displayed models. Marker sizes reflect posterior
-#' model probabilities within the panel.
+#' model probabilities within the panel. The final row summarizes the
+#' posterior mixture using these probabilities. Its interval uses the
+#' quantiles of the mixture. The point layer records `model`, `probability`,
+#' `x` (mean), `lower`, `upper` and `y` (row position). The average row
+#' has `model = NA` and `probability = 1`.
 #'
 #' @name plot_models
 #' @inheritParams plot.RoBSA
@@ -104,6 +118,7 @@ plot.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",prior
 #'   parallel = TRUE, seed = 1
 #' )
 #' do.call(RoBSA.options, old)
+#' # Compare the treatment effect across models and with the average.
 #' plot_models(fit, parameter = "treatment")
 #' }
 plot_models.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",
@@ -116,13 +131,17 @@ plot_models.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base
 #'
 #' Plot the posterior mean and pointwise central 95 percent interval for
 #' each prediction row. The three shortcuts select the corresponding
-#' quantity in `plot_prediction()`.
+#' quantity in `plot_prediction()`. Lines and ribbons use [predict.RoBSA()]
+#' with model averaging over the selected population. Time is in response
+#' units. The hazard curve averages draw-specific hazards and the ribbons
+#' describe uncertainty in the curves at each time.
 #'
 #' @param type One of `"survival"`, `"hazard"` or `"density"`.
 #' @inheritParams predict.RoBSA
 #' @inheritParams prepare_survival_plot
 #' @param samples Number of joint posterior rows to resample for the
-#'   curves. Use `NULL` for all weighted draws.
+#'   curves. By default, resample 10,000 rows with replacement, using the
+#'   fit seed when available. Use `NULL` for all weighted draws.
 #' @param ... Graphical settings passed to [draw_survival_plot()].
 #' @inherit plot.RoBSA return
 #' @seealso [predict.RoBSA()], [plot.RoBSA()]
@@ -197,13 +216,18 @@ plot_hazard <- function(x,time_range=NULL,new_data=NULL,predictor=NULL,covariate
 #' Compare chains for each free coefficient of the selected term and
 #' model. A factor level selects the coefficients that contribute to it.
 #' Fixed coefficients and models without chains are skipped. Use
-#' `summary(fit, type = "diagnostics")` for numerical diagnostics.
+#' `summary(fit, type = "diagnostics")` for numerical diagnostics and
+#' `summary(fit, type = "individual")` for estimates by active model.
+#' Diagnostics require at least one retained chain with a free coefficient
+#' for the selection. Density and autocorrelation plots require variation
+#' within each displayed chain.
 #'
 #' @name diagnostics
 #' @param fit A [RoBSA()] fit saved with `save = "all"`.
 #' @param parameter Term, coefficient ID, displayed level, `"intercept"`
 #'   or `"aux"`. Defaults to the first predictor term or the intercept
-#'   for an intercept-only model.
+#'   for an intercept-only model. See `fit$plan$design$ids` for coefficient
+#'   IDs. Reference levels fixed at zero are unavailable.
 #' @param type Use `"trace"` for iteration traces, `"density"` (also
 #'   `"densities"`) for overlaid chain densities or `"autocorrelation"`
 #'   for autocorrelations. The three main names can be abbreviated.
