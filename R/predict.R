@@ -157,7 +157,12 @@
 #' including an undefined log-logistic moment, makes all five summary
 #' statistics unavailable for that row and time. `undefined_mass` sums
 #' the affected weights among the evaluated draws. A positive value
-#' triggers a `RoBSA_prediction_warning`.
+#' triggers a `RoBSA_prediction_warning`. Very small weights can round to
+#' zero. If the statistics are missing with zero reported mass, inspect
+#' `values` and `rows$log_weight` with `summarize = FALSE`.
+#'
+#' Conditioning on a term with no active alternative raises `bt_empty_event`
+#' for averaged predictions and `RoBSA_input_error` for separate results.
 #'
 #' @returns A data frame with `row`, `time`, `outcome`, `Mean`, `SD`, `Median`,
 #'   `CI_0.025`, `CI_0.975` and `undefined_mass`. Each `row` indexes the grid.

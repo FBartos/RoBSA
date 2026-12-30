@@ -102,7 +102,12 @@ marginal likelihood within the selected population. A nonfinite value,
 including an undefined log-logistic moment, makes all five summary
 statistics unavailable for that row and time. \code{undefined_mass} sums
 the affected weights among the evaluated draws. A positive value
-triggers a \code{RoBSA_prediction_warning}.
+triggers a \code{RoBSA_prediction_warning}. Very small weights can round to
+zero. If the statistics are missing with zero reported mass, inspect
+\code{values} and \code{rows$log_weight} with \code{summarize = FALSE}.
+
+Conditioning on a term with no active alternative raises \code{bt_empty_event}
+for averaged predictions and \code{RoBSA_input_error} for separate results.
 }
 \seealso{
 \code{\link[=plot_prediction]{plot_prediction()}}, \code{\link[=survival_samples]{survival_samples()}}
