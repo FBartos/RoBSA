@@ -121,8 +121,9 @@ public:
 };
 
 // A fully observed likelihood. Codes 0:3 retain the original time and
-// interval endpoints. Code 4 holds a cell's number of events, their mean
-// log time, and the family-specific statistic prepared by .cell_likelihood.
+// interval endpoints. Code 4 holds event counts and cell statistics.
+// For Weibull and lognormal events the mean log time is logTime - end.
+// Older grouped rows stored the mean in logTime and always had end = 0.
 class Cells final : public jags::VectorDist {
 public:
     Cells() : VectorDist("drobsa_cells",10) {}
@@ -167,11 +168,13 @@ public:
             } else if (family==Exponential) {
                 total += -n*eta - std::exp(moment-eta);
             } else if (family==Weibull) {
-                if (n>0.) total += n*(constant + a*z - lt);
+                const double distance = p[4][i];
+                if (n>0.) total += n*(constant + a*(z-distance) - (lt-distance));
                 total -= std::exp(a*(moment-eta) + p[9][i]);
             } else if (family==LogNormal) {
-                const double dev = z/a;
-                total += n*(constant-lt-0.5*dev*dev) - 0.5*moment/a/a;
+                const double distance = p[4][i];
+                const double dev = (z-distance)/a;
+                total += n*(constant-(lt-distance)-0.5*dev*dev) - 0.5*moment/a/a;
             } else if (family==Gamma) {
                 total += n*(a*z-lt-constant) - std::exp(moment-eta);
             }

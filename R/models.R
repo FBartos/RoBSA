@@ -109,16 +109,24 @@
     observed <- as.numeric(y$status[index] == 1L)
     count <- totals(observed)
     times <- lt[index]
-    center <- totals(observed * times) / pmax(1, count)
     rows$status[representative] <- 4L
     rows$count[representative] <- count
-    rows$logTime[representative] <- center
+    top <- vapply(split(times, id), max, 0)
+    shift <- times - top[id]
+    if (family %in% c("lnorm-aft","weibull-aft")) {
+      # Subtract an anchor before summing nearly equal log times. Grouped
+      # rows have no interval endpoint. Store the distance from the anchor
+      # to the event mean there, keeping both parts separate for scoring.
+      distance <- -totals(observed * shift) / pmax(1, count)
+      rows$logTime[representative] <- top
+      rows$end[representative] <- distance
+    } else {
+      rows$logTime[representative] <- totals(observed * times) / pmax(1, count)
+    }
     if (family == "lnorm-aft") {
-      rows$moment[representative] <- totals((times - center[id])^2)
+      rows$moment[representative] <- totals((shift + distance[id])^2)
     } else {
       # Normalize by the largest log time to keep sums representable.
-      top <- vapply(split(times, id), max, 0)
-      shift <- times - top[id]
       if (family == "weibull-aft") {
         rows$moment[representative] <- top
         extra <- list(shift=unname(shift), group=id)

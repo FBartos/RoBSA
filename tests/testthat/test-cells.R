@@ -42,3 +42,23 @@ test_that("cell keys preserve distinct doubles and nonzero point nulls", {
   expect_equal(m$data$count, c(2L,1L,1L))
   expect_equal(m$data$cell, c(1L,1L,2L))
 })
+
+test_that("concentrated cells retain the original event likelihood", {
+  width <- 1e-11
+  origin <- log(86400)
+  eta <- origin + width*c(-.125,0,.125)
+  for (family in c("lnorm-aft","weibull-aft")) {
+    aux <- if (family=="lnorm-aft") width else 1/width
+    for (spread in c(0,width)) {
+      d <- data.frame(time=rep(86400*c(1-spread,1+spread),128L),status=1L)
+      plan <- RoBSA(Surv(time,status)~1, d, distributions=family, only_priors=TRUE,
+                    prior_intercept=setNames(list(prior("normal",list(origin,10*width))),family),
+                    prior_aux=setNames(list(prior("point",list(aux))),family))
+      fit <- BayesTools::bt_fit(plan$models[[1L]], chains=1L, sample=40L, burnin=30L,
+                                adapt=500L, seed=349109L)
+      score <- BayesTools::bt_jags_target(fit)
+      reference <- vapply(eta, function(mu) sum(.score(d$time,mu,aux,family,1L)), 0)
+      expect_lt(max(abs(score(cbind(mu_intercept=eta,aux=aux))-reference)),1e-8)
+    }
+  }
+})
