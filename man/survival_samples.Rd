@@ -32,7 +32,9 @@ survival_samples(x, event = NULL, n = NULL, seed = NULL)
 Sample extraction requires \code{save = "all"}.}
 
 \item{event}{Optional formula term label to condition on its alternative,
-or a family name prefixed with \code{"family:"}, e.g. \code{"family:weibull-aft"}.}
+or a family name prefixed with \code{"family:"}, e.g. \code{"family:weibull-aft"}.
+Without an event use all active models. A declared event with no
+active model raises \code{bt_empty_event}.}
 
 \item{n}{Optional positive integer. By default keep all selected draws
 with their posterior weights. Supply \code{n} to resample that many joint
@@ -46,17 +48,20 @@ rows with replacement and return equal weights.}
 
 \item{row.names}{Optional row names for the resulting data frame.}
 
-\item{optional, stringsAsFactors}{Standard conversion arguments. Columns
-retain their table names and character labels.}
+\item{optional, stringsAsFactors}{Accepted for compatibility. Columns
+retain their table names and character labels regardless of these settings.}
 }
 \value{
 \code{survival_samples()} returns a \code{bt_samples} object. Use
 \code{as.matrix()} for values and \code{info <- BayesTools::bt_sample_info(draws)}
-for model, chain, iteration and log weight. For draws from fit \code{x},
-\code{x$rows[info$model]} gives the original model numbers.
+for \code{model}, \code{chain}, \code{iteration}, \code{source}, \code{occurrence} and \code{log_weight}.
+For draws from fit \code{x}, \code{x$rows[info$model]} gives the original model
+numbers. A source row can occur more than once after resampling.
 
 \code{coef()} returns a named numeric vector of predictor means, including
-factor level contributions. The vector is empty for an intercept-only
+factor level contributions, on the fitted log time scale. These are
+the ensemble estimates from \code{\link[=summary.RoBSA]{summary.RoBSA()}} with the default factor
+transformation. The vector is empty for an intercept-only
 model. Intercepts and auxiliaries are available by family through
 \code{summary(object, parameters = TRUE)}.
 
@@ -70,10 +75,19 @@ from the same model and draw. Use \code{coef()} for model-averaged posterior
 means and \code{as.data.frame()} for full-precision tables.
 }
 \details{
-A term absent from a model contributes zero. The exponential auxiliary
-is undefined. Use \code{\link[BayesTools:samples]{BayesTools::bt_sample_masks()}} to distinguish fixed
-and undefined entries. Compact fits retain coefficient means and summary
-tables at the default probabilities.
+An active model has positive effective prior probability and a successful
+fit. Each contributes its posterior probability, renormalized within
+the event and divided equally among its rows. A fully fixed model supplies
+one row. Use \code{exp(info$log_weight)} for the weights of the returned rows.
+
+The columns are the fitted design coefficients (\code{x$plan$design$ids})
+and \code{aux}. A term absent from a model contributes zero. A term under
+its null contributes according to its declared null prior. The exponential
+auxiliary is undefined (\code{NA}). The meaning of \code{aux} varies by family.
+Use \code{\link[BayesTools:samples]{BayesTools::bt_sample_masks()}} for the \code{defined} and \code{atom} matrices.
+A fixed value has \code{atom = TRUE} and an undefined value has \code{atom = NA}.
+Compact fits retain coefficient means and summary tables at the default
+probabilities.
 }
 \seealso{
 \code{\link[=predict.RoBSA]{predict.RoBSA()}}, \code{\link[=summary.RoBSA]{summary.RoBSA()}}

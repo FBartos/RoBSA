@@ -144,29 +144,43 @@
 #'   Sample extraction requires `save = "all"`.
 #' @param event Optional formula term label to condition on its alternative,
 #'   or a family name prefixed with `"family:"`, e.g. `"family:weibull-aft"`.
+#'   Without an event use all active models. A declared event with no
+#'   active model raises `bt_empty_event`.
 #' @param n Optional positive integer. By default keep all selected draws
 #'   with their posterior weights. Supply `n` to resample that many joint
 #'   rows with replacement and return equal weights.
 #' @param seed Optional nonnegative integer for resampling. Requires `n`.
 #' @param object A [RoBSA()] fit.
 #' @param row.names Optional row names for the resulting data frame.
-#' @param optional,stringsAsFactors Standard conversion arguments. Columns
-#'   retain their table names and character labels.
+#' @param optional,stringsAsFactors Accepted for compatibility. Columns
+#'   retain their table names and character labels regardless of these settings.
 #' @param ... Reserved. Additional arguments are rejected.
 #'
 #' @details
-#' A term absent from a model contributes zero. The exponential auxiliary
-#' is undefined. Use [BayesTools::bt_sample_masks()] to distinguish fixed
-#' and undefined entries. Compact fits retain coefficient means and summary
-#' tables at the default probabilities.
+#' An active model has positive effective prior probability and a successful
+#' fit. Each contributes its posterior probability, renormalized within
+#' the event and divided equally among its rows. A fully fixed model supplies
+#' one row. Use `exp(info$log_weight)` for the weights of the returned rows.
+#'
+#' The columns are the fitted design coefficients (`x$plan$design$ids`)
+#' and `aux`. A term absent from a model contributes zero. A term under
+#' its null contributes according to its declared null prior. The exponential
+#' auxiliary is undefined (`NA`). The meaning of `aux` varies by family.
+#' Use [BayesTools::bt_sample_masks()] for the `defined` and `atom` matrices.
+#' A fixed value has `atom = TRUE` and an undefined value has `atom = NA`.
+#' Compact fits retain coefficient means and summary tables at the default
+#' probabilities.
 #'
 #' @returns `survival_samples()` returns a `bt_samples` object. Use
 #'   `as.matrix()` for values and `info <- BayesTools::bt_sample_info(draws)`
-#'   for model, chain, iteration and log weight. For draws from fit `x`,
-#'   `x$rows[info$model]` gives the original model numbers.
+#'   for `model`, `chain`, `iteration`, `source`, `occurrence` and `log_weight`.
+#'   For draws from fit `x`, `x$rows[info$model]` gives the original model
+#'   numbers. A source row can occur more than once after resampling.
 #'
 #'   `coef()` returns a named numeric vector of predictor means, including
-#'   factor level contributions. The vector is empty for an intercept-only
+#'   factor level contributions, on the fitted log time scale. These are
+#'   the ensemble estimates from [summary.RoBSA()] with the default factor
+#'   transformation. The vector is empty for an intercept-only
 #'   model. Intercepts and auxiliaries are available by family through
 #'   `summary(object, parameters = TRUE)`.
 #'
