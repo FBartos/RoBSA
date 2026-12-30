@@ -257,7 +257,8 @@ coef.RoBSA <- function(object, ...) {
 #' retained free coefficients, including those from excluded models
 #' with diagnostics. The model and diagnostic tables remain available
 #' when averaging fails. Compact fits require the default quantiles and
-#' factor transformation for estimate summaries.
+#' factor transformation for estimate summaries. Use [check_RoBSA()]
+#' to retrieve fit warnings. The summary tables omit these messages.
 #'
 #' @returns A `summary.RoBSA` object inheriting from `bt_table_set`.
 #'   The ensemble includes `components_distributions` and, where applicable,
@@ -427,8 +428,11 @@ as.data.frame.RoBSA <- function(x, row.names=NULL, optional=FALSE, stringsAsFact
 #' Missing values appear as dashes. The call does not record later updates.
 #'
 #' @param x A [summary.RoBSA()] object.
-#' @param digits Nonnegative integer number of decimal places. By default
-#'   tables use three places and adapt Bayes factor precision to magnitude.
+#' @param digits Integer from 0 to 50 giving the number of decimal places.
+#'   By default tables use three places and adapt Bayes factor precision
+#'   to magnitude. A linear Bayes factor below one can appear as a
+#'   reciprocal. ESS is printed as an integer and `MCMC_error` uses two
+#'   extra decimal places.
 #' @param ... Reserved. Additional arguments are rejected.
 #' @returns `x` invisibly. Printing leaves the full-precision tables intact.
 print.summary.RoBSA <- function(x, digits = NULL, ...) {

@@ -9,8 +9,11 @@
 \arguments{
 \item{x}{A \code{\link[=summary.RoBSA]{summary.RoBSA()}} object.}
 
-\item{digits}{Nonnegative integer number of decimal places. By default
-tables use three places and adapt Bayes factor precision to magnitude.}
+\item{digits}{Integer from 0 to 50 giving the number of decimal places.
+By default tables use three places and adapt Bayes factor precision
+to magnitude. A linear Bayes factor below one can appear as a
+reciprocal. ESS is printed as an integer and \code{MCMC_error} uses two
+extra decimal places.}
 
 \item{...}{Reserved. Additional arguments are rejected.}
 }

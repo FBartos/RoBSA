@@ -110,7 +110,8 @@ its ratio to posterior SD (\code{MCMC_SD_error}), \code{ESS} and \code{R_hat} fo
 retained free coefficients, including those from excluded models
 with diagnostics. The model and diagnostic tables remain available
 when averaging fails. Compact fits require the default quantiles and
-factor transformation for estimate summaries.
+factor transformation for estimate summaries. Use \code{\link[=check_RoBSA]{check_RoBSA()}}
+to retrieve fit warnings. The summary tables omit these messages.
 }
 \examples{
 \dontrun{
