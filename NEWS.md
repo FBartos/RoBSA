@@ -8,6 +8,13 @@
 - `summary()` and `predict()` tables use `Mean`, `SD`, `Median` and `CI_` columns, and `as.data.frame()` stacks the summary tables
 - tables print Bayes factors with digits that suit their size, and those below one as `1/x`
 - report fit and evidence failures separately from excluded and constant models
+- `coef()` and conditional tables show the effect of each factor level, in the declared coding, instead of the contrast coordinates
+
+### fixes
+- `predict()` for a single time or a single row used the wrong draws
+- interval-censored observations were matched to the wrong rows of the predictors, results of such analyses change
+- `update()` could use the wrong priors and miss the alternative models
+- sign and log scale of the gamma intercept in `extract_flexsurv()`, which changes priors calibrated with it
 
 ## version 1.2.0
 ### changes
