@@ -4,6 +4,7 @@
 # Rows map the coefficients of a term to its displayed quantities: one row per
 # cell of a term with factors using canonical predictor-attached naming via
 # BayesTools::bt_term_cells(), and the coefficient itself otherwise.
+# See `.term_estimates()` for the model and estimand.
 .term_basis <- function(design, term) {
   ids <- design$ids[design$terms == term]
   used <- design$variables[design$columns[match(term, design$terms), ] > 0]
@@ -14,6 +15,42 @@
   tc$block
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Moments and quantiles of a weighted posterior column
+#'
+#' Summarizes finite draws for survival parameters, predictions and model plots.
+#'
+#' @section Model and estimand of the empirical posterior summary:
+#' For values \eqn{v_j} of a quantity in one selected AFT population, let
+#' \eqn{q_j} denote normalized occurrence weights. Its empirical CDF,
+#' mean and population SD are
+#' \deqn{F(v)=\sum_j q_j 1[v_j\le v],\qquad m=\sum_j q_j v_j,\qquad d=\sqrt{\sum_j q_j(v_j-m)^2}.}
+#' The quantile is the smallest observed value at which \eqn{F} reaches
+#' the requested probability, with the minimum at zero.
+#'
+#' @section Derivation:
+#' 1. Give the `values` matrix and `log_weight` to `BayesTools::bt_draws()`
+#'    for masses proportional to \eqn{\exp(\mathrm{log\_weight}_j)}.
+#' 2. Request the median and `probs` from `BayesTools::bt_summary()` on
+#'    this population. Each column has its own marginal summary.
+#'
+#' @section What must not change:
+#' Keep discrete jumps in the CDF and use population SD even when rows
+#' have equal weights. Undefined predictions go through `.predict_population()`.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-maths-s1.R` and `tests/testthat/test-ensemble.R`.
+#'
+#' @param values One row per occurrence.
+#' @param log_weight Log masses in occurrence order.
+#' @param probs Additional quantile probabilities.
+#' @return One row per column with moments and quantiles.
+#' @noRd
 .estimate_table <- function(values, log_weight, probs = c(.025, .975)) {
   if (any(!is.finite(values))) .fail("Summary requires finite values for every draw.", "RoBSA_undefined")
   table <- BayesTools::bt_summary(BayesTools::bt_draws(values, log_weights = log_weight), c(.5, probs))
@@ -21,6 +58,50 @@
   table
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Posterior contributions of predictor terms
+#'
+#' Supplies term summaries and the means returned by `coef.RoBSA()`.
+#'
+#' @section Model and estimand of the contribution of a term:
+#' In \eqn{\eta=\alpha+\sum_k X_k b_k}, report the marginal posterior
+#' of \eqn{v_k=C_k b_k} for each term. For factors, \eqn{C_k} evaluates
+#' the fitted contrast products at each level combination, with numeric
+#' multipliers set to one fitted unit. For a numeric term it is one.
+#' Use the full ensemble or condition separately on \eqn{H_k=1} for
+#' each term. Raw coordinates use the identity in place of \eqn{C_k}.
+#'
+#' @section Derivation:
+#' 1. Select the coefficient `ids` and optional event `term` with
+#'    `BayesTools::bt_samples()`. Conditional output skips terms with no
+#'    active alternative. Absent terms contribute zero to the full average.
+#' 2. `.term_basis()` takes the block from `BayesTools::bt_term_cells()`
+#'    with reference rows retained for factors. Each row of `values`
+#'    is a draw, so the transformed matrix is \eqn{B_k C_k^\top}.
+#' 3. Give this matrix and the log weights from `BayesTools::bt_sample_info()`
+#'    to `.estimate_table()`. `coef.RoBSA()` takes the unconditional mean
+#'    column, including fixed reference rows and excluding the intercept.
+#'    Not stated in the help which posterior statistic `coef.RoBSA()` selects.
+#'
+#' @section What must not change:
+#' Transform joint draws before computing quantiles. Conditional rows
+#' for different terms need not describe the same population.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-event-targets.R`, `tests/testthat/test-ensemble.R`
+#' and `tests/testthat/test-compatibility.R`.
+#'
+#' @param x Fitted ensemble.
+#' @param conditional Whether to select each alternative in turn.
+#' @param probs Additional quantile probabilities.
+#' @param transform Whether to report level contributions.
+#' @return A table by term and displayed coordinate.
+#' @noRd
 .term_estimates <- function(x, conditional, probs = c(.025, .975), transform = TRUE) {
   design <- x$plan$design
   terms <- setdiff(unique(design$terms), "intercept")
@@ -37,6 +118,7 @@
 }
 
 # The intercept and auxiliary have a separate meaning in each family.
+# See `summary.RoBSA()` for the model and estimand.
 .family_estimates <- function(x, probs = c(.025, .975)) {
   do.call(rbind, lapply(unique(x$table$family[x$rows]), function(family) {
     ids <- c("mu_intercept", if (family != "exp-aft") "aux")
@@ -48,6 +130,7 @@
   }))
 }
 
+# See `summary.RoBSA()` for the model and estimand.
 .model_estimates <- function(x, probs = c(.025, .975)) {
   do.call(rbind, lapply(x$rows, function(i) {
     component <- x$components[[i]]
@@ -75,6 +158,7 @@
   out
 }
 
+# See `summary.RoBSA()` for the model and estimand.
 .add_exp_columns <- function(table) {
   if (is.null(table)) return(NULL)
   auxiliary <- table$parameter == "aux" & grepl("^(family|model)/", table$component)
@@ -84,6 +168,7 @@
   table
 }
 
+# See `.term_estimates()` for the model and estimand.
 coef.RoBSA <- function(object, ...) {
   .require_fit(object)
   .no_dots(...)
@@ -186,6 +271,61 @@ coef.RoBSA <- function(object, ...) {
   )
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Family, model and ensemble summaries
+#'
+#' Combines the parameter estimates and model comparisons of a survival fit.
+#'
+#' @section Model and estimand of the reported posterior populations:
+#' In the AFT mixture, terms share the fitted scale in `.term_estimates()`.
+#' For each family \eqn{d}, summarize its log scale and, where defined,
+#' auxiliary under \eqn{P(\theta\mid y,D=d)}. Individual estimates use
+#' \eqn{P(\theta\mid y,M=i)} for one model at a time. Report comparisons
+#' of families and tested alternatives using `.inference()`.
+#'
+#' @section Derivation:
+#' 1. `.family_estimates()` requests `mu_intercept` and any `aux` from
+#'    `BayesTools::bt_samples()` under the family event. Thus each model
+#'    receives \eqn{w_i/\sum_{k:D_k=d}w_k} within its family.
+#' 2. `.model_estimates()` takes the model's fitted coordinates, with
+#'    one exact row or equal log weights for its chain rows. Both paths
+#'    use `.estimate_table()`. Compact records supply stored default tables.
+#'    Not stated whether `transform_factors` should also apply to individual
+#'    models. This path uses raw coordinates for either setting.
+#' 3. For `BF01`, negate the log Bayes factor. Unless `logBF` is set,
+#'    exponentiate the result. The event probabilities keep their orientation.
+#' 4. For `exp`, `.add_exp_columns()` maps each reported mean, median
+#'    and interval endpoint \eqn{v} to \eqn{e^v}. Auxiliary rows receive
+#'    missing values in these columns.
+#'
+#' @section What must not change:
+#' The exponential family contributes no auxiliary estimate.
+#' Exponentiating a posterior mean gives \eqn{\exp(E[b\mid y])},
+#' which generally differs from \eqn{E[\exp b\mid y]}.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-event-targets.R`, `tests/testthat/test-compatibility.R`
+#' and `tests/testthat/test-maths-s1.R`.
+#'
+#' @param object A survival fit.
+#' @param type Table group.
+#' @param conditional Whether to include term-specific alternatives.
+#' @param exp Whether to add exponentiated estimates.
+#' @param parameters Whether to include family parameters.
+#' @param probs Quantile probabilities.
+#' @param logBF,BF01 Scale and orientation of the Bayes factors.
+#' @param transform_factors Whether to show level contributions in term summaries.
+#' @param short_name,remove_spike_0 Prior label settings.
+#' @param ... Reserved.
+#' @return A set of summary tables.
+#' @name summary.RoBSA
+#' @noRd
+NULL
 summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
                           parameters=FALSE, probs=c(.025,.975), logBF=FALSE, BF01=FALSE,
                           transform_factors=TRUE, short_name=FALSE, remove_spike_0=FALSE, ...) {
