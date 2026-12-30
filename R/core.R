@@ -95,6 +95,7 @@ is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
 
 # RoBSA defaults factor contrasts to orthonormal while keeping the
 # treatment-coded helper defaults explicit below.
+# See `.term_plan()` for the model and estimand.
 prior_factor <- function(distribution, parameters,
                          truncation = list(lower = -Inf, upper = Inf),
                          prior_weights = 1, contrast = "orthonormal") {
@@ -103,6 +104,7 @@ prior_factor <- function(distribution, parameters,
                            contrast = contrast)
 }
 
+# See `.term_plan()` for the model and estimand.
 prior_none <- function(prior_weights = 1) {
   if (!is.numeric(prior_weights) || !is.null(dim(prior_weights)) ||
       length(prior_weights) != 1L || !is.finite(prior_weights) || prior_weights <= 0) {
@@ -113,13 +115,19 @@ prior_none <- function(prior_weights = 1) {
   law
 }
 
+# See `.term_plan()` for the model and estimand.
 get_default_prior_beta_null <- function() prior("point", list(0))
+# See `.term_plan()` for the model and estimand.
 get_default_prior_beta_alt <- function() prior("normal", list(0,1))
+# See `.term_plan()` for the model and estimand.
 get_default_prior_factor_null <- function() prior_factor("point", list(0), contrast="treatment")
+# See `.term_plan()` for the model and estimand.
 get_default_prior_factor_alt <- function() prior_factor("normal", list(0,1), contrast="treatment")
+# See `.term_plan()` for the model and estimand.
 get_default_prior_intercept <- function() {
   setNames(rep(list(prior("normal",list(0,5))),length(.families)), .families)
 }
+# See `.term_plan()` for the model and estimand.
 get_default_prior_aux <- function() {
   setNames(c(list(NULL),rep(list(prior("normal",list(0,1),list(0,Inf))),4L)), .families)
 }
@@ -132,6 +140,7 @@ get_default_prior_aux <- function() {
   x
 }
 
+# See `.term_plan()` for the model and estimand.
 .prior_for <- function(terms, defaults, family, aux = FALSE) {
   x <- terms[[family]]
   if (is.null(x)) x <- defaults[[family]]
@@ -147,6 +156,40 @@ get_default_prior_aux <- function() {
 # Surv codes are 0 right, 1 event, 2 left, 3 interval. Never permute the
 # response independently of the model matrix. A time of zero can be a
 # right censoring time or the lower endpoint of an interval.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Censoring events for the AFT likelihood
+#'
+#' Encodes the response for model construction and `.score()`.
+#'
+#' @section Model and estimand of the observed time and event:
+#' For a continuous lifetime \eqn{T>0}, observe a right censor \eqn{T>t},
+#' an event at \eqn{t}, a left censor \eqn{T\le t} or an interval
+#' \eqn{t<T\le b}. These observations determine which likelihood to use
+#' for the corresponding predictor row.
+#'
+#' @section Derivation:
+#' 1. Read `time` and `status` from the first and last columns of the
+#'    `Surv` response. A zero flag in a left-censored response means
+#'    \eqn{T\le t}, so map it to code 2.
+#' 2. Keep the remaining codes and copy the second column to `end` only
+#'    for code 3. Other rows have a zero placeholder.
+#'
+#' @section What must not change:
+#' Preserve row order and endpoint pairing. Only right censoring and
+#' interval starts admit zero.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-survival.R`.
+#'
+#' @param formula Survival model formula.
+#' @param data One row per observation.
+#' @return Times, integer observation codes and interval ends.
+#' @noRd
 .outcomes <- function(formula, data) {
   if (!inherits(formula,"formula") || length(formula)!=3L || !is.data.frame(data) ||
       nrow(data)==0L) .fail("Use a two-sided survival formula and a nonempty data frame.")
@@ -175,11 +218,55 @@ get_default_prior_aux <- function() {
 
 # A contrast belongs to a factor axis, not to whichever coefficient is
 # visited last. A point at zero has identical effect in every basis.
+# See `.factor_choices()` for the model and estimand.
 .contrast_law <- function(law) {
   if (is.null(law$contrast) || (law$distribution=="point" && law$lower==0)) return(NULL)
   law$contrast
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Factor bases and priors for interaction terms
+#'
+#' Resolves the coefficient coordinates used by `.term_plan()`.
+#'
+#' @section Model and estimand of a factor contribution:
+#' For an AFT term with level matrix \eqn{C} and coefficient vector
+#' \eqn{b}, level contributions to log time are \eqn{Cb}. A product term
+#' uses products of contrast entries in fitted axis order. Under an
+#' isotropic normal template \eqn{b\sim N(0,\sigma^2 I)}, its level law has
+#' \deqn{E[Cb]=0,\qquad \mathrm{Cov}(Cb)=C(\sigma^2 I)C^\top.}
+#'
+#' @section Derivation:
+#' 1. For each axis, combine inherited coding or its main effect declaration
+#'    with explicit declarations from terms sharing that axis. `.contrast_law()`
+#'    ignores a zero spike because \eqn{C0=0} for every basis.
+#' 2. Require agreement. For an unconstrained axis use a unique explicit
+#'    alternative preference when available, then the alternative template.
+#' 3. For each `basis` compare both hypotheses with the resolved `coding`.
+#'    An implicit untruncated centered normal can use the fitted product
+#'    basis. Pass its parameters and weight to `BayesTools::prior()`.
+#'    The covariance above follows by pulling the fixed matrix outside
+#'    the expectation of the outer product.
+#'
+#' @section What must not change:
+#' Keep one basis per axis. The same coefficient SD can imply different
+#' level variances after a change of basis.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-axis-ownership.R` and `tests/testthat/test-compatibility.R`.
+#'
+#' @param initial Preliminary fitted design.
+#' @param choices Candidate laws by term and hypothesis.
+#' @param priors Explicit declarations.
+#' @param defaults Factor templates.
+#' @param inherited Existing factor coding.
+#' @return Resolved coding and laws.
+#' @noRd
 .factor_choices <- function(initial, choices, priors, defaults, inherited) {
   coding <- initial$contrast
   if (!length(coding)) return(list(coding=coding,choices=choices))
@@ -252,6 +339,57 @@ get_default_prior_aux <- function() {
   list(coding=coding,choices=choices)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' AFT predictor and hypothesis priors
+#'
+#' Defines the design and candidate term laws for the model grid.
+#'
+#' @section Model and estimand of the log time predictor:
+#' In family \eqn{d}, lifetime \eqn{T_i=e^{\eta_i}U_{id}} has the
+#' unit-scale distribution in `.score()`. For term blocks \eqn{X_j},
+#' \deqn{\eta_i=\alpha_d+\sum_j X_{ij}b_j,\qquad b_j\mid H_j=h\sim\Pi_{jh}.}
+#' Tested terms have two declared laws. Compulsory terms take the alternative.
+#' Defaults are \eqn{\alpha_d\sim N(0,5^2)}, a point at zero versus
+#' standard normal slope coordinates, and a standard half-normal auxiliary
+#' with density \eqn{2\phi(a)} for \eqn{a>0}, where \eqn{\phi} is the
+#' standard normal density. Exponential has no auxiliary.
+#'
+#' @section Derivation:
+#' 1. Order `tests` by formula terms. Send the right-hand side, data,
+#'    scaling flag and initial treatment contrasts to `BayesTools::bt_design()`.
+#'    When scaled, numeric inputs enter as \eqn{(x-\bar x)/s_x} using
+#'    the training sample SD, before forming products.
+#' 2. Select factor templates for terms involving factors and scalar
+#'    templates otherwise. An explicit pair supplies both laws. A single
+#'    law replaces the alternative. `prior_none()` uses a weighted zero
+#'    point via `BayesTools::prior()`. `.prior_for()` selects each family
+#'    intercept and auxiliary from explicit laws before defaults.
+#' 3. `prior_factor()` passes the law, parameters, truncation, weight and
+#'    contrast to `BayesTools::prior_factor()`. This constructor defaults
+#'    to orthonormal coding. The default fit templates request treatment
+#'    coding. Use `.factor_choices()` and rebuild `design` with the
+#'    resolved contrasts if needed.
+#'
+#' @section What must not change:
+#' A term is one hypothesis even with multiple coefficients. Preserve
+#' its fitted scale, template weights and any nonzero null.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-axis-ownership.R`, `tests/testthat/test-compatibility.R`
+#' and `tests/testthat/test-ensemble.R`.
+#'
+#' @param formula,data Regression formula and training data.
+#' @param priors,tests Supplied laws and terms to compare.
+#' @param defaults Prior templates.
+#' @param scale Whether to standardize numeric inputs.
+#' @param inherited Existing factor axes.
+#' @return Design, candidate priors, ordered tests and scaling warnings.
+#' @noRd
 .term_plan <- function(formula, data, priors, tests, defaults, scale, inherited) {
   frame <- tryCatch(stats::terms(formula, data=data), error=function(e) .fail(conditionMessage(e)))
   if (attr(frame,"intercept")!=1L) .fail("The AFT model requires an intercept.")
