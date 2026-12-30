@@ -61,13 +61,88 @@
   priors
 }
 
+# Return one ID per exactly equal tuple, including when numeric values
+# differ in a digit that printing would discard.
+.row_ids <- function(columns) {
+  key <- do.call(paste, unname(lapply(columns, function(x) match(x, unique(x)))))
+  match(key, unique(key))
+}
+
+# A component uses only the first predictor of each occupied design cell.
+# Keep the original design for prior construction, prediction and exact fits.
+.cell_likelihood <- function(design, priors, y, family) {
+  active <- vapply(design$terms, function(term) {
+    law <- priors[[term]]
+    !(identical(law$distribution, "point") && law$lower == 0)
+  }, TRUE)
+  cell <- if (any(active)) {
+    .row_ids(as.data.frame(design$matrix[, active, drop=FALSE]))
+  } else rep.int(1L, nrow(y))
+  first <- which(!duplicated(cell))
+  lt <- numeric(nrow(y))
+  positive <- y$time > 0
+  lt[positive] <- log(y$time[positive])
+
+  # Right censoring adds to the cumulative hazard for the exponential
+  # and Weibull families. Elsewhere only events have sufficient statistics.
+  group <- switch(family,
+    "exp-aft"=, "weibull-aft"=positive & y$status <= 1L,
+    "lnorm-aft"=, "gamma-aft"=y$status == 1L,
+    rep(FALSE, nrow(y)))
+  raw <- which(!group)
+  rows <- data.frame(y, cell=cell, count=1L, logTime=lt, moment=0)
+  extra <- list()
+  power <- "0"
+  if (length(raw)) {
+    # Other rows may still be identical, including both interval endpoints.
+    id <- .row_ids(rows[raw, c("cell","time","status","end")])
+    raw <- raw[!duplicated(id)]
+    rows$count[raw] <- tabulate(id)
+  }
+  keep <- raw
+  if (any(group)) {
+    index <- which(group)
+    id <- match(cell[index], unique(cell[index]))
+    totals <- function(x) as.vector(rowsum(x, id, reorder=FALSE))
+    representative <- index[!duplicated(id)]
+    keep <- c(representative, raw)
+    observed <- as.numeric(y$status[index] == 1L)
+    count <- totals(observed)
+    times <- lt[index]
+    center <- totals(observed * times) / pmax(1, count)
+    rows$status[representative] <- 4L
+    rows$count[representative] <- count
+    rows$logTime[representative] <- center
+    if (family == "lnorm-aft") {
+      rows$moment[representative] <- totals((times - center[id])^2)
+    } else {
+      # Normalize by the largest log time to keep sums representable.
+      top <- vapply(split(times, id), max, 0)
+      shift <- times - top[id]
+      if (family == "weibull-aft") {
+        rows$moment[representative] <- top
+        extra <- list(shift=unname(shift), group=id)
+        power <- "robsapower(aux, shift, group, moment)"
+      } else {
+        rows$moment[representative] <- top + log(totals(exp(shift)))
+      }
+    }
+  }
+  rows <- rows[keep, , drop=FALSE]
+  aux <- if (family == "exp-aft") "1" else "aux"
+  observation <- sprintf(paste0("time[1:M] ~ drobsa_cells(eta[first[1:K]], %s, family, ",
+    "status, end, cell, count, logTime, moment, %s)"), aux, power)
+  data <- c(as.list(rows), list(first=first, K=length(first), M=nrow(rows),
+                                 family=match(family, .families)), extra)
+  list(observation=observation, data=data)
+}
+
 .model <- function(plan, i) {
   family <- plan$grid$family[i]
-  aux <- if (family=="exp-aft") "1" else "aux"
-  observation <- sprintf("for(i in 1:N){ time[i] ~ drobsa_aft(eta[i], %s, family, status[i], end[i]) }",aux)
-  data <- c(as.list(plan$outcomes),list(family=match(family,.families)))
-  model <- BayesTools::bt_regression(plan$design,observation,data,.priors_for(plan,i))
-  BayesTools::bt_model_modules(model,"RoBSA")
+  priors <- .priors_for(plan, i)
+  likelihood <- .cell_likelihood(plan$design, priors, plan$outcomes, family)
+  model <- BayesTools::bt_regression(plan$design, likelihood$observation, likelihood$data, priors)
+  BayesTools::bt_model_modules(model, "RoBSA")
 }
 
 .weights <- function(log_weights) {

@@ -2,6 +2,7 @@
 ### changes
 - fit accelerated failure time models with the new BayesTools runtime and refit earlier analyses
 - handle left and interval censoring as well as right censoring
+- speed up survival fits by sharing likelihood calculations across repeated predictor values
 - use joint weighted posterior draws for estimates and predictions
 - prepare survival, model and diagnostic plots for rendering in another session
 - draw plots in the shared BayesTools style, with factor terms shown by level

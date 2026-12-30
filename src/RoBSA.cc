@@ -1,6 +1,8 @@
 // The same contribution is evaluated by JAGS, direct bridge replay and
 // exact (all-point-prior) components. Parameters are on the AFT scale.
+#include <algorithm>
 #include <distribution/VectorDist.h>
+#include <function/VectorFunction.h>
 #include <module/Module.h>
 #include <version.h>
 #include <cmath>
@@ -96,10 +98,102 @@ public:
     bool isSupportFixed(const std::vector<bool>&) const override { return true; }
 };
 
+// One deterministic JAGS node per Weibull component. Only shape changes
+// invalidate the within-cell power sums. Centering at the largest log time
+// gives each occupied cell at least one summand of one.
+class PowerSum final : public jags::VectorFunction {
+public:
+    PowerSum() : VectorFunction("robsapower",4) {}
+    bool checkParameterLength(const Lengths& len) const override {
+        return len.size()==4 && len[0]==1 && len[1] && len[1]==len[2] && len[3];
+    }
+    unsigned long length(const Lengths& len, const Params&) const override { return len[3]; }
+    void evaluate(double* out, const Params& p, const Lengths& len) const override {
+        std::fill(out,out+len[3],0.);
+        for (size_t i=0; i<len[1]; ++i) {
+            const double id = p[2][i];
+            if (!(id>=1 && id<=len[3] && id==std::floor(id)))
+                throw std::domain_error("Invalid Weibull cell index.");
+            out[size_t(id)-1] += std::exp(*p[0] * p[1][i]);
+        }
+        for (size_t i=0; i<len[3]; ++i) if (out[i]>0.) out[i] = std::log(out[i]);
+    }
+};
+
+// A fully observed likelihood. Codes 0:3 retain the original time and
+// interval endpoints. Code 4 holds a cell's number of events, their mean
+// log time, and the family-specific statistic prepared by .cell_likelihood.
+class Cells final : public jags::VectorDist {
+public:
+    Cells() : VectorDist("drobsa_cells",10) {}
+    bool checkParameterLength(const Lengths& len) const override {
+        if (len.size()!=10 || !len[0] || len[1]!=1 || len[2]!=1 || !len[3]) return false;
+        for (size_t j=4; j<9; ++j) if (len[j]!=len[3]) return false;
+        return len[9]==1 || len[9]==len[3];
+    }
+    bool checkParameterValue(const Params& p, const Lengths& len) const override {
+        const double family = *p[2];
+        if (!std::isfinite(*p[1]) || *p[1]<=0. || !(family>=Exponential && family<=Gamma &&
+            family==std::floor(family))) return false;
+        for (size_t i=0; i<len[0]; ++i) if (!std::isfinite(p[0][i])) return false;
+        for (size_t i=0; i<len[3]; ++i) {
+            const double status=p[3][i], cell=p[5][i], count=p[6][i];
+            if (!(status>=Right && status<=4 && status==std::floor(status)) ||
+                !(cell>=1 && cell<=len[0] && cell==std::floor(cell)) ||
+                !std::isfinite(count) || count<0 || count!=std::floor(count) ||
+                !std::isfinite(p[4][i]) || p[4][i]<0 ||
+                !std::isfinite(p[7][i]) || !std::isfinite(p[8][i])) return false;
+            if (count==0 && (status!=4 || (family!=Exponential && family!=Weibull))) return false;
+            if (status==4 && (family==LogLogistic || (family==Weibull && len[9]!=len[3]))) return false;
+        }
+        return true;
+    }
+    double logDensity(const double* x, jags::PDFType, const Params& p, const Lengths& len) const override {
+        const double a = *p[1];
+        const int family = int(*p[2]);
+        const double constant = family==Gamma ? lgammafn(a) :
+            family==LogNormal ? dnorm(0.,0.,a,true) : std::log(a);
+        double total=0.;
+        for (size_t i=0; i<len[3]; ++i) {
+            const int obs = int(p[3][i]);
+            const double eta = p[0][size_t(p[5][i])-1];
+            const double n = p[6][i], lt = p[7][i], moment = p[8][i];
+            const double z = lt-eta;
+            if (obs<=Event && family==LogLogistic && x[i]>0.) {
+                const double u=a*z, q=std::log1p(std::exp(-std::abs(u)));
+                total += n*(obs==Event ? constant-lt-std::abs(u)-2.*q : -std::max(0.,u)-q);
+            } else if (obs<=Interval) {
+                total += n*aft_score(x[i],eta,a,family,obs,p[4][i]);
+            } else if (family==Exponential) {
+                total += -n*eta - std::exp(moment-eta);
+            } else if (family==Weibull) {
+                if (n>0.) total += n*(constant + a*z - lt);
+                total -= std::exp(a*(moment-eta) + p[9][i]);
+            } else if (family==LogNormal) {
+                const double dev = z/a;
+                total += n*(constant-lt-0.5*dev*dev) - 0.5*moment/a/a;
+            } else if (family==Gamma) {
+                total += n*(a*z-lt-constant) - std::exp(moment-eta);
+            }
+        }
+        return total;
+    }
+    void randomSample(double*,const Params&,const Lengths&,jags::RNG*) const override {
+        throw std::domain_error("A censored likelihood requires observed times and censoring codes.");
+    }
+    void support(double* l,double* u,const Params&,const Lengths& len) const override {
+        std::fill(l,l+len[3],0.);
+        std::fill(u,u+len[3],inf);
+    }
+    unsigned long length(const Lengths& len) const override { return len[3]; }
+    bool isSupportFixed(const std::vector<bool>&) const override { return true; }
+};
+
 class AftModule final : public jags::Module {
 public:
-    AftModule() : Module("RoBSA") { insert(new Aft); }
+    AftModule() : Module("RoBSA") { insert(new Aft); insert(new Cells); insert(new PowerSum); }
     ~AftModule() override {
+        for (auto* f : functions()) delete f;
         for (auto* p : distributions()) delete p;
     }
 };

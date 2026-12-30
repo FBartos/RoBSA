@@ -175,6 +175,10 @@ and \code{update}, or named options in \code{RoBSA.options}.}
 }
 \details{
 The data and coefficient roles are compiled once for each component.
+Rows with identical predictor values in that component share one linear
+predictor. Terms fixed at zero do not distinguish rows. The likelihood
+retains each event density in the original time units and each censoring
+probability, including when observations are grouped.
 \code{update} accepts new models with the same response and compatible
 predictor axes. A predictor not present in a nested model contributes zero.
 Later additions without a formula use the union of the existing predictors.
