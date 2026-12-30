@@ -58,18 +58,29 @@ The \code{log_density}, \code{log_hazard} and \code{log_survival} versions retur
 natural logarithms. \code{llogis_aft_mean()} and \code{llogis_aft_sd()} return the mean
 and standard deviation of survival time.
 The mean is \code{NA} for shape at most one and the SD is \code{NA} for shape
-at most two.
+at most two. These functions return undefined moments without warning.
 \code{llogis_aft_r()} generates random times, \code{llogis_aft_q()} returns quantiles
 and \code{llogis_aft_p()} returns cumulative probabilities.
 }
 \description{
 Evaluate the density, hazard and survival functions on the original
-or natural log scale. The log-logistic scale is \code{exp(eta)}.
+or natural log scale. The log-logistic scale \code{exp(eta)} is the median
+survival time. Log time has a logistic distribution with location \code{eta}
+and scale \code{1 / shape}. The hazard tends to zero at infinity.
 }
 \details{
-Use scalar arguments or vectors of a common length. For random draws
-use scalar parameters or vectors of length \code{n}. Longer parameter vectors
-can recycle the same random probabilities and produce more than \code{n} values.
+Use scalar arguments or vectors of a common length. Density, hazard,
+survival and cumulative probability functions check this rule for
+nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+For random draws use scalar parameters or vectors of length \code{n}. Longer
+parameter vectors can recycle the same random probabilities and produce
+more than \code{n} values.
+
+Density and hazard are per unit of time. Survival is the probability
+of a time greater than \code{t}. The cumulative probability includes times
+up to \code{q}. Quantiles at probabilities zero and one are zero and positive
+infinity, respectively. Invalid inputs can raise \code{RoBSA_input_error}.
+An unresolved numerical score can raise \code{RoBSA_score_error}.
 }
 \seealso{
 \code{\link[=RoBSA]{RoBSA()}}, \code{\link[=predict.RoBSA]{predict.RoBSA()}}

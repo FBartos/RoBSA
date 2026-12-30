@@ -62,12 +62,23 @@ and \code{lnorm_aft_p()} returns cumulative probabilities.
 }
 \description{
 Evaluate the density, hazard and survival functions on the original
-or natural log scale. The mean of log time is \code{eta}.
+or natural log scale. The mean of log time is \code{eta}. Median survival
+time is \code{exp(eta)}. The hazard is zero at time zero and tends to zero
+at infinity.
 }
 \details{
-Use scalar arguments or vectors of a common length. For random draws
-use scalar parameters or vectors of length \code{n}. Longer parameter vectors
-can recycle the same random probabilities and produce more than \code{n} values.
+Use scalar arguments or vectors of a common length. Density, hazard,
+survival and cumulative probability functions check this rule for
+nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+For random draws use scalar parameters or vectors of length \code{n}. Longer
+parameter vectors can recycle the same random probabilities and produce
+more than \code{n} values.
+
+Density and hazard are per unit of time. Survival is the probability
+of a time greater than \code{t}. The cumulative probability includes times
+up to \code{q}. Quantiles at probabilities zero and one are zero and positive
+infinity, respectively. Invalid inputs can raise \code{RoBSA_input_error}.
+An unresolved numerical score can raise \code{RoBSA_score_error}.
 }
 \seealso{
 \code{\link[=RoBSA]{RoBSA()}}, \code{\link[=predict.RoBSA]{predict.RoBSA()}}

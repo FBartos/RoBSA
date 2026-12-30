@@ -62,12 +62,24 @@ and \code{weibull_aft_p()} returns cumulative probabilities.
 }
 \description{
 Evaluate the density, hazard and survival functions on the original
-or natural log scale. The Weibull scale is \code{exp(eta)}.
+or natural log scale. The Weibull scale is \code{exp(eta)}. Shape one gives
+the exponential distribution. For shape below one the hazard starts
+at infinity and decreases to zero. Above one it increases from zero
+without bound.
 }
 \details{
-Use scalar arguments or vectors of a common length. For random draws
-use scalar parameters or vectors of length \code{n}. Longer parameter vectors
-can recycle the same random probabilities and produce more than \code{n} values.
+Use scalar arguments or vectors of a common length. Density, hazard,
+survival and cumulative probability functions check this rule for
+nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+For random draws use scalar parameters or vectors of length \code{n}. Longer
+parameter vectors can recycle the same random probabilities and produce
+more than \code{n} values.
+
+Density and hazard are per unit of time. Survival is the probability
+of a time greater than \code{t}. The cumulative probability includes times
+up to \code{q}. Quantiles at probabilities zero and one are zero and positive
+infinity, respectively. Invalid inputs can raise \code{RoBSA_input_error}.
+An unresolved numerical score can raise \code{RoBSA_score_error}.
 }
 \seealso{
 \code{\link[=RoBSA]{RoBSA()}}, \code{\link[=predict.RoBSA]{predict.RoBSA()}}

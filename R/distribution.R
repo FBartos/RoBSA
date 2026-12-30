@@ -94,7 +94,8 @@
 #' Exponential accelerated failure time distribution
 #'
 #' Evaluate the density, hazard and survival functions on the original
-#' or natural log scale. The exponential rate is `exp(-eta)`.
+#' or natural log scale. The exponential rate is `exp(-eta)`. The hazard
+#' is constant at this rate. Both the mean and SD are `exp(eta)`.
 #'
 #' @name exp-aft
 #' @aliases exp_aft_density
@@ -106,9 +107,18 @@
 #' @param q Nonnegative times for cumulative probabilities.
 #'
 #' @details
-#' Use scalar arguments or vectors of a common length. For random draws
-#' use scalar parameters or vectors of length `n`. Longer parameter vectors
-#' can recycle the same random probabilities and produce more than `n` values.
+#' Use scalar arguments or vectors of a common length. Density, hazard,
+#' survival and cumulative probability functions check this rule for
+#' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+#' For random draws use scalar parameters or vectors of length `n`. Longer
+#' parameter vectors can recycle the same random probabilities and produce
+#' more than `n` values.
+#'
+#' Density and hazard are per unit of time. Survival is the probability
+#' of a time greater than `t`. The cumulative probability includes times
+#' up to `q`. Quantiles at probabilities zero and one are zero and positive
+#' infinity, respectively. Invalid inputs can raise `RoBSA_input_error`.
+#' An unresolved numerical score can raise `RoBSA_score_error`.
 #'
 #' @returns Numeric vectors. `exp_aft_density()`, `exp_aft_hazard()` and
 #'   `exp_aft_survival()` return the density, hazard and survival probability.
@@ -165,7 +175,10 @@ exp_aft_p <- function(q, eta) {
 #' Weibull accelerated failure time distribution
 #'
 #' Evaluate the density, hazard and survival functions on the original
-#' or natural log scale. The Weibull scale is `exp(eta)`.
+#' or natural log scale. The Weibull scale is `exp(eta)`. Shape one gives
+#' the exponential distribution. For shape below one the hazard starts
+#' at infinity and decreases to zero. Above one it increases from zero
+#' without bound.
 #'
 #' @name weibull-aft
 #' @aliases weibull_aft_density
@@ -178,9 +191,18 @@ exp_aft_p <- function(q, eta) {
 #' @param q Nonnegative times for cumulative probabilities.
 #'
 #' @details
-#' Use scalar arguments or vectors of a common length. For random draws
-#' use scalar parameters or vectors of length `n`. Longer parameter vectors
-#' can recycle the same random probabilities and produce more than `n` values.
+#' Use scalar arguments or vectors of a common length. Density, hazard,
+#' survival and cumulative probability functions check this rule for
+#' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+#' For random draws use scalar parameters or vectors of length `n`. Longer
+#' parameter vectors can recycle the same random probabilities and produce
+#' more than `n` values.
+#'
+#' Density and hazard are per unit of time. Survival is the probability
+#' of a time greater than `t`. The cumulative probability includes times
+#' up to `q`. Quantiles at probabilities zero and one are zero and positive
+#' infinity, respectively. Invalid inputs can raise `RoBSA_input_error`.
+#' An unresolved numerical score can raise `RoBSA_score_error`.
 #'
 #' @returns Numeric vectors. `weibull_aft_density()`, `weibull_aft_hazard()` and
 #'   `weibull_aft_survival()` return the density, hazard and survival probability.
@@ -237,7 +259,9 @@ weibull_aft_p <- function(q, eta, shape) {
 #' Log-normal accelerated failure time distribution
 #'
 #' Evaluate the density, hazard and survival functions on the original
-#' or natural log scale. The mean of log time is `eta`.
+#' or natural log scale. The mean of log time is `eta`. Median survival
+#' time is `exp(eta)`. The hazard is zero at time zero and tends to zero
+#' at infinity.
 #'
 #' @name lnorm-aft
 #' @aliases lnorm_aft_density
@@ -250,9 +274,18 @@ weibull_aft_p <- function(q, eta, shape) {
 #' @param q Nonnegative times for cumulative probabilities.
 #'
 #' @details
-#' Use scalar arguments or vectors of a common length. For random draws
-#' use scalar parameters or vectors of length `n`. Longer parameter vectors
-#' can recycle the same random probabilities and produce more than `n` values.
+#' Use scalar arguments or vectors of a common length. Density, hazard,
+#' survival and cumulative probability functions check this rule for
+#' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+#' For random draws use scalar parameters or vectors of length `n`. Longer
+#' parameter vectors can recycle the same random probabilities and produce
+#' more than `n` values.
+#'
+#' Density and hazard are per unit of time. Survival is the probability
+#' of a time greater than `t`. The cumulative probability includes times
+#' up to `q`. Quantiles at probabilities zero and one are zero and positive
+#' infinity, respectively. Invalid inputs can raise `RoBSA_input_error`.
+#' An unresolved numerical score can raise `RoBSA_score_error`.
 #'
 #' @returns Numeric vectors. `lnorm_aft_density()`, `lnorm_aft_hazard()` and
 #'   `lnorm_aft_survival()` return the density, hazard and survival probability.
@@ -309,7 +342,9 @@ lnorm_aft_p <- function(q, eta, sd) {
 #' Log-logistic accelerated failure time distribution
 #'
 #' Evaluate the density, hazard and survival functions on the original
-#' or natural log scale. The log-logistic scale is `exp(eta)`.
+#' or natural log scale. The log-logistic scale `exp(eta)` is the median
+#' survival time. Log time has a logistic distribution with location `eta`
+#' and scale `1 / shape`. The hazard tends to zero at infinity.
 #'
 #' @name llogis-aft
 #' @aliases llogis_aft_density
@@ -322,9 +357,18 @@ lnorm_aft_p <- function(q, eta, sd) {
 #' @param q Nonnegative times for cumulative probabilities.
 #'
 #' @details
-#' Use scalar arguments or vectors of a common length. For random draws
-#' use scalar parameters or vectors of length `n`. Longer parameter vectors
-#' can recycle the same random probabilities and produce more than `n` values.
+#' Use scalar arguments or vectors of a common length. Density, hazard,
+#' survival and cumulative probability functions check this rule for
+#' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+#' For random draws use scalar parameters or vectors of length `n`. Longer
+#' parameter vectors can recycle the same random probabilities and produce
+#' more than `n` values.
+#'
+#' Density and hazard are per unit of time. Survival is the probability
+#' of a time greater than `t`. The cumulative probability includes times
+#' up to `q`. Quantiles at probabilities zero and one are zero and positive
+#' infinity, respectively. Invalid inputs can raise `RoBSA_input_error`.
+#' An unresolved numerical score can raise `RoBSA_score_error`.
 #'
 #' @returns Numeric vectors. `llogis_aft_density()`, `llogis_aft_hazard()` and
 #'   `llogis_aft_survival()` return the density, hazard and survival probability.
@@ -332,7 +376,7 @@ lnorm_aft_p <- function(q, eta, sd) {
 #'   natural logarithms. `llogis_aft_mean()` and `llogis_aft_sd()` return the mean
 #'   and standard deviation of survival time.
 #'   The mean is `NA` for shape at most one and the SD is `NA` for shape
-#'   at most two.
+#'   at most two. These functions return undefined moments without warning.
 #'   `llogis_aft_r()` generates random times, `llogis_aft_q()` returns quantiles
 #'   and `llogis_aft_p()` returns cumulative probabilities.
 #' @seealso [RoBSA()], [predict.RoBSA()]
@@ -384,6 +428,8 @@ llogis_aft_p <- function(q, eta, shape) {
 #'
 #' Evaluate the density, hazard and survival functions on the original
 #' or natural log scale. The gamma scale is `exp(eta)` and the rate is `exp(-eta)`.
+#' Mean survival time is `shape * exp(eta)`. The hazard tends to the rate
+#' at infinity. Shape one gives the exponential distribution.
 #'
 #' @name gamma-aft
 #' @aliases gamma_aft_density
@@ -396,9 +442,18 @@ llogis_aft_p <- function(q, eta, shape) {
 #' @param q Nonnegative times for cumulative probabilities.
 #'
 #' @details
-#' Use scalar arguments or vectors of a common length. For random draws
-#' use scalar parameters or vectors of length `n`. Longer parameter vectors
-#' can recycle the same random probabilities and produce more than `n` values.
+#' Use scalar arguments or vectors of a common length. Density, hazard,
+#' survival and cumulative probability functions check this rule for
+#' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
+#' For random draws use scalar parameters or vectors of length `n`. Longer
+#' parameter vectors can recycle the same random probabilities and produce
+#' more than `n` values.
+#'
+#' Density and hazard are per unit of time. Survival is the probability
+#' of a time greater than `t`. The cumulative probability includes times
+#' up to `q`. Quantiles at probabilities zero and one are zero and positive
+#' infinity, respectively. Invalid inputs can raise `RoBSA_input_error`.
+#' An unresolved numerical score can raise `RoBSA_score_error`.
 #'
 #' @returns Numeric vectors. `gamma_aft_density()`, `gamma_aft_hazard()` and
 #'   `gamma_aft_survival()` return the density, hazard and survival probability.
