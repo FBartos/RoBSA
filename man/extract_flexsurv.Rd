@@ -9,12 +9,18 @@ extract_flexsurv(fit)
 \arguments{
 \item{fit}{A \code{\link[flexsurv:flexsurvreg]{flexsurv::flexsurvreg()}} fit for a supported AFT family
 with covariates on the location parameter only. Use simple coefficient
-names without parentheses and a fitted covariance matrix (\code{hessian = TRUE}).}
+names without parentheses and a fitted covariance matrix (\code{hessian = TRUE}).
+Supported distributions are \code{"exp"}, \code{"weibull"}, \code{"lnorm"}, \code{"llogis"}
+and \code{"gamma"}. Avoid the slope names \code{intercept} and \code{aux}. These names
+identify distribution parameters even when a family has no auxiliary.}
 }
 \value{
 A list with \code{intercept}, \code{aux} when present and \code{parameters}
-for any slopes. Each coefficient has an estimate (\code{mean}) and approximate
-95 percent Wald interval (\code{lCI} and \code{uCI}) based on 1.96 standard errors.
+for any slopes, indexed by coefficient name. Each entry contains
+the fitted estimate (\code{mean}) and approximate 95 percent Wald limits
+(\code{lCI} and \code{uCI}) based on 1.96 standard errors on the coefficient
+scale. The intercept and slopes are on the log time scale. The
+auxiliary is the shape or, for log-normal models, the SD of log time.
 }
 \description{
 Convert flexsurv coefficients and Wald intervals to the parameterization

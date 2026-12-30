@@ -9,7 +9,8 @@
 #' @param iq_range_t Positive finite interquartile range in the same units.
 #' @param prior_sd Positive finite prior SD or a pair of SDs for the
 #'   intercept and auxiliary parameter, respectively. The auxiliary SD
-#'   is on the original scale.
+#'   is on the original scale of the shape or log-time SD. A single value
+#'   applies to both priors. The intercept SD is on the log time scale.
 #' @inheritParams RoBSA
 #' @param verbose Print each calibrated location as a message.
 #' @param search_bounds1 Two increasing finite limits for the log-scale location.
@@ -19,8 +20,13 @@
 #' @details
 #' At unit scale, match the ratio of interquartile range to median by
 #' varying the auxiliary parameter. Then shift the location to match the
-#' median. The exponential model uses only the median. Calibration fails
-#' when the requested values cannot be matched within the bounds.
+#' median. The targets describe the survival distribution at the two
+#' prior means with all predictor contributions set to zero. Integrating
+#' over the priors can give different quartiles. The exponential model
+#' uses only the median, though a positive interquartile range is still
+#' required. Calibration fails when the requested values cannot be
+#' matched within the bounds. These bounds constrain calibration only
+#' and leave the resulting priors untruncated.
 #'
 #' @returns A list with `intercept` and `aux` lists indexed by family.
 #'   The normal intercept prior is centered at the calibrated location.
@@ -114,9 +120,15 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
 #' @param fit A [flexsurv::flexsurvreg()] fit for a supported AFT family
 #'   with covariates on the location parameter only. Use simple coefficient
 #'   names without parentheses and a fitted covariance matrix (`hessian = TRUE`).
+#'   Supported distributions are `"exp"`, `"weibull"`, `"lnorm"`, `"llogis"`
+#'   and `"gamma"`. Avoid the slope names `intercept` and `aux`. These names
+#'   identify distribution parameters even when a family has no auxiliary.
 #' @returns A list with `intercept`, `aux` when present and `parameters`
-#'   for any slopes. Each coefficient has an estimate (`mean`) and approximate
-#'   95 percent Wald interval (`lCI` and `uCI`) based on 1.96 standard errors.
+#'   for any slopes, indexed by coefficient name. Each entry contains
+#'   the fitted estimate (`mean`) and approximate 95 percent Wald limits
+#'   (`lCI` and `uCI`) based on 1.96 standard errors on the coefficient
+#'   scale. The intercept and slopes are on the log time scale. The
+#'   auxiliary is the shape or, for log-normal models, the SD of log time.
 #' @seealso [calibrate_meta_analytic()]
 extract_flexsurv <- function(fit) {
   p <- .flex_parameters(fit)
@@ -138,19 +150,29 @@ extract_flexsurv <- function(fit) {
 #' random-effects meta-analysis. Requires the flexsurv package.
 #'
 #' @param datasets Nonempty list of data frames with positive finite `time`
-#'   and binary `status` (1 for an event, 0 for right censoring).
+#'   and binary `status` (1 for an event, 0 for right censoring). Use a
+#'   common time unit across studies and for the intended analysis.
 #' @inheritParams RoBSA
 #' @param prior_mu Prior on the meta-analytic mean.
 #' @param prior_tau Prior with nonnegative support on the between-study SD.
-#' @param ... Sampling settings passed to [BayesTools::bt_fit()].
+#' @param ... Sampling settings such as `chains`, `sample` and `seed` passed
+#'   to [BayesTools::bt_fit()] for each meta-analysis.
 #'
 #' @details
 #' Pooling uses the unconstrained flexsurv scales. These are log rate for
 #' exponential and gamma, log scale for Weibull and log-logistic, mean log
 #' time for log-normal, and log shape or log SD for the auxiliary parameter.
+#' Each study contributes its estimate with sampling variance given by
+#' its squared standard error. The model adds the between-study variance
+#' to that variance. The same `prior_mu` and `prior_tau` are used in each
+#' separate analysis. Covariances between estimates are unused.
+#'
 #' The posterior mean of the pooled log rate is negated for the AFT
-#' intercept. The predictive SD is the square root of the posterior variance
-#' of the pooled mean plus the squared posterior mean of heterogeneity.
+#' intercept. Other locations use the corresponding pooled posterior
+#' mean directly. The predictive SD is the square root of the sum of
+#' the posterior sample variance of the pooled mean and the squared
+#' posterior mean of heterogeneity. For an auxiliary parameter these
+#' two prior settings are `meanlog` and `sdlog`.
 #'
 #' @returns A list with `intercept` and `aux` lists indexed by family.
 #'   Intercept priors are normal. Auxiliary priors are log-normal, with

@@ -21,7 +21,8 @@ calibrate_quartiles(
 
 \item{prior_sd}{Positive finite prior SD or a pair of SDs for the
 intercept and auxiliary parameter, respectively. The auxiliary SD
-is on the original scale.}
+is on the original scale of the shape or log-time SD. A single value
+applies to both priors. The intercept SD is on the log time scale.}
 
 \item{distributions}{Character vector of distinct AFT families. The default
 uses all five, \link{exp-aft}, \link{weibull-aft}, \link{lnorm-aft}, \link{llogis-aft} and
@@ -47,8 +48,13 @@ from a target median survival time and interquartile range.
 \details{
 At unit scale, match the ratio of interquartile range to median by
 varying the auxiliary parameter. Then shift the location to match the
-median. The exponential model uses only the median. Calibration fails
-when the requested values cannot be matched within the bounds.
+median. The targets describe the survival distribution at the two
+prior means with all predictor contributions set to zero. Integrating
+over the priors can give different quartiles. The exponential model
+uses only the median, though a positive interquartile range is still
+required. Calibration fails when the requested values cannot be
+matched within the bounds. These bounds constrain calibration only
+and leave the resulting priors untruncated.
 }
 \examples{
 priors <- calibrate_quartiles(median_t = 5, iq_range_t = 10, prior_sd = 0.5)

@@ -14,7 +14,8 @@ calibrate_meta_analytic(
 }
 \arguments{
 \item{datasets}{Nonempty list of data frames with positive finite \code{time}
-and binary \code{status} (1 for an event, 0 for right censoring).}
+and binary \code{status} (1 for an event, 0 for right censoring). Use a
+common time unit across studies and for the intended analysis.}
 
 \item{distributions}{Character vector of distinct AFT families. The default
 uses all five, \link{exp-aft}, \link{weibull-aft}, \link{lnorm-aft}, \link{llogis-aft} and
@@ -24,7 +25,8 @@ uses all five, \link{exp-aft}, \link{weibull-aft}, \link{lnorm-aft}, \link{llogi
 
 \item{prior_tau}{Prior with nonnegative support on the between-study SD.}
 
-\item{...}{Sampling settings passed to \code{\link[BayesTools:bt_model]{BayesTools::bt_fit()}}.}
+\item{...}{Sampling settings such as \code{chains}, \code{sample} and \code{seed} passed
+to \code{\link[BayesTools:bt_model]{BayesTools::bt_fit()}} for each meta-analysis.}
 }
 \value{
 A list with \code{intercept} and \code{aux} lists indexed by family.
@@ -40,9 +42,17 @@ random-effects meta-analysis. Requires the flexsurv package.
 Pooling uses the unconstrained flexsurv scales. These are log rate for
 exponential and gamma, log scale for Weibull and log-logistic, mean log
 time for log-normal, and log shape or log SD for the auxiliary parameter.
+Each study contributes its estimate with sampling variance given by
+its squared standard error. The model adds the between-study variance
+to that variance. The same \code{prior_mu} and \code{prior_tau} are used in each
+separate analysis. Covariances between estimates are unused.
+
 The posterior mean of the pooled log rate is negated for the AFT
-intercept. The predictive SD is the square root of the posterior variance
-of the pooled mean plus the squared posterior mean of heterogeneity.
+intercept. Other locations use the corresponding pooled posterior
+mean directly. The predictive SD is the square root of the sum of
+the posterior sample variance of the pooled mean and the squared
+posterior mean of heterogeneity. For an auxiliary parameter these
+two prior settings are \code{meanlog} and \code{sdlog}.
 }
 \seealso{
 \code{\link[=calibrate_quartiles]{calibrate_quartiles()}}, \code{\link[=extract_flexsurv]{extract_flexsurv()}}
