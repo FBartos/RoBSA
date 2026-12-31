@@ -23,6 +23,7 @@
 #' @references \insertAllCited{}
 #' @seealso [Package website](https://fbartos.github.io/RoBSA/),
 #'   [report an issue](https://github.com/FBartos/RoBSA/issues)
+NULL
 
 .onLoad <- function(libname, pkgname) {
   .settings$values$max_cores <- .default_max_cores()

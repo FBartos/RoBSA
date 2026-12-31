@@ -32,8 +32,8 @@
 #' @param max_time Per-model limit checked between attempts and extensions.
 #'   Supply `NULL` or a list containing nonnegative `time` and a `unit` of
 #'   `"secs"`, `"mins"`, `"hours"`, `"days"`, `"weeks"` or `"years"`.
-#' @param sample_extend Positive number of additional draws per chain per
-#'   extension or `"auto"` for a size based on the diagnostics.
+#' @param sample_extend Positive integer number of additional draws per chain
+#'   per extension or `"auto"` for a size based on the diagnostics.
 #' @param restarts Nonnegative integer limit on retries after backend errors
 #'   during initial fitting.
 #' @param max_extend Nonnegative integer limit on extensions per model.

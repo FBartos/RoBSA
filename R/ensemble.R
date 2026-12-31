@@ -295,8 +295,9 @@ NULL
 #' one row. Use `exp(info$log_weight)` for the weights of the returned rows.
 #'
 #' The columns are the fitted design coefficients (`x$plan$design$ids`)
-#' and `aux`. A term absent from a model contributes zero. A term under
-#' its null contributes according to its declared null prior. The exponential
+#' and `aux`. A term absent from a model contributes zero. For a term
+#' under its null hypothesis, the rows contain posterior draws under the
+#' declared null prior. A point null contributes its fixed value. The exponential
 #' auxiliary is undefined (`NA`). The meaning of `aux` varies by family.
 #' Use [BayesTools::bt_sample_masks()] for the `defined` and `atom` matrices.
 #' A fixed value has `atom = TRUE` and an undefined value has `atom = NA`.

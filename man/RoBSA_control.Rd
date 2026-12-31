@@ -59,8 +59,8 @@ rebalance groups of hypotheses.}
 Supply \code{NULL} or a list containing nonnegative \code{time} and a \code{unit} of
 \code{"secs"}, \code{"mins"}, \code{"hours"}, \code{"days"}, \code{"weeks"} or \code{"years"}.}
 
-\item{sample_extend}{Positive number of additional draws per chain per
-extension or \code{"auto"} for a size based on the diagnostics.}
+\item{sample_extend}{Positive integer number of additional draws per chain
+per extension or \code{"auto"} for a size based on the diagnostics.}
 
 \item{restarts}{Nonnegative integer limit on retries after backend errors
 during initial fitting.}

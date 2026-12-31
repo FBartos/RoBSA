@@ -626,8 +626,9 @@ NULL
 #' Defines the design and candidate term laws for the model grid.
 #'
 #' @section Model and estimand of the log time predictor:
-#' In family \eqn{d}, lifetime \eqn{T_i=e^{\eta_i}U_{id}} has the
-#' unit-scale distribution in `.score()`. For term blocks \eqn{X_j},
+#' In family \eqn{d}, write the lifetime as \eqn{T_i=e^{\eta_i}U_{id}},
+#' where \eqn{U_{id}} has the unit-scale distribution in `.score()`.
+#' For term blocks \eqn{X_j},
 #' \deqn{\eta_i=\alpha_d+\sum_j X_{ij}b_j,\qquad b_j\mid H_j=h\sim\Pi_{jh}.}
 #' Tested terms have two declared laws. Compulsory terms take the alternative.
 #' Defaults are \eqn{\alpha_d\sim N(0,5^2)}, a point at zero versus

@@ -32,7 +32,6 @@ each term. Raw coordinates use the identity in place of $`C_k`$.
 3. Give this matrix and the log weights from `BayesTools::bt_sample_info()`
    to [`.estimate_table()`](dot-estimate_table.md). `coef.RoBSA()` takes the unconditional mean
    column, including fixed reference rows and excluding the intercept.
-   Not stated in the help which posterior statistic `coef.RoBSA()` selects.
 
 ## What must not change
 

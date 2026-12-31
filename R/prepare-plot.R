@@ -409,8 +409,8 @@
 #' \eqn{y_1,\ldots,y_n}, its density or its serial correlation at lag \eqn{k}.
 #' Diagnostics ignore `conditional` and use all retained fits selected by
 #' `show_models` (by default all), even for failed or excluded models.
-#' Not stated whether selecting a factor level should diagnose its
-#' linear combination or the underlying coordinates.
+#' Selecting a factor level diagnoses each free coefficient with a
+#' nonzero loading for that level.
 #'
 #' @section Derivation:
 #' 1. Select the nonzero basis columns, omit point priors and use
@@ -578,7 +578,8 @@
 #'   for level labels. Specify a nonreference level when selecting one.
 #' @param conditional For posterior and model plots, select models using
 #'   the predictor term's alternative. For prediction plots, use `TRUE`
-#'   with `predictor` or give a term label as in [predict.RoBSA()].
+#'   only when `predictor` names a formula term, or supply a term label
+#'   as in [predict.RoBSA()].
 #'   Diagnostics always use individual models.
 #' @param prior Overlay the priors of the displayed models on a posterior
 #'   plot, weighted by effective prior probabilities. Point masses use the

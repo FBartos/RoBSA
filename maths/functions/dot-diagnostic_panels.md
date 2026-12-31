@@ -16,8 +16,8 @@ For a free fitted AFT coordinate in one chain, display the sequence
 $`y_1,\ldots,y_n`$, its density or its serial correlation at lag $`k`$.
 Diagnostics ignore `conditional` and use all retained fits selected by
 `show_models` (by default all), even for failed or excluded models.
-Not stated whether selecting a factor level should diagnose its
-linear combination or the underlying coordinates.
+Selecting a factor level diagnoses each free coefficient with a
+nonzero loading for that level.
 
 ## Derivation
 

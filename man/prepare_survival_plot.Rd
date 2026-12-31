@@ -47,7 +47,8 @@ for level labels. Specify a nonreference level when selecting one.}
 
 \item{conditional}{For posterior and model plots, select models using
 the predictor term's alternative. For prediction plots, use \code{TRUE}
-with \code{predictor} or give a term label as in \code{\link[=predict.RoBSA]{predict.RoBSA()}}.
+only when \code{predictor} names a formula term, or supply a term label
+as in \code{\link[=predict.RoBSA]{predict.RoBSA()}}.
 Diagnostics always use individual models.}
 
 \item{prior}{Overlay the priors of the displayed models on a posterior

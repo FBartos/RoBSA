@@ -26,8 +26,8 @@ of families and tested alternatives using [`.inference()`](dot-inference.md).
 2. `.model_estimates()` takes the model's fitted coordinates, with
    one exact row or equal log weights for its chain rows. Both paths
    use [`.estimate_table()`](dot-estimate_table.md). Compact records supply stored default tables.
-   `transform_factors` affects ensemble term summaries only. Not stated
-   whether it should also apply to individual models.
+   `transform_factors` affects ensemble term summaries only.
+   Individual summaries use fitted coefficients.
 3. For `BF01`, negate the log Bayes factor. Unless `logBF` is set,
    exponentiate the result. The event probabilities keep their orientation.
 4. For `exp`, `.add_exp_columns()` maps each reported mean, median

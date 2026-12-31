@@ -47,13 +47,15 @@ survival time in the original response units.}
 \item{summarize}{Return weighted summaries or, if \code{FALSE}, individual draws.}
 
 \item{averaged}{Combine models using posterior probabilities. Set to
-\code{FALSE} for separate results by active model.}
+\code{FALSE} for separate results by active model. \code{conditional} restricts
+both.}
 
-\item{conditional}{Use \code{TRUE} to condition on the alternative for
-\code{predictor}, or supply a term label such as \code{"x:g"} to condition
-independently of the prediction grid. This restricts both averaged and
-separate results. An always included term keeps all active models,
-as does the default \code{FALSE}. The selected event must have positive mass.}
+\item{conditional}{Use \code{FALSE} for all active models. Use \code{TRUE} only when
+\code{predictor} names a formula term, to condition on the alternative of that
+term. Alternatively, supply a term label. With \code{~ g:x}, for example,
+\code{predictor = "g"} and \code{conditional = "g:x"} vary \code{g} and condition on the
+interaction. An always included term keeps all active models. The selected
+event must have positive mass.}
 
 \item{samples}{Optional positive integer number of joint rows to resample with
 replacement, per model if \code{averaged = FALSE}. Resampling uses the fit

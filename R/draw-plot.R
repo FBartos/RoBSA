@@ -143,7 +143,8 @@ plot_models.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base
 #'   curves. By default, resample 10,000 rows with replacement, using the
 #'   fit seed when available. Use `NULL` for all weighted draws.
 #' @param ... Graphical settings passed to [draw_survival_plot()].
-#' @inherit plot.RoBSA return
+#' @returns For `"data"`, the prepared `bt_plot_spec`. For `"ggplot"`, a
+#'   ggplot object. Base graphics return the drawn specification invisibly.
 #' @seealso [predict.RoBSA()], [plot.RoBSA()]
 #' @examples
 #' \dontrun{

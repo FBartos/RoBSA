@@ -12,8 +12,9 @@ Defines the design and candidate term laws for the model grid.
 
 ## Model and estimand of the log time predictor
 
-In family $`d`$, lifetime $`T_i=e^{\eta_i}U_{id}`$ has the
-unit-scale distribution in [`.score()`](dot-score.md). For term blocks $`X_j`$,
+In family $`d`$, write the lifetime as $`T_i=e^{\eta_i}U_{id}`$,
+where $`U_{id}`$ has the unit-scale distribution in [`.score()`](dot-score.md).
+For term blocks $`X_j`$,
 
 ```math
 \eta_i=\alpha_d+\sum_j X_{ij}b_j,\qquad b_j\mid H_j=h\sim\Pi_{jh}.

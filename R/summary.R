@@ -82,7 +82,6 @@
 #' 3. Give this matrix and the log weights from `BayesTools::bt_sample_info()`
 #'    to `.estimate_table()`. `coef.RoBSA()` takes the unconditional mean
 #'    column, including fixed reference rows and excluding the intercept.
-#'    Not stated in the help which posterior statistic `coef.RoBSA()` selects.
 #'
 #' @section What must not change:
 #' Transform joint draws before computing quantiles. Conditional rows
@@ -291,8 +290,8 @@ coef.RoBSA <- function(object, ...) {
 #' 2. `.model_estimates()` takes the model's fitted coordinates, with
 #'    one exact row or equal log weights for its chain rows. Both paths
 #'    use `.estimate_table()`. Compact records supply stored default tables.
-#'    `transform_factors` affects ensemble term summaries only. Not stated
-#'    whether it should also apply to individual models.
+#'    `transform_factors` affects ensemble term summaries only.
+#'    Individual summaries use fitted coefficients.
 #' 3. For `BF01`, negate the log Bayes factor. Unless `logBF` is set,
 #'    exponentiate the result. The event probabilities keep their orientation.
 #' 4. For `exp`, `.add_exp_columns()` maps each reported mean, median

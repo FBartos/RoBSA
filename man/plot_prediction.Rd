@@ -80,11 +80,12 @@ covariates default to the first factor level or observed numeric mean.
 Each supplied row is crossed with the unspecified levels of the
 selected factors. With no settings or predictor, the grid has one row.}
 
-\item{conditional}{Use \code{TRUE} to condition on the alternative for
-\code{predictor}, or supply a term label such as \code{"x:g"} to condition
-independently of the prediction grid. This restricts both averaged and
-separate results. An always included term keeps all active models,
-as does the default \code{FALSE}. The selected event must have positive mass.}
+\item{conditional}{Use \code{FALSE} for all active models. Use \code{TRUE} only when
+\code{predictor} names a formula term, to condition on the alternative of that
+term. Alternatively, supply a term label. With \code{~ g:x}, for example,
+\code{predictor = "g"} and \code{conditional = "g:x"} vary \code{g} and condition on the
+interaction. An always included term keeps all active models. The selected
+event must have positive mass.}
 
 \item{plot_type}{Use \code{"base"} for base graphics, \code{"ggplot"} for ggplot2
 or \code{"data"} to return the prepared specification without drawing.}
@@ -96,9 +97,8 @@ fit seed when available. Use \code{NULL} for all weighted draws.}
 \item{...}{Graphical settings passed to \code{\link[=draw_survival_plot]{draw_survival_plot()}}.}
 }
 \value{
-For \code{"data"}, the prepared plot or collection. For \code{"ggplot"},
-a ggplot object or collection. Base graphics return the drawn
-specification or list of specifications invisibly.
+For \code{"data"}, the prepared \code{bt_plot_spec}. For \code{"ggplot"}, a
+ggplot object. Base graphics return the drawn specification invisibly.
 }
 \description{
 Plot the posterior mean and pointwise central 95 percent interval for

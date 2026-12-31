@@ -81,8 +81,9 @@ the event and divided equally among its rows. A fully fixed model supplies
 one row. Use \code{exp(info$log_weight)} for the weights of the returned rows.
 
 The columns are the fitted design coefficients (\code{x$plan$design$ids})
-and \code{aux}. A term absent from a model contributes zero. A term under
-its null contributes according to its declared null prior. The exponential
+and \code{aux}. A term absent from a model contributes zero. For a term
+under its null hypothesis, the rows contain posterior draws under the
+declared null prior. A point null contributes its fixed value. The exponential
 auxiliary is undefined (\code{NA}). The meaning of \code{aux} varies by family.
 Use \code{\link[BayesTools:samples]{BayesTools::bt_sample_masks()}} for the \code{defined} and \code{atom} matrices.
 A fixed value has \code{atom = TRUE} and an undefined value has \code{atom = NA}.

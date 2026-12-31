@@ -236,12 +236,14 @@ NULL
 #'   survival time in the original response units.
 #' @param summarize Return weighted summaries or, if `FALSE`, individual draws.
 #' @param averaged Combine models using posterior probabilities. Set to
-#'   `FALSE` for separate results by active model.
-#' @param conditional Use `TRUE` to condition on the alternative for
-#'   `predictor`, or supply a term label such as `"x:g"` to condition
-#'   independently of the prediction grid. This restricts both averaged and
-#'   separate results. An always included term keeps all active models,
-#'   as does the default `FALSE`. The selected event must have positive mass.
+#'   `FALSE` for separate results by active model. `conditional` restricts
+#'   both.
+#' @param conditional Use `FALSE` for all active models. Use `TRUE` only when
+#'   `predictor` names a formula term, to condition on the alternative of that
+#'   term. Alternatively, supply a term label. With `~ g:x`, for example,
+#'   `predictor = "g"` and `conditional = "g:x"` vary `g` and condition on the
+#'   interaction. An always included term keeps all active models. The selected
+#'   event must have positive mass.
 #' @param samples Optional positive integer number of joint rows to resample with
 #'   replacement, per model if `averaged = FALSE`. Resampling uses the fit
 #'   seed when set and gives each selected occurrence equal weight.
