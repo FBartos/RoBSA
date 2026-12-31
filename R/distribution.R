@@ -1,8 +1,7 @@
 # Names on the R side and integer codes at the module boundary share this
 # single ordering. The exponential has no auxiliary coordinate.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Observed time likelihood for five accelerated failure time families
 #'
 #' Scores one row for `.aft()` and exact components. The same likelihood
@@ -35,6 +34,9 @@
 #' 5. Gamma has \eqn{U} of shape \eqn{a} and rate one. Integrating its
 #'    density from \eqn{u} upward gives the upper incomplete gamma ratio.
 #'    \deqn{S=\frac{\Gamma(a,u)}{\Gamma(a)},\qquad f=\frac{u^a e^{-u}}{t\Gamma(a)},\qquad h=\frac{u^a e^{-u}}{t\Gamma(a,u)}.}
+#'    When \eqn{e^z} underflows, the code uses \eqn{az-\log\Gamma(a+1)}
+#'    for \eqn{\log F} but returns zero for \eqn{\log S}, which can be
+#'    inaccurate for small shapes.
 #' 6. For intervals `aft_score` takes \eqn{(A,B)=(F(b),F(t))} when
 #'    \eqn{F(b)\le 1/2}, else \eqn{(S(t),S(b))}. For \eqn{A>B},
 #'    \deqn{\log L_3=\log A+\log[-\mathrm{expm1}(\log B-\log A)].}
@@ -80,9 +82,8 @@
   value
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Survival functions, quantiles and moments on the time scale
 #'
 #' Evaluates the family functions used by the public AFT wrappers,
@@ -107,8 +108,10 @@
 #'    \eqn{[-\log(1-p)]^{1/a}} for Weibull (including unit shape),
 #'    \eqn{\exp[a\Phi^{-1}(p)]} for log-normal, \eqn{\exp[\mathrm{logit}(p)/a]}
 #'    for log-logistic and the unit-scale gamma quantile for gamma.
-#'    For `r`, replacing `t` by independent uniforms works since
-#'    \eqn{P(Q(V)\le t)=P(V\le F(t))=F(t)} for uniform \eqn{V}.
+#'    For `r`, generate \eqn{n} independent uniforms since for uniform
+#'    \eqn{V}, \eqn{P(Q(V)\le t)=P(V\le F(t))=F(t)}.
+#'    Longer parameter vectors can recycle these uniforms in the quantile
+#'    calculation and return more than \eqn{n} draws with shared randomness.
 #' 3. Integrating against the unit exponential density of \eqn{U^a} gives
 #'    \eqn{M_k=\Gamma(1+k/a)} for Weibull. For exponential both mean
 #'    and SD are \eqn{s}. For gamma, multiplying the unit density by
