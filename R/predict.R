@@ -48,8 +48,9 @@
     if (length(given)==length(columns)) next
     labels <- BayesTools::bt_design_levels(design,data)[together]
     open <- together[!vapply(together,function(name) all(reads(name) %in% given),NA)]
+    equal <- function(x,value) if (is.numeric(x) && is.numeric(value)) x==value else as.character(x)==as.character(value)
     rows <- lapply(seq_len(nrow(grid)),function(i) {
-      same <- Reduce(`&`,lapply(given,function(name) as.character(data[[name]])==as.character(grid[[name]][i])),rep(TRUE,nrow(data)))
+      same <- Reduce(`&`,lapply(given,function(name) equal(data[[name]],grid[[name]][i])),rep(TRUE,nrow(data)))
       rows <- which(same)[!duplicated(labels[same,,drop=FALSE])]
       if (any(vapply(open,function(name) !all(labels[[name]] %in% labels[[name]][rows]),NA))) {
         .fail(paste0("The data have no row with these values of ",paste(given,collapse=", ")," for each level of ",

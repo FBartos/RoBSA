@@ -32,7 +32,7 @@ SystemRequirements: JAGS (>= 5.0.0)
 Depends:
     R (>= 4.3.0)
 Imports:
-    BayesTools (>= 1.0.0.9010),
+    BayesTools (>= 1.0.0.9017),
     Rdpack,
     survival,
     rjags (>= 5-5),

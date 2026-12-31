@@ -214,6 +214,12 @@ test_that("factors of several columns are predicted at observed combinations", {
   p <- predict(f,type="mean",predictor=term,covariates_data=data.frame(age=c(42,44)))
   expect_equal(attr(p,"grid"),data.frame(age=c(42,42,44,44),onset=c(40,32,40,32)))
   expect_equal(p$Mean,predict(f,type="mean",new_data=attr(p,"grid"))$Mean)
+  # .4 - .1 and .5 - .2 are different numbers, both printed as 0.3.
+  d <- expand.grid(baseline=c(.1,.2),followup=c(.4,.5),target=c(.3,.5,.1),rep=1:3)
+  d$change <- d$followup-d$baseline; d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)
+  p <- predict(fit(Surv(time,status)~factor(change>target)),type="mean",predictor="factor(change > target)",covariates_data=data.frame(change=.5-.2))
+  expect_identical(with(attr(p,"grid"),change>target),c(FALSE,TRUE))
+  d <- expand.grid(age=c(42,44),onset=c(32,40),rep=1:9); d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)
   # Transformations keep the mean, SD and median of the training data.
   f <- fit(Surv(time,status)~cut(scale(age-onset),c(-5,0,5))+age)
   expect_equal(attr(predict(f,type="mean"),"grid"),data.frame(age=43,onset=36))
