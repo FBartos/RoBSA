@@ -297,8 +297,9 @@ coef.RoBSA <- function(object, ...) {
 #' 4. For `exp`, `.add_exp_columns()` maps each reported mean, median
 #'    and interval endpoint \eqn{v} to \eqn{e^v}. Auxiliary rows receive
 #'    missing values in these columns.
-#' 5. `check_RoBSA()` reports all failed models as convergence failures,
-#'    even when the recorded issue concerns sampling or evidence.
+#'
+#' Separately, `check_RoBSA()` counts every `failed` status as a convergence
+#' failure, even when the recorded stage is likelihood, sampling or evidence.
 #'
 #' @section What must not change:
 #' The exponential family contributes no auxiliary estimate.
