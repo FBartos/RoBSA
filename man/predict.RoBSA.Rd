@@ -39,6 +39,8 @@ that also matches the columns given in \code{covariates_data}.}
 \item{covariates_data}{Data frame of covariate settings. Supply numeric
 predictor values here to vary a continuous predictor. Unspecified
 covariates default to the first factor level or observed numeric mean.
+If these means give no level of a factor of several columns, these columns
+come from an observed row.
 Each supplied row is crossed with the unspecified levels of the
 selected factors. With no settings or predictor, the grid has one row.}
 
