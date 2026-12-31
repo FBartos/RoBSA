@@ -4,6 +4,7 @@
                  "survival", "hazard", "event_density")
 
 # Rows of the basis map coefficients to the displayed quantities.
+# See `.quantity_draws()` for the model and estimand.
 .resolve_plot <- function(x, parameter) {
   design <- x$plan$design
   if (is.null(parameter)) parameter <- c(names(x$plan$choices), "intercept")[1L]
@@ -33,6 +34,50 @@
 }
 
 # A quantity is a point mass in the rows where all its coefficients are fixed.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Posterior coordinates and atoms for a survival plot
+#'
+#' Selects joint rows for `.posterior_panels()` and `.model_panels()`.
+#'
+#' @section Model and estimand of the plotted contribution:
+#' For coefficients \eqn{b} of a fitted AFT term, a displayed value is
+#' \eqn{v=c^\top b} under the ensemble or its term alternative. The vector
+#' \eqn{c} picks a coordinate or a level contribution from `.term_estimates()`.
+#' An intercept or auxiliary uses its own family population. A displayed
+#' point mass occurs when every contributing coordinate is fixed in that row.
+#'
+#' @section Derivation:
+#' 1. `.resolve_plot()` constructs `basis` with rows \eqn{c^\top},
+#'    dropping zero reference rows. `survival_samples()` selects the event.
+#'    Map `BayesTools::bt_sample_info()` indices to original models.
+#'    Omit exponential rows for `aux`.
+#' 2. Multiply joint draws by the transpose of `basis`. From
+#'    `BayesTools::bt_sample_masks()`, `free` marks non-atomic coordinates.
+#'    An `atom` is present exactly when
+#'    \deqn{\sum_j 1[c_j\ne0]\,1[b_j\ \mathrm{free}]=0.}
+#' 3. `.panel_rows()` groups rows by family when required. For each panel,
+#'    `.normalize()` converts log weights \eqn{\ell_i} to
+#'    \eqn{q_i=e^{\ell_i-m}/\sum_j e^{\ell_j-m}} with \eqn{m=\max_j\ell_j}.
+#'    `.posterior_panels()` sends continuous values to `.kernel_density()`
+#'    and `.point_masses()` sums \eqn{q_i} at each distinct fixed value.
+#'
+#' @section What must not change:
+#' Use the atom mask even if sampled values repeat. A zero coefficient
+#' in the basis makes its coordinate irrelevant to atom membership.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-event-targets.R`.
+#'
+#' @param x Fitted ensemble.
+#' @param target Resolved basis, term and panel grouping.
+#' @param conditional Whether to select the term alternative.
+#' @return Model indices, log weights, values and atom indicators.
+#' @noRd
 .quantity_draws <- function(x, target, conditional) {
   if (conditional && target$per_family) .fail("Condition on a predictor term.")
   joint <- survival_samples(x, if (conditional) target$event)
@@ -48,28 +93,33 @@
 }
 
 # The intercept and auxiliary have a separate meaning in each family.
+# See `.quantity_draws()` for the model and estimand.
 .panel_rows <- function(x, target, draws) {
   if (!target$per_family) return(list(ensemble = seq_along(draws$model)))
   family <- x$table$family[draws$model]
   split(seq_along(family), factor(family, unique(family)))
 }
 
+# See `.quantity_draws()` for the model and estimand.
 .normalize <- function(log_weight) {
   weight <- exp(log_weight - max(log_weight))
   weight / sum(weight)
 }
 
+# See `.quantity_draws()` for the model and estimand.
 .point_masses <- function(location, mass) {
   at <- unique(location)
   data.frame(x = at, mass = vapply(at, function(v) sum(mass[location == v]), 0))
 }
 
 # Range of a weighted sum whose terms have the lower and upper ends in 'ends'.
+# See `.prior_layers()` for the model and estimand.
 .sum_range <- function(weights, ends) {
   ends <- ends * rep(weights, each = 2L)
   c(sum(pmin(ends[1L, ], ends[2L, ])), sum(pmax(ends[1L, ], ends[2L, ])))
 }
 
+# See `.prior_layers()` for the model and estimand.
 .quantity_support <- function(laws, weights) {
   ranges <- vapply(laws, function(law) {
     .sum_range(weights, vapply(law, function(z) c(z$lower, z$upper), numeric(2)))
@@ -79,6 +129,51 @@
 
 # Weighted kernel density reflected at the support. The bandwidth uses the
 # weighted spread and the Kish sample size.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Continuous posterior density within a panel
+#'
+#' Smooths the continuous part of `.quantity_draws()` or one chain in
+#' `.diagnostic_panels()`.
+#'
+#' @section Model and estimand of the continuous density:
+#' For a survival parameter with posterior law \eqn{P}, the continuous
+#' density on its support integrates to the continuous mass \eqn{m},
+#' with atoms displayed separately. For chain diagnostics \eqn{m=1}.
+#' The estimator uses weighted Gaussian kernels and boundary reflection.
+#'
+#' @section Derivation:
+#' 1. For continuous `values` \eqn{v_i}, save `mass` as the sum of incoming
+#'    weights and divide by it for \eqn{q_i}. Define
+#'    \deqn{\bar v=\sum q_i v_i,\qquad d^2=\sum q_i(v_i-\bar v)^2,\qquad n_{\rm eff}=1/\sum q_i^2.}
+#'    Substitution in the normal reference rule gives `bw`
+#'    \eqn{h=1.06d(\sum q_i^2)^{1/5}}.
+#' 2. Start `images` with the original centers. For each support endpoint
+#'    \eqn{b} within eight bandwidths of the nearest value, add centers
+#'    \eqn{2b-v_i}. With \eqn{I_i} the resulting centers for observation
+#'    \eqn{i}, approximate the density on the support by
+#'    \deqn{\hat f(x)=\frac{m}{h\sqrt{2\pi}}\sum_i q_i\sum_{u\in I_i}\exp[-(x-u)^2/(2h^2)].}
+#' 3. `stats::density()` receives weights divided by `copies`. Multiplying
+#'    its output by `copies` and `mass` restores the scale above. Evaluate
+#'    on 1024 points over the expanded window from `BayesTools::bt_distribution_range()`
+#'    for these values, normalized weights and support, clipped to support.
+#'
+#' @section What must not change:
+#' Keep the mass outside the bandwidth calculation. Reflection and a
+#' finite plotting window approximate the target integral.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-maths-s1.R`.
+#'
+#' @param values Continuous draws.
+#' @param weight Their panel masses.
+#' @param support Lower and upper bounds.
+#' @return Grid and density with support and display range information.
+#' @noRd
 .kernel_density <- function(values, weight, support) {
   if (length(values) < 2L || diff(range(values)) == 0) .fail("A continuous density requires varying posterior draws.")
   mass <- sum(weight)
@@ -99,6 +194,53 @@
 
 # Mix the declared priors of the models by their prior probabilities. A model
 # without the term fixes its coefficients at zero.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Prior law of a displayed linear combination
+#'
+#' Supplies optional prior overlays for `.posterior_panels()`.
+#'
+#' @section Model and estimand of the panel prior:
+#' For a panel displaying \eqn{V=c^\top b} in AFT models \eqn{A}, let
+#' \eqn{\Pi_i} be the coefficient prior and \eqn{p_i} the effective model
+#' prior. The displayed probability of a set \eqn{B} is
+#' \deqn{\sum_{i\in A} r_i\Pi_i(c^\top b\in B),\qquad r_i=p_i/\sum_{j\in A}p_j.}
+#'
+#' @section Derivation:
+#' 1. `mass` holds \eqn{r_i} for displayed `models`. The nonzero entries
+#'    of \eqn{c} are `weights`. For fixed coordinates compute `location`
+#'    by the dot product, taking absent coefficients as zero. Combine
+#'    coincident atoms with `.point_masses()`.
+#' 2. For continuous components, `.sum_range()` bounds the linear form
+#'    on coordinate intervals \eqn{[l_j,u_j]} by
+#'    \deqn{[\sum_j\min(c_j l_j,c_j u_j),\ \sum_j\max(c_j l_j,c_j u_j)].}
+#'    `.quantity_support()` takes outer limits across models. Build `grid`
+#'    from the posterior window and projected `BayesTools::bt_law_range()`
+#'    limits, clipped to those bounds.
+#' 3. Group identical `laws`. Give `BayesTools::bt_linear_density()` the
+#'    corresponding model, named weights and grid for the density of
+#'    \eqn{c^\top b}. Sum densities multiplied by group mass into `y`.
+#'    For a single unit coefficient retain poles from `BayesTools::bt_law_info()`.
+#'
+#' @section What must not change:
+#' Use prior probabilities within the displayed set. The continuous curve
+#' and the spikes share one total mass.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R`.
+#'
+#' @param x Fitted ensemble.
+#' @param models Displayed model indices.
+#' @param laws Priors of the contributing coefficients by model.
+#' @param weights Nonzero basis entries.
+#' @param window Posterior display interval.
+#' @param layer Plot metadata.
+#' @return Density and point mass layers as applicable.
+#' @noRd
 .prior_layers <- function(x, models, laws, weights, window, layer) {
   mass <- x$table$effective_prior[models]
   mass <- mass / sum(mass)
@@ -138,6 +280,7 @@
   layers
 }
 
+# See `.quantity_draws()` for the model and estimand.
 .posterior_panels <- function(x, parameter, conditional, prior, title) {
   target <- .resolve_plot(x, parameter)
   draws <- .quantity_draws(x, target, conditional)
@@ -180,6 +323,43 @@
 }
 
 # Rows are models in the requested order, followed by the averaged estimate.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Model and average intervals for a displayed contribution
+#'
+#' Constructs interval data for `prepare_survival_plot()`.
+#'
+#' @section Model and estimand of the model comparison plot:
+#' For each linear AFT quantity in `.quantity_draws()`, show its posterior
+#' mean and central interval within each displayed model and in their mixture.
+#' Conditional on the panel set \eqn{A}, model probability is
+#' \deqn{P(i\mid y,A)=\frac{p_i Z_i}{\sum_{k\in A}p_k Z_k},\quad i\in A,}
+#' with effective prior \eqn{p_i} and evidence \eqn{Z_i}.
+#'
+#' @section Derivation:
+#' 1. Pass each model's rows, then all panel rows, to `.estimate_table()`
+#'    with log weights and quantile probabilities 0.025 and 0.975.
+#' 2. Normalize log prior plus `logml` over `models` for `probability`.
+#'    Sorting by Bayes factor against a fixed reference uses `logml`
+#'    since \eqn{\log B_{ir}=\log Z_i-\log Z_r}.
+#'
+#' @section What must not change:
+#' Compute mixture quantiles from all selected occurrences. Keep the
+#' mixture row last, with total probability one.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-event-targets.R` and `tests/testthat/test-ensemble.R`.
+#'
+#' @param x Fitted ensemble.
+#' @param parameter,conditional Displayed quantity and event selection.
+#' @param order,order_by Direction and model sorting key.
+#' @param title Whether to label family panels.
+#' @return Interval plot specifications.
+#' @noRd
 .model_panels <- function(x, parameter, conditional, order, order_by, title) {
   if (!order_by %in% c("model", "estimate", "probability", "BF") ||
       !order %in% c("increasing", "decreasing")) .fail("Unknown model order or sorting key.")
@@ -222,6 +402,47 @@
   setNames(specs, if (target$per_family) names(panels) else labels)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Trace, density and autocorrelation of a retained chain
+#'
+#' Prepares diagnostics for `prepare_survival_plot()`.
+#'
+#' @section Model and estimand of the chain diagnostic:
+#' For each sampled model and free fitted AFT coordinate, consider the
+#' sequence \eqn{y_1,\ldots,y_n} within one chain. Display the sequence,
+#' its marginal density or its serial correlation at lag \eqn{k}.
+#' Not stated whether selecting a factor level should diagnose its
+#' linear combination or the underlying coordinates.
+#'
+#' @section Derivation:
+#' 1. Select the nonzero basis columns, omit point priors and use
+#'    `BayesTools::bt_sample_info()` to split the fitted population into
+#'    `chains`. Each coordinate is evaluated separately.
+#' 2. Pair `y` with original iterations for a trace. Use `.kernel_density()`
+#'    with equal weights \eqn{1/n} and the coordinate support for a density.
+#' 3. For autocorrelation, `stats::acf()` divides the centered lag product
+#'    by the lag-zero sum, cancelling the common divisor \eqn{n}.
+#'    \deqn{\hat\rho_k=\frac{\sum_{i=1}^{n-k}(y_i-\bar y)(y_{i+k}-\bar y)}{\sum_{i=1}^n(y_i-\bar y)^2}.}
+#'
+#' @section What must not change:
+#' Count lags in retained draws. Keep model and chain boundaries and
+#' reject autocorrelation for a constant sequence.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-compatibility.R`.
+#'
+#' @param x Fitted ensemble.
+#' @param parameter,type Target and diagnostic.
+#' @param show_models Optional model indices.
+#' @param lags Maximum lag.
+#' @param title Whether to add titles.
+#' @return Diagnostic specifications by model and coordinate.
+#' @noRd
 .diagnostic_panels <- function(x, parameter, type, show_models, lags, title) {
   basis <- .resolve_plot(x, parameter)$basis
   # one level of a factor needs only the coefficients that it consists of
@@ -277,6 +498,39 @@
   list(labels = labels, title = if (length(varying) == 1L) varying)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Pointwise survival, density and hazard bands
+#'
+#' Supplies fitted curves for `prepare_survival_plot()`.
+#'
+#' @section Model and estimand of the prediction ribbon:
+#' At fixed covariates and each time \eqn{t}, take the posterior mean
+#' and marginal quantiles \eqn{Q_{.025}(t),Q_{.975}(t)} of the conditional
+#' AFT function defined in `.predict_population()`.
+#'
+#' @section Derivation:
+#' 1. Space 101 times evenly over `time_range`, by default from zero to
+#'    the largest observed endpoint. Omit zero for hazard and density.
+#' 2. Call `predict.RoBSA()` once for all times and grid rows. Split `z`
+#'    by row and use `Mean` for the line and the two CI columns for the band.
+#'
+#' @section What must not change:
+#' The interval is pointwise. Keep the same joint sample across times.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-event-targets.R`.
+#'
+#' @param x Fitted ensemble.
+#' @param type,time_range Function and time limits.
+#' @param new_data,predictor,covariates_data Prediction grid settings.
+#' @param conditional,samples Event and sample size.
+#' @return A band specification with the covariate grid.
+#' @noRd
 .prediction_panel <- function(x, type, time_range, new_data, predictor, covariates_data, conditional, samples) {
   if (is.null(time_range)) time_range <- c(0, max(x$plan$outcomes$time, x$plan$outcomes$end))
   if (!is.numeric(time_range) || length(time_range) != 2L || any(!is.finite(time_range)) ||

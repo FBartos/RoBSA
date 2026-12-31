@@ -1,5 +1,52 @@
 # Match the ratio of interquartile range to median at unit scale.
 # The AFT multiplier then supplies the requested median exactly.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Prior centers from a median and an interquartile range
+#'
+#' Constructs family priors for `RoBSA()` using `.aft()`.
+#'
+#' @section Model and estimand of quartile calibration:
+#' For a baseline lifetime \eqn{T=e^\alpha U_a}, write \eqn{q_p(a)} for
+#' the unit-scale quantile. Choose centers \eqn{(\alpha_*,a_*)} at which
+#' the conditional distribution has median \eqn{M} and IQR \eqn{D}.
+#' Exponential uses only \eqn{M}. The intercept prior is
+#' \eqn{N(\alpha_*,s_1^2)}. The auxiliary prior is log-normal with
+#' arithmetic mean \eqn{a_*} and original-scale SD \eqn{s_2}.
+#'
+#' @section Derivation:
+#' 1. All quantiles share the multiplier \eqn{e^\alpha}. Cancel it in
+#'    the ratio of IQR to median. With `z` equal to log auxiliary and
+#'    `q` the three unit quartiles, `target` is zero at
+#'    \deqn{\log(q_{.75}-q_{.25})-\log q_{.5}-\log D+\log M=0.}
+#' 2. Exponentiate the root within log `search_bounds2` to obtain `shape`.
+#'    Set `location` to \eqn{\log M-\log q_{.5}} and check `search_bounds1`.
+#'    For exponential the unit median is \eqn{\log 2}.
+#' 3. If \eqn{\log A\sim N(m,v)}, then \eqn{E[A]=e^{m+v/2}} and
+#'    \eqn{\mathrm{Var}(A)=E[A]^2(e^v-1)}. Solving both equations gives
+#'    \deqn{v=\log[1+(s_2/a_*)^2],\qquad m=\log a_*-v/2.}
+#'    Pass `location` and \eqn{s_1} or \eqn{m} and \eqn{\sqrt v} to `BayesTools::prior()`.
+#'
+#' @section What must not change:
+#' Match quartiles at the prior centers. Integrating over the priors
+#' would produce a different lifetime distribution.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `maths/checks/aft.wl`, `tests/testthat/test-maths-s1.R` and `tests/testthat/test-survival.R`.
+#'
+#' @param median_t,iq_range_t Target median and IQR.
+#' @param prior_sd Intercept and auxiliary SDs, or one for both.
+#' @param distributions Candidate families.
+#' @param verbose Whether to print locations.
+#' @param search_bounds1,search_bounds2 Bounds for location and auxiliary.
+#' @return Named intercept and auxiliary prior lists.
+#' @name calibrate_quartiles
+#' @noRd
+NULL
 #' Calibrate prior distributions from survival quartiles
 #'
 #' Choose priors for the intercept and auxiliary parameter of each family
@@ -77,6 +124,42 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
               "gamma-aft"=c("gamma","rate","shape"),"lnorm-aft"=c("lnorm","meanlog","sdlog"),
               "llogis-aft"=c("llogis","scale","shape"))
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Location and log auxiliary on the fitting or AFT scale
+#'
+#' Provides aligned estimates and standard errors for `extract_flexsurv()`
+#' and `calibrate_meta_analytic()`.
+#'
+#' @section Model and estimand of the unconstrained coefficients:
+#' For a location-only regression in `flexsurvreg`, let \eqn{b} be the
+#' fitted coefficient vector with estimated covariance \eqn{V}. The target
+#' is each coefficient and its Wald standard error on the fitting scale or
+#' with location expressed as the log time multiplier in `.score()`.
+#'
+#' @section Derivation:
+#' 1. For exponential and gamma, \eqn{T=U/\lambda}, hence
+#'    \eqn{\eta=-\log\lambda}. If `aft_sign` is true, negate the intercept
+#'    and every slope of log rate. Log scale and normal meanlog already
+#'    equal \eqn{\eta}. Retain log shape or log sdlog for `aux`.
+#' 2. With this diagonal sign matrix \eqn{D}, the covariance becomes
+#'    \eqn{DVD^\top}. Since \eqn{D_{jj}^2=1}, `s` remains \eqn{\sqrt{V_{jj}}}.
+#'
+#' @section What must not change:
+#' Keep estimates and covariance in the same order. Only location
+#' coordinates change sign.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-survival.R` and `tests/testthat/test-compatibility.R`.
+#'
+#' @param fit A fitted flexsurv regression.
+#' @param aft_sign Whether to convert log rate to log time scale.
+#' @return Parameter names, estimates and marginal standard errors.
+#' @noRd
 .flex_parameters <- function(fit, aft_sign = TRUE) {
   if (!inherits(fit,"flexsurvreg")) .fail("Use a flexsurvreg model.")
   family <- switch(fit$dlist$name,
@@ -111,6 +194,40 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
   data.frame(parameter=names(b),estimate=unname(b),se=unname(s))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' AFT estimates and Wald limits
+#'
+#' Converts a fitted location regression to the coordinates of `RoBSA()`.
+#'
+#' @section Model and estimand of reported AFT coefficients:
+#' For a coefficient with approximately normal estimate \eqn{\hat b}
+#' and standard error \eqn{s}, report the fitted value and two-sided
+#' Wald interval, with the auxiliary expressed in its original units.
+#'
+#' @section Derivation:
+#' 1. `.flex_parameters()` returns `p` on the AFT location and log
+#'    auxiliary scales. The standard normal pivot gives the three values
+#'    `b` equal to \eqn{(\hat b,\hat b-1.96s,\hat b+1.96s)}.
+#' 2. For `aux` exponentiate all three. Monotonicity preserves the
+#'    endpoint order and the coverage event.
+#'
+#' @section What must not change:
+#' The field `mean` holds the transformed point estimate. No log-normal
+#' mean correction applies to a fitted coefficient.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-survival.R` and `tests/testthat/test-event-targets.R`.
+#'
+#' @param fit A fitted flexsurv regression with covariates on location only.
+#' @return Estimates and lower and upper confidence limits by parameter.
+#' @name extract_flexsurv
+#' @noRd
+NULL
 #' Extract survival estimates on the AFT scale
 #'
 #' Convert flexsurv coefficients and Wald intervals to the parameterization
@@ -143,6 +260,59 @@ extract_flexsurv <- function(fit) {
   result
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Historical priors from separate random effects analyses
+#'
+#' Pools baseline estimates from historical datasets for `RoBSA()`.
+#'
+#' @section Model and estimand of the historical predictive prior:
+#' Within a family, fit a baseline AFT law to each independent dataset.
+#' For each unconstrained coordinate separately, let \eqn{y_i} estimate
+#' a study value \eqn{\theta_i} with known working standard error \eqn{s_i}.
+#' \deqn{y_i\mid\theta_i\sim N(\theta_i,s_i^2),\qquad \theta_i\mid\mu,\tau\sim N(\mu,\tau^2).}
+#' The priors on \eqn{\mu,\tau} default to Cauchy with scale 100 and
+#' positive half-Cauchy with scale 10, both centered at zero before truncation.
+#' Use the plug-in predictive law with center \eqn{E[\mu\mid y]} and variance
+#' \eqn{\mathrm{Var}(\mu\mid y)+E[\tau\mid y]^2} on the fitting scale.
+#'
+#' @section Derivation:
+#' 1. Fit intercept-only models with `flexsurvreg`. `.flex_parameters()`
+#'    with `aft_sign` false gives log rate for exponential and gamma,
+#'    log scale for Weibull and log-logistic, meanlog for log-normal,
+#'    and log auxiliary where present.
+#' 2. Integrating out the study effect adds independent normal variances.
+#'    For \eqn{v_i=s_i^2+\tau^2} the likelihood is
+#'    \deqn{\prod_i (2\pi v_i)^{-1/2}\exp[-(y_i-\mu)^2/(2v_i)].}
+#'    Pass `y`, `se`, study count `K`, both priors and normal precision
+#'    \eqn{1/v_i} to `BayesTools::bt_model()` and sample with `BayesTools::bt_fit()`.
+#' 3. For a new study, hold heterogeneity at its posterior mean. Adding
+#'    this residual variance to uncertainty in the pooled mean gives
+#'    \deqn{\mathrm{spread}=\sqrt{\frac{1}{N-1}\sum_{j=1}^N(\mu_j-\bar\mu)^2+\bar\tau^2}.}
+#'    Here `draws` contains \eqn{N} draws. Set `location` to \eqn{\bar\mu},
+#'    negating it only for log rates. Pass these parameters to
+#'    `BayesTools::prior()` for a normal intercept or log-normal auxiliary.
+#'
+#' @section What must not change:
+#' Apply `prior_mu` before changing sign. Squaring the mean heterogeneity
+#' omits its posterior variance. This convention differs from integrating
+#' the full predictive mixture.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-compatibility.R` and `tests/testthat/test-event-targets.R`.
+#'
+#' @param datasets Historical times and event indicators by study.
+#' @param distributions Candidate families.
+#' @param prior_mu,prior_tau Priors for the mean and heterogeneity.
+#' @param ... Sampling controls.
+#' @return Family-specific intercept and auxiliary priors.
+#' @name calibrate_meta_analytic
+#' @noRd
+NULL
 #' Create meta-analytic predictive priors from historical data
 #'
 #' Fit an intercept-only [flexsurv::flexsurvreg()] model to each data set
