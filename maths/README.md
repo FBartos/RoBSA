@@ -40,6 +40,12 @@ It lists R functions whose bodies or defaults contain the symbol or exact string
 | [`.bind_ensemble()`](functions/dot-bind_ensemble.md) | Posterior model mass and the joint survival population |
 | [`survival_samples()`](functions/survival_samples.md) | Joint draws under one conditioning event |
 
+## R/models.R
+
+| Name | Computes |
+| --- | --- |
+| [`.check_improper()`](functions/dot-check_improper.md) | Improper priors in a comparison of survival models |
+
 ## R/predict.R
 
 | Name | Computes |

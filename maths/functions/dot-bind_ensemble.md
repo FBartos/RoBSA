@@ -6,13 +6,13 @@ Combines component records for `RoBSA()` and updates.
 | | |
 | --- | --- |
 | Function | `.bind_ensemble()` in [R/ensemble.R](../../R/ensemble.R) |
-| Refers to | [`.inference()`](dot-inference.md), [`.score()`](dot-score.md) |
-| Referred to by | [`.inference()`](dot-inference.md), [`.term_plan()`](dot-term_plan.md), [`survival_samples()`](survival_samples.md) |
+| Refers to | [`.check_improper()`](dot-check_improper.md), [`.inference()`](dot-inference.md), [`.score()`](dot-score.md) |
+| Referred to by | [`.check_improper()`](dot-check_improper.md), [`.inference()`](dot-inference.md), [`.term_plan()`](dot-term_plan.md), [`survival_samples()`](survival_samples.md) |
 | Name also occurs in | `RoBSA()`, `update.RoBSA()` |
 
 ## Model and estimand of the model average
 
-For model $`i`$, let $`\Pi_i`$ be the normalized joint prior on
+For model $`i`$, let $`\Pi_i`$ be the joint prior on
 coefficients and auxiliary and $`L_i`$ the likelihood from [`.score()`](dot-score.md).
 Given effective model probabilities $`p_i`$, the posterior law is
 
@@ -22,8 +22,9 @@ Z_i=\int L_i(\theta)\,d\Pi_i(\theta),\qquad w_i=\frac{p_i Z_i}{\sum_k p_k Z_k},\
 
 The integral collapses to a likelihood for fixed parameters. Otherwise
 the component supplies an estimate of log evidence and its Monte Carlo error.
-The code accepts bridge estimates with unmatched improper priors, whose
-arbitrary constants leave model odds and Bayes factors unidentified.
+Improper priors in $`\Pi_i`$ are defined up to constants shared by all models.
+[`.check_improper()`](dot-check_improper.md) refuses models with unmatched improper priors, whose
+arbitrary constants would leave model odds and Bayes factors unidentified.
 
 ## Derivation
 

@@ -6,7 +6,7 @@ Defines the design and candidate term laws for the model grid.
 | | |
 | --- | --- |
 | Function | `.term_plan()` in [R/core.R](../../R/core.R) |
-| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.factor_choices()`](dot-factor_choices.md), [`.score()`](dot-score.md) |
+| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.check_improper()`](dot-check_improper.md), [`.factor_choices()`](dot-factor_choices.md), [`.score()`](dot-score.md) |
 | Referred to by | [`.factor_choices()`](dot-factor_choices.md) |
 | Name also occurs in | `.plan()` |
 
@@ -46,8 +46,9 @@ standard normal density. Exponential has no auxiliary.
 
 A term is one hypothesis even with multiple coefficients. Preserve
 its fitted scale, template weights and any nonzero null.
-Model-specific priors must be proper for the odds in [`.bind_ensemble()`](dot-bind_ensemble.md)
-to be identified, although `.check_law()` accepts flat priors.
+`.check_law()` accepts flat priors. [`.check_improper()`](dot-check_improper.md) refuses them in
+only some models, because the odds in [`.bind_ensemble()`](dot-bind_ensemble.md) need the same
+improper priors in all models.
 
 ## Decisions
 

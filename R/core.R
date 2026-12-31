@@ -654,8 +654,9 @@ NULL
 #' @section What must not change:
 #' A term is one hypothesis even with multiple coefficients. Preserve
 #' its fitted scale, template weights and any nonzero null.
-#' Model-specific priors must be proper for the odds in `.bind_ensemble()`
-#' to be identified, although `.check_law()` accepts flat priors.
+#' `.check_law()` accepts flat priors. `.check_improper()` refuses them in
+#' only some models, because the odds in `.bind_ensemble()` need the same
+#' improper priors in all models.
 #'
 #' @section Decisions:
 #' None recorded
