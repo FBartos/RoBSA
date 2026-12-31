@@ -34,9 +34,8 @@
 }
 
 # A quantity is a point mass in the rows where all its coefficients are fixed.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Posterior coordinates and atoms for a survival plot
 #'
 #' Selects joint rows for `.posterior_panels()` and `.model_panels()`.
@@ -127,11 +126,8 @@
   c(min(ranges[1L, ]), max(ranges[2L, ]))
 }
 
-# Weighted kernel density reflected at the support. The bandwidth uses the
-# weighted spread and the Kish sample size.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Continuous posterior density within a panel
 #'
 #' Smooths the continuous part of `.quantity_draws()` or one chain in
@@ -141,7 +137,8 @@
 #' For a survival parameter with posterior law \eqn{P}, the continuous
 #' density on its support integrates to the continuous mass \eqn{m},
 #' with atoms displayed separately. For chain diagnostics \eqn{m=1}.
-#' The estimator uses weighted Gaussian kernels and boundary reflection.
+#' Pooling continuous draws and reflecting only at the two outer bounds
+#' from `.quantity_support()` can put density in gaps between model supports.
 #'
 #' @section Derivation:
 #' 1. For continuous `values` \eqn{v_i}, save `mass` as the sum of incoming
@@ -149,10 +146,10 @@
 #'    \deqn{\bar v=\sum q_i v_i,\qquad d^2=\sum q_i(v_i-\bar v)^2,\qquad n_{\rm eff}=1/\sum q_i^2.}
 #'    Substitution in the normal reference rule gives `bw`
 #'    \eqn{h=1.06d(\sum q_i^2)^{1/5}}.
-#' 2. Start `images` with the original centers. For each support endpoint
-#'    \eqn{b} within eight bandwidths of the nearest value, add centers
+#' 2. Start `images` with the original centers. For each outer bound
+#'    \eqn{b} less than eight bandwidths from the nearest value, add centers
 #'    \eqn{2b-v_i}. With \eqn{I_i} the resulting centers for observation
-#'    \eqn{i}, approximate the density on the support by
+#'    \eqn{i}, approximate the density between the bounds by
 #'    \deqn{\hat f(x)=\frac{m}{h\sqrt{2\pi}}\sum_i q_i\sum_{u\in I_i}\exp[-(x-u)^2/(2h^2)].}
 #' 3. `stats::density()` receives weights divided by `copies`. Multiplying
 #'    its output by `copies` and `mass` restores the scale above. Evaluate
@@ -167,7 +164,8 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-maths-s1.R`.
+#' `tests/testthat/test-ensemble.R`, `tests/testthat/test-maths-s1.R`
+#' and `tests/testthat/test-maths-s1-grid.R`.
 #'
 #' @param values Continuous draws.
 #' @param weight Their panel masses.
@@ -194,9 +192,8 @@
 
 # Mix the declared priors of the models by their prior probabilities. A model
 # without the term fixes its coefficients at zero.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Prior law of a displayed linear combination
 #'
 #' Supplies optional prior overlays for `.posterior_panels()`.
@@ -323,9 +320,8 @@
 }
 
 # Rows are models in the requested order, followed by the averaged estimate.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Model and average intervals for a displayed contribution
 #'
 #' Constructs interval data for `prepare_survival_plot()`.
@@ -402,17 +398,17 @@
   setNames(specs, if (target$per_family) names(panels) else labels)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Trace, density and autocorrelation of a retained chain
 #'
 #' Prepares diagnostics for `prepare_survival_plot()`.
 #'
 #' @section Model and estimand of the chain diagnostic:
-#' For each sampled model and free fitted AFT coordinate, consider the
-#' sequence \eqn{y_1,\ldots,y_n} within one chain. Display the sequence,
-#' its marginal density or its serial correlation at lag \eqn{k}.
+#' For a free fitted AFT coordinate in one chain, display the sequence
+#' \eqn{y_1,\ldots,y_n}, its density or its serial correlation at lag \eqn{k}.
+#' Diagnostics ignore `conditional` and use all retained fits selected by
+#' `show_models` (by default all), even for failed or excluded models.
 #' Not stated whether selecting a factor level should diagnose its
 #' linear combination or the underlying coordinates.
 #'
@@ -498,9 +494,8 @@
   list(labels = labels, title = if (length(varying) == 1L) varying)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Pointwise survival, density and hazard bands
 #'
 #' Supplies fitted curves for `prepare_survival_plot()`.
