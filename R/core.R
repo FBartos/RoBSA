@@ -93,8 +93,6 @@ is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
   }
 }
 
-# RoBSA defaults factor contrasts to orthonormal while keeping the
-# treatment-coded helper defaults explicit below.
 # See `.term_plan()` for the model and estimand.
 prior_factor <- function(distribution, parameters,
                          truncation = list(lower = -Inf, upper = Inf),
@@ -156,9 +154,8 @@ get_default_prior_aux <- function() {
 # Surv codes are 0 right, 1 event, 2 left, 3 interval. Never permute the
 # response independently of the model matrix. A time of zero can be a
 # right censoring time or the lower endpoint of an interval.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Censoring events for the AFT likelihood
 #'
 #' Encodes the response for model construction and `.score()`.
@@ -224,9 +221,8 @@ get_default_prior_aux <- function() {
   law$contrast
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Factor bases and priors for interaction terms
 #'
 #' Resolves the coefficient coordinates used by `.term_plan()`.
@@ -339,9 +335,8 @@ get_default_prior_aux <- function() {
   list(coding=coding,choices=choices)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' AFT predictor and hypothesis priors
 #'
 #' Defines the design and candidate term laws for the model grid.
@@ -366,15 +361,16 @@ get_default_prior_aux <- function() {
 #'    law replaces the alternative. `prior_none()` uses a weighted zero
 #'    point via `BayesTools::prior()`. `.prior_for()` selects each family
 #'    intercept and auxiliary from explicit laws before defaults.
-#' 3. `prior_factor()` passes the law, parameters, truncation, weight and
-#'    contrast to `BayesTools::prior_factor()`. This constructor defaults
-#'    to orthonormal coding. The default fit templates request treatment
-#'    coding. Use `.factor_choices()` and rebuild `design` with the
-#'    resolved contrasts if needed.
+#' 3. `RoBSA::prior_factor()` defaults to orthonormal coding and passes
+#'    the contrast explicitly to `BayesTools::prior_factor()`, whose default
+#'    is `meandif`. The fitting templates in `RoBSA()` use treatment coding.
+#'    Rebuild `design` if `.factor_choices()` changes the contrasts.
 #'
 #' @section What must not change:
 #' A term is one hypothesis even with multiple coefficients. Preserve
 #' its fitted scale, template weights and any nonzero null.
+#' Model-specific priors must be proper for the odds in `.bind_ensemble()`
+#' to be identified, although `.check_law()` accepts flat priors.
 #'
 #' @section Decisions:
 #' None recorded
