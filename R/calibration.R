@@ -1,8 +1,5 @@
-# Match the ratio of interquartile range to median at unit scale.
-# The AFT multiplier then supplies the requested median exactly.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Prior centers from a median and an interquartile range
 #'
 #' Constructs family priors for `RoBSA()` using `.aft()`.
@@ -29,8 +26,9 @@
 #'    Pass `location` and \eqn{s_1} or \eqn{m} and \eqn{\sqrt v} to `BayesTools::prior()`.
 #'
 #' @section What must not change:
-#' Match quartiles at the prior centers. Integrating over the priors
-#' would produce a different lifetime distribution.
+#' Match the median and IQR at the prior centers, or only the median for
+#' exponential. The outer quartiles are not separate targets. Integrating
+#' over the priors would give a different lifetime distribution.
 #'
 #' @section Decisions:
 #' None recorded
@@ -44,9 +42,7 @@
 #' @param verbose Whether to print locations.
 #' @param search_bounds1,search_bounds2 Bounds for location and auxiliary.
 #' @return Named intercept and auxiliary prior lists.
-#' @name calibrate_quartiles
 #' @noRd
-NULL
 calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.families,
                                 verbose=FALSE,search_bounds1=c(-100,100),search_bounds2=c(.01,100)) {
   .flag(verbose,"verbose")
@@ -89,9 +85,8 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
               "gamma-aft"=c("gamma","rate","shape"),"lnorm-aft"=c("lnorm","meanlog","sdlog"),
               "llogis-aft"=c("llogis","scale","shape"))
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Location and log auxiliary on the fitting or AFT scale
 #'
 #' Provides aligned estimates and standard errors for `extract_flexsurv()`
@@ -159,9 +154,8 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
   data.frame(parameter=names(b),estimate=unname(b),se=unname(s))
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' AFT estimates and Wald limits
 #'
 #' Converts a fitted location regression to the coordinates of `RoBSA()`.
@@ -190,9 +184,7 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
 #'
 #' @param fit A fitted flexsurv regression with covariates on location only.
 #' @return Estimates and lower and upper confidence limits by parameter.
-#' @name extract_flexsurv
 #' @noRd
-NULL
 extract_flexsurv <- function(fit) {
   p <- .flex_parameters(fit)
   result <- list()
@@ -206,9 +198,8 @@ extract_flexsurv <- function(fit) {
   result
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Historical priors from separate random effects analyses
 #'
 #' Pools baseline estimates from historical datasets for `RoBSA()`.
@@ -256,9 +247,7 @@ extract_flexsurv <- function(fit) {
 #' @param prior_mu,prior_tau Priors for the mean and heterogeneity.
 #' @param ... Sampling controls.
 #' @return Family-specific intercept and auxiliary priors.
-#' @name calibrate_meta_analytic
 #' @noRd
-NULL
 calibrate_meta_analytic <- function(datasets,distributions=.families,
                                     prior_mu=prior("cauchy",list(0,100)),
                                     prior_tau=prior("cauchy",list(0,10),list(0,Inf)),...) {
