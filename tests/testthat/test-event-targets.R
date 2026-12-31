@@ -182,6 +182,30 @@ test_that("transformed predictors have summaries and predictions", {
   expect_identical(as.character(cut(grid$x,c(0,1,3,50))),levels(cut(d$x,c(0,1,3,50))))
 })
 
+test_that("factors of several columns are predicted at observed combinations", {
+  set.seed(1)
+  d <- data.frame(age=rep(c(32,48,64),12),onset=rep(c(30,40,45),12),g=rep(c("a","b"),18),
+                  time=rexp(36),status=rep(c(1,1,1,0),9))
+  fit <- function(formula) RoBSA(formula,d,distributions="exp-aft",chains=1L,sample=100L,burnin=50L,adapt=100L,autofit=FALSE,
+                                 seed=1L,convergence_checks=NULL,test_predictors=FALSE)
+  term <- "cut(age - onset, c(0, 5, 10, 50))"
+  f <- fit(Surv(time,status)~cut(age-onset,c(0,5,10,50))+g)
+  p <- predict(f,type="mean",predictor=term)
+  expect_equal(attr(p,"grid")[c("age","onset")],data.frame(age=c(32,48,64),onset=c(30,40,45)))
+  expect_equal(p$Mean,predict(f,type="mean",new_data=data.frame(d[1:3,c("age","onset")],g="a"))$Mean)
+  # Each supplied row is crossed with the combinations.
+  expect_identical(attr(predict(f,type="mean",predictor=term,covariates_data=data.frame(g=c("a","b"))),"grid")$age,rep(c(32,48,64),2))
+  expect_error(predict(f,type="mean",predictor=term,covariates_data=data.frame(age=40)),"all of age, onset",class="RoBSA_input_error")
+  expect_identical(nrow(predict(f,type="mean",predictor=term,covariates_data=data.frame(age=40,onset=38))),1L)
+  # The means of age and onset sum to no level of the factor.
+  f <- fit(Surv(time,status)~factor(age+onset)*g)
+  expect_equal(unlist(attr(predict(f,type="mean"),"grid")[c("age","onset")]),c(age=32,onset=30))
+  expect_identical(nrow(predict(f,type="mean",predictor="factor(age + onset):g")),6L)
+  # Two factors that share a column
+  f <- fit(Surv(time,status)~cut(age-onset,c(0,5,10,50)):factor(age))
+  expect_equal(attr(predict(f,type="mean",predictor=paste0(term,":factor(age)")),"grid")$age,c(32,48,64))
+})
+
 test_that("random survival times recycle their parameters", {
   for (n in c(1L,2L,5L)) {
     set.seed(1); u <- runif(n)

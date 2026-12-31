@@ -10,8 +10,19 @@
   event
 }
 
+# The labels of factors at rows of data, with a column for each factor
+# See `.prediction_grid()`.
+.factor_labels <- function(design,data,factors) {
+  values <- lapply(factors,function(name) {
+    call <- design$transforms[[name]]$call
+    value <- if (is.null(call)) data[[name]] else eval(call,data,baseenv())
+    factor(as.character(value),if (is.null(design$levels[[name]])) sort(unique(as.character(value))) else design$levels[[name]])
+  })
+  as.data.frame(setNames(values,factors),optional=TRUE)
+}
+
 # See `predict.RoBSA()` for the model and estimand.
-.prediction_grid <- function(design,new_data,predictor,covariates_data) {
+.prediction_grid <- function(design,new_data,predictor,covariates_data,data) {
   # The data columns, such as x for log(x)
   variables <- design$inputs
   terms <- setdiff(unique(design$terms),"intercept")
@@ -31,9 +42,30 @@
   # A factor such as factor(k) varies with the columns that it reads.
   factors <- if (!is.null(predictor)) intersect(names(design$levels),
     if (predictor %in% terms) design$variables[design$columns[match(predictor,design$terms),]>0] else predictor)
-  vary <- unique(unlist(lapply(factors,function(name) {
-    if (is.null(design$transforms[[name]])) name else design$transforms[[name]]$sources
-  })))
+  reads <- function(name) if (is.null(design$transforms[[name]])) name else design$transforms[[name]]$sources
+  vary <- unique(unlist(lapply(factors,reads)))
+  # A factor such as cut(age - onset, b) takes both columns from one observed row for each level.
+  rest <- factors[lengths(lapply(factors,reads))>1L]
+  while (length(rest)) {
+    together <- rest[1L]
+    repeat {
+      columns <- unique(unlist(lapply(together,reads)))
+      joined <- factors[vapply(factors,function(name) any(reads(name) %in% columns),NA)]
+      if (length(joined)==length(together)) break
+      together <- joined
+    }
+    rest <- setdiff(rest,together)
+    if (all(columns %in% names(grid))) next
+    if (any(columns %in% names(grid))) {
+      .fail(paste0("Supply all of ",paste(columns,collapse=", ")," in 'covariates_data' or none of them. ",
+                   paste(together,collapse=", ")," uses them together."))
+    }
+    labels <- .factor_labels(design,data,together)
+    rows <- which(!duplicated(labels))
+    rows <- rows[do.call(order,unname(as.list(labels[rows,,drop=FALSE])))]
+    size <- nrow(grid)
+    grid <- cbind(grid[rep(seq_len(size),each=length(rows)),,drop=FALSE],data[rep(rows,size),columns,drop=FALSE])
+  }
   if (length(predictor) && !is.null(design$references[[predictor]]$values)) vary <- union(vary,predictor)
   settings <- function(name) {
     reference <- design$references[[name]]
@@ -51,6 +83,13 @@
     reference <- design$references[[name]]
     levels <- if (is.null(reference)) design$levels[[name]] else reference$values
     grid[[name]] <- if (!is.null(levels)) levels[1L] else if (is.null(reference)) design$means[[name]] else reference$mean
+  }
+  # The means of several columns need not give a level of a factor of them.
+  for (name in setdiff(names(design$levels),factors)) {
+    columns <- reads(name)
+    if (length(columns)<2L || any(columns %in% c(vary,names(covariates_data)))) next
+    if (!is.na(.factor_labels(design,grid[1L,,drop=FALSE],name)[[1L]])) next
+    grid[columns] <- data[rep(order(.factor_labels(design,data,name)[[1L]])[1L],nrow(grid)),columns]
   }
   rownames(grid) <- NULL
   grid[variables]
@@ -237,7 +276,8 @@ NULL
 #'   `covariates_data`.
 #' @param predictor Predictor name or formula term. Vary its factors over
 #'   all fitted levels unless specified in `covariates_data`. A factor such as
-#'   `cut(x, 3)` varies over one observed `x` for each level.
+#'   `cut(x, c(0, 1, 5))` varies over one observed `x` for each level.
+#'   A factor of several columns takes them from the same observed row.
 #' @param covariates_data Data frame of covariate settings. Supply numeric
 #'   predictor values here to vary a continuous predictor. Unspecified
 #'   covariates default to the first factor level or observed numeric mean.
@@ -324,7 +364,7 @@ predict.RoBSA <- function(object,time=NULL,new_data=NULL,predictor=NULL,covariat
   }
   if (!is.null(samples)) samples <- .count(samples,"samples")
   spec <- object$plan
-  grid <- .prediction_grid(spec$design,new_data,predictor,covariates_data)
+  grid <- .prediction_grid(spec$design,new_data,predictor,covariates_data,spec$data)
   X <- BayesTools::bt_design_at(spec$design,grid)
   seed <- if (!is.null(samples)) object$controls$seed
   evaluate <- function(event) .predict_population(object,grid,X,time,type,summarize,event,samples,seed)
