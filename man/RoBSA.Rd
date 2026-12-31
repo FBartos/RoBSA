@@ -42,9 +42,7 @@ events, right or left censoring, or intervals. Supply finite endpoints
 and strictly increasing intervals. Zero is allowed for a right censor
 or interval start. Counting process and multistate responses are
 unsupported. The term labels \code{intercept} and \code{aux} are reserved.
-Create transformed variables as columns before fitting. Inline calls
-can prevent prediction, and a multi-column numeric term such as
-\code{poly(x, 2)} can prevent default summaries and compact storage.}
+Terms can transform predictors, as in \code{log(x)}, \code{poly(x, 2)} and \code{factor(k)}.}
 
 \item{data}{Nonempty data frame with one complete observation per row.
 Use finite numeric predictors or categorical predictors (factor,

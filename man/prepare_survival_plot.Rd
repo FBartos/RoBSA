@@ -82,11 +82,18 @@ when conditioning. Use known factor levels. Do not combine with
 \code{covariates_data}.}
 
 \item{predictor}{Predictor name or formula term. Vary its factors over
-all fitted levels unless specified in \code{covariates_data}.}
+all fitted levels unless specified in \code{covariates_data}. A factor such as
+\code{cut(x, c(0, 1, 5))} varies over one observed \code{x} for each level.
+A factor of several columns takes them from the same observed row, one
+that also matches the columns given in \code{covariates_data}. A number
+matches an equal one, or else those that differ by rounding, and the
+prediction uses the value of the data.}
 
 \item{covariates_data}{Data frame of covariate settings. Supply numeric
 predictor values here to vary a continuous predictor. Unspecified
 covariates default to the first factor level or observed numeric mean.
+If these means give no level of a factor of several columns, these columns
+come from an observed row.
 Each supplied row is crossed with the unspecified levels of the
 selected factors. With no settings or predictor, the grid has one row.}
 

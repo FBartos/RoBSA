@@ -11,6 +11,8 @@
 - `coef()` and conditional tables show the effect of each factor level, in the declared coding, instead of the contrast coordinates
 
 ### fixes
+- `summary()`, `coef()` and `predict()` work with transformed predictors such as `log(x)`, `poly(x, 2)` and `factor(k)`
+- `exp_aft_r()` and the other random survival times drew dependent values if there were more parameters than draws
 - `predict()` for a single time or a single row used the wrong draws
 - interval-censored observations were matched to the wrong rows of the predictors, results of such analyses change
 - `update()` could use the wrong priors and miss the alternative models

@@ -70,9 +70,7 @@ at infinity.
 Use scalar arguments or vectors of a common length. Density, hazard,
 survival and cumulative probability functions check this rule for
 nonempty time inputs. Moments and quantiles can recycle shorter vectors.
-For random draws use scalar parameters or vectors of length \code{n}. Longer
-parameter vectors can recycle the same random probabilities and produce
-more than \code{n} values.
+Random draws recycle the parameters to \code{n} values, as \code{\link[stats:Normal]{stats::rnorm()}}.
 
 Density and hazard are per unit of time. Survival is the probability
 of a time greater than \code{t}. The cumulative probability includes times

@@ -109,9 +109,8 @@
 #'    \eqn{\exp[a\Phi^{-1}(p)]} for log-normal, \eqn{\exp[\mathrm{logit}(p)/a]}
 #'    for log-logistic and the unit-scale gamma quantile for gamma.
 #'    For `r`, generate \eqn{n} independent uniforms since for uniform
-#'    \eqn{V}, \eqn{P(Q(V)\le t)=P(V\le F(t))=F(t)}.
-#'    Longer parameter vectors can recycle these uniforms in the quantile
-#'    calculation and return more than \eqn{n} draws with shared randomness.
+#'    \eqn{V}, \eqn{P(Q(V)\le t)=P(V\le F(t))=F(t)}. The parameters
+#'    are recycled to \eqn{n} values, one for each uniform.
 #' 3. Integrating against the unit exponential density of \eqn{U^a} gives
 #'    \eqn{M_k=\Gamma(1+k/a)} for Weibull. For exponential both mean
 #'    and SD are \eqn{s}. For gamma, multiplying the unit density by
@@ -171,6 +170,8 @@
   if (!is.numeric(t) || anyNA(t)) .fail("Use numeric probabilities, counts or times.")
   if (type=="r") {
     t <- stats::runif(.count(t,"n",0L))
+    eta <- rep_len(eta,length(t))
+    a <- rep_len(a,length(t))
     type <- "q"
   }
   if (type=="q") {
@@ -236,9 +237,7 @@
 #' Use scalar arguments or vectors of a common length. Density, hazard,
 #' survival and cumulative probability functions check this rule for
 #' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
-#' For random draws use scalar parameters or vectors of length `n`. Longer
-#' parameter vectors can recycle the same random probabilities and produce
-#' more than `n` values.
+#' Random draws recycle the parameters to `n` values, as [stats::rnorm()].
 #'
 #' Density and hazard are per unit of time. Survival is the probability
 #' of a time greater than `t`. The cumulative probability includes times
@@ -331,9 +330,7 @@ exp_aft_p <- function(q, eta) {
 #' Use scalar arguments or vectors of a common length. Density, hazard,
 #' survival and cumulative probability functions check this rule for
 #' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
-#' For random draws use scalar parameters or vectors of length `n`. Longer
-#' parameter vectors can recycle the same random probabilities and produce
-#' more than `n` values.
+#' Random draws recycle the parameters to `n` values, as [stats::rnorm()].
 #'
 #' Density and hazard are per unit of time. Survival is the probability
 #' of a time greater than `t`. The cumulative probability includes times
@@ -425,9 +422,7 @@ weibull_aft_p <- function(q, eta, shape) {
 #' Use scalar arguments or vectors of a common length. Density, hazard,
 #' survival and cumulative probability functions check this rule for
 #' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
-#' For random draws use scalar parameters or vectors of length `n`. Longer
-#' parameter vectors can recycle the same random probabilities and produce
-#' more than `n` values.
+#' Random draws recycle the parameters to `n` values, as [stats::rnorm()].
 #'
 #' Density and hazard are per unit of time. Survival is the probability
 #' of a time greater than `t`. The cumulative probability includes times
@@ -519,9 +514,7 @@ lnorm_aft_p <- function(q, eta, sd) {
 #' Use scalar arguments or vectors of a common length. Density, hazard,
 #' survival and cumulative probability functions check this rule for
 #' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
-#' For random draws use scalar parameters or vectors of length `n`. Longer
-#' parameter vectors can recycle the same random probabilities and produce
-#' more than `n` values.
+#' Random draws recycle the parameters to `n` values, as [stats::rnorm()].
 #'
 #' Density and hazard are per unit of time. Survival is the probability
 #' of a time greater than `t`. The cumulative probability includes times
@@ -615,9 +608,7 @@ llogis_aft_p <- function(q, eta, shape) {
 #' Use scalar arguments or vectors of a common length. Density, hazard,
 #' survival and cumulative probability functions check this rule for
 #' nonempty time inputs. Moments and quantiles can recycle shorter vectors.
-#' For random draws use scalar parameters or vectors of length `n`. Longer
-#' parameter vectors can recycle the same random probabilities and produce
-#' more than `n` values.
+#' Random draws recycle the parameters to `n` values, as [stats::rnorm()].
 #'
 #' Density and hazard are per unit of time. Survival is the probability
 #' of a time greater than `t`. The cumulative probability includes times

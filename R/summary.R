@@ -2,17 +2,9 @@
 .coefficient_label <- function(id) BayesTools::bt_term_label(sub("^mu_", "", id))
 
 # Rows map the coefficients of a term to its displayed quantities: one row per
-# cell for factors or a single coefficient for a scalar numeric term.
+# cell for factors or per coefficient for a numeric term, which poly(x, 2) has two of.
 # See `.term_estimates()` for the model and estimand.
-.term_basis <- function(design, term) {
-  ids <- design$ids[design$terms == term]
-  used <- design$variables[design$columns[match(term, design$terms), ] > 0]
-  if (!any(used %in% names(design$levels))) {
-    return(matrix(1, 1L, 1L, dimnames = list(term, ids)))
-  }
-  tc <- BayesTools::bt_term_cells(design, term, keep_reference = TRUE)
-  tc$block
-}
+.term_basis <- function(design, term) BayesTools::bt_term_cells(design, term, keep_reference = TRUE)$block
 
 # MODEL AND ESTIMAND: ask the maintainer before changing them.
 # Record the decision in BayesToolsVerse (.agents/decisions/).
@@ -66,7 +58,8 @@
 #' In \eqn{\eta=\alpha+\sum_k X_k b_k}, report the marginal posterior
 #' of \eqn{v_k=C_k b_k} for each term. For factors, \eqn{C_k} evaluates
 #' the fitted contrast products at each level combination, with numeric
-#' multipliers set to one fitted unit. For a scalar numeric term it is one.
+#' multipliers set to one fitted unit. For a numeric term it is the identity,
+#' with one coefficient or the several of a basis such as `poly(x, 2)`.
 #' Use the full ensemble or condition separately on \eqn{H_k=1} for
 #' each term. Raw coordinates use the identity in place of \eqn{C_k}.
 #'
@@ -77,8 +70,6 @@
 #' 2. `.term_basis()` takes the block from `BayesTools::bt_term_cells()`
 #'    with reference rows retained for factors. Each row of `values`
 #'    is a draw, so the transformed matrix is \eqn{B_k C_k^\top}.
-#'    For numeric terms the code assumes one coefficient, so default
-#'    summaries fail for a multi-column basis such as `poly(x, 2)`.
 #' 3. Give this matrix and the log weights from `BayesTools::bt_sample_info()`
 #'    to `.estimate_table()`. `coef.RoBSA()` takes the unconditional mean
 #'    column, including fixed reference rows and excluding the intercept.
