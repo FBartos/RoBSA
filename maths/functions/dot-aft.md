@@ -37,9 +37,8 @@ $`[-\log(1-p)]^{1/a}`$ for Weibull (including unit shape),
 $`\exp[a\Phi^{-1}(p)]`$ for log-normal, $`\exp[\mathrm{logit}(p)/a]`$
 for log-logistic and the unit-scale gamma quantile for gamma.
 For `r`, generate $`n`$ independent uniforms since for uniform
-$`V`$, $`P(Q(V)\le t)=P(V\le F(t))=F(t)`$.
-Longer parameter vectors can recycle these uniforms in the quantile
-calculation and return more than $`n`$ draws with shared randomness.
+$`V`$, $`P(Q(V)\le t)=P(V\le F(t))=F(t)`$. The parameters
+are recycled to $`n`$ values, one for each uniform.
 
 **Step 3.** Integrating against the unit exponential density of $`U^a`$ gives
 $`M_k=\Gamma(1+k/a)`$ for Weibull. For exponential both mean

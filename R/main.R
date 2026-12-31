@@ -137,9 +137,7 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #'   and strictly increasing intervals. Zero is allowed for a right censor
 #'   or interval start. Counting process and multistate responses are
 #'   unsupported. The term labels `intercept` and `aux` are reserved.
-#'   Create transformed variables as columns before fitting. Inline calls
-#'   can prevent prediction, and a multi-column numeric term such as
-#'   `poly(x, 2)` can prevent default summaries and compact storage.
+#'   Terms can transform predictors, as in `log(x)`, `poly(x, 2)` and `factor(k)`.
 #' @param data Nonempty data frame with one complete observation per row.
 #'   Use finite numeric predictors or categorical predictors (factor,
 #'   character or logical). Set factor levels explicitly to control their

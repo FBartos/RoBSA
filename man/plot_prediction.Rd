@@ -72,7 +72,8 @@ when conditioning. Use known factor levels. Do not combine with
 \code{covariates_data}.}
 
 \item{predictor}{Predictor name or formula term. Vary its factors over
-all fitted levels unless specified in \code{covariates_data}.}
+all fitted levels unless specified in \code{covariates_data}. A factor such as
+\code{cut(x, 3)} varies over one observed \code{x} for each level.}
 
 \item{covariates_data}{Data frame of covariate settings. Supply numeric
 predictor values here to vary a continuous predictor. Unspecified

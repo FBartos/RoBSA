@@ -31,7 +31,8 @@ when conditioning. Use known factor levels. Do not combine with
 \code{covariates_data}.}
 
 \item{predictor}{Predictor name or formula term. Vary its factors over
-all fitted levels unless specified in \code{covariates_data}.}
+all fitted levels unless specified in \code{covariates_data}. A factor such as
+\code{cut(x, 3)} varies over one observed \code{x} for each level.}
 
 \item{covariates_data}{Data frame of covariate settings. Supply numeric
 predictor values here to vary a continuous predictor. Unspecified
@@ -88,10 +89,8 @@ posterior row supplies every quantity at all times and grid points.
 }
 \details{
 Predictions describe a new observation at the specified covariates.
-Supply unscaled inputs even when the fit standardized predictors.
-For prediction, create transformed predictors as named columns before
-fitting. Inline transformations such as \code{log(x)} can fit successfully
-but leave the prediction grid without the original variable.
+Supply unscaled inputs even when the fit standardized predictors, and the
+original variable for a transformed predictor, such as \code{x} for \code{log(x)}.
 
 Each draw gives the requested function of its fitted survival distribution.
 For example, with \code{type = "sd"}, \code{Mean} averages the within-draw survival

@@ -12,10 +12,11 @@
 
 # See `predict.RoBSA()` for the model and estimand.
 .prediction_grid <- function(design,new_data,predictor,covariates_data) {
-  variables <- design$variables
+  # The data columns, such as x for log(x)
+  variables <- design$inputs
   terms <- setdiff(unique(design$terms),"intercept")
   if (!is.null(predictor) && (!is.character(predictor) || length(predictor)!=1L ||
-      !predictor %in% c(variables,terms))) .fail("Specify an observed predictor or formula term.")
+      !predictor %in% c(variables,design$variables,terms))) .fail("Specify an observed predictor or formula term.")
   if (!is.null(new_data)) {
     if (!is.null(covariates_data) || !is.data.frame(new_data) ||
         nrow(new_data)==0L || !all(variables %in% names(new_data))) {
@@ -27,18 +28,29 @@
   if (is.null(grid)) grid <- data.frame(row.names=1L)
   if (!is.data.frame(grid) || !nrow(grid) || any(!names(grid) %in% variables) ||
       anyDuplicated(names(grid))) .fail("Specify a nonempty frame of known covariates.")
-  vary <- if (is.null(predictor)) character() else if (predictor %in% variables) {
-    intersect(predictor,names(design$levels))
-  } else names(design$term_contrast[[predictor]])
+  # A factor such as factor(k) varies with the columns that it reads.
+  factors <- if (!is.null(predictor)) intersect(names(design$levels),
+    if (predictor %in% terms) design$variables[design$columns[match(predictor,design$terms),]>0] else predictor)
+  vary <- unique(unlist(lapply(factors,function(name) {
+    if (is.null(design$transforms[[name]])) name else design$transforms[[name]]$sources
+  })))
+  if (length(predictor) && !is.null(design$references[[predictor]]$values)) vary <- union(vary,predictor)
+  settings <- function(name) {
+    reference <- design$references[[name]]
+    if (is.null(reference)) return(design$levels[[name]])
+    if (!is.null(reference$values)) return(reference$values)
+    sort(unique(unlist(reference$examples[intersect(factors,names(reference$examples))],use.names=FALSE)))
+  }
   for (axis in setdiff(vary,names(grid))) {
-    values <- design$levels[[axis]]
+    values <- settings(axis)
     size <- nrow(grid)
     grid <- grid[rep(seq_len(size),each=length(values)),,drop=FALSE]
     grid[[axis]] <- rep(values,size)
   }
   for (name in setdiff(variables,names(grid))) {
-    levels <- design$levels[[name]]
-    grid[[name]] <- if (is.null(levels)) design$means[[name]] else levels[1L]
+    reference <- design$references[[name]]
+    levels <- if (is.null(reference)) design$levels[[name]] else reference$values
+    grid[[name]] <- if (!is.null(levels)) levels[1L] else if (is.null(reference)) design$means[[name]] else reference$mean
   }
   rownames(grid) <- NULL
   grid[variables]
@@ -179,8 +191,8 @@
 #'    factor of the requested predictor, then fills remaining defaults.
 #' 2. Pass the fitted design and grid to `BayesTools::bt_design_at()`
 #'    for `X`. This reuses the fitted levels, contrasts and scaling.
-#'    The grid uses `design$variables`, so a term such as `log(x)` can
-#'    cause rejection of raw `x` or leave the design without that input.
+#'    The grid has the data columns `design$inputs`, from which terms such as
+#'    `log(x)` are evaluated.
 #' 3. Call `.predict_population()` for the event, or restrict `models` by
 #'    inclusion and use one mask \eqn{1[M=i]} per eligible model. With
 #'    resampling, pass the saved fit seed.
@@ -224,7 +236,8 @@ NULL
 #'   when conditioning. Use known factor levels. Do not combine with
 #'   `covariates_data`.
 #' @param predictor Predictor name or formula term. Vary its factors over
-#'   all fitted levels unless specified in `covariates_data`.
+#'   all fitted levels unless specified in `covariates_data`. A factor such as
+#'   `cut(x, 3)` varies over one observed `x` for each level.
 #' @param covariates_data Data frame of covariate settings. Supply numeric
 #'   predictor values here to vary a continuous predictor. Unspecified
 #'   covariates default to the first factor level or observed numeric mean.
@@ -252,10 +265,8 @@ NULL
 #'
 #' @details
 #' Predictions describe a new observation at the specified covariates.
-#' Supply unscaled inputs even when the fit standardized predictors.
-#' For prediction, create transformed predictors as named columns before
-#' fitting. Inline transformations such as `log(x)` can fit successfully
-#' but leave the prediction grid without the original variable.
+#' Supply unscaled inputs even when the fit standardized predictors, and the
+#' original variable for a transformed predictor, such as `x` for `log(x)`.
 #'
 #' Each draw gives the requested function of its fitted survival distribution.
 #' For example, with `type = "sd"`, `Mean` averages the within-draw survival
