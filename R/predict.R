@@ -205,6 +205,7 @@
 #' @param samples Optional resampling size for draws or summaries.
 #' @param ... Reserved.
 #' @return Posterior predictions pooled or split by model.
+#' @name predict.RoBSA
 #' @noRd
 NULL
 

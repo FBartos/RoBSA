@@ -325,6 +325,7 @@ coef.RoBSA <- function(object, ...) {
 #' @param short_name,remove_spike_0 Prior label settings.
 #' @param ... Reserved.
 #' @return A set of summary tables.
+#' @name summary.RoBSA
 #' @noRd
 NULL
 

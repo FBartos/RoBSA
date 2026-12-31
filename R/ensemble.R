@@ -261,6 +261,7 @@
 #' @param event Optional term or prefixed family label.
 #' @param n,seed Optional resampling size and seed.
 #' @return A weighted joint sample projection.
+#' @name survival_samples
 #' @noRd
 NULL
 

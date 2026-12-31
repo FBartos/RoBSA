@@ -42,6 +42,7 @@
 #' @param verbose Whether to print locations.
 #' @param search_bounds1,search_bounds2 Bounds for location and auxiliary.
 #' @return Named intercept and auxiliary prior lists.
+#' @name calibrate_quartiles
 #' @noRd
 NULL
 
@@ -221,6 +222,7 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
 #'
 #' @param fit A fitted flexsurv regression with covariates on location only.
 #' @return Estimates and lower and upper confidence limits by parameter.
+#' @name extract_flexsurv
 #' @noRd
 NULL
 
@@ -305,6 +307,7 @@ extract_flexsurv <- function(fit) {
 #' @param prior_mu,prior_tau Priors for the mean and heterogeneity.
 #' @param ... Sampling controls.
 #' @return Family-specific intercept and auxiliary priors.
+#' @name calibrate_meta_analytic
 #' @noRd
 NULL
 
