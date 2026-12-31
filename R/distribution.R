@@ -214,46 +214,6 @@
 }
 
 # See `.aft()` for the model and estimand.
-exp_aft_density <- function(t, eta) {
-  .aft("exp-aft", "density", eta, t=t)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_hazard <- function(t, eta) {
-  .aft("exp-aft", "hazard", eta, t=t)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_survival <- function(t, eta) {
-  .aft("exp-aft", "survival", eta, t=t)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_log_density <- function(t, eta) {
-  .aft("exp-aft", "log_density", eta, t=t)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_log_hazard <- function(t, eta) {
-  .aft("exp-aft", "log_hazard", eta, t=t)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_log_survival <- function(t, eta) {
-  .aft("exp-aft", "log_survival", eta, t=t)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_mean <- function(eta) {
-  .aft("exp-aft", "mean", eta)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_sd <- function(eta) {
-  .aft("exp-aft", "sd", eta)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_r <- function(n, eta) {
-  .aft("exp-aft", "r", eta, t=n)
-}
-# See `.aft()` for the model and estimand.
-exp_aft_q <- function(p, eta) {
-  .aft("exp-aft", "q", eta, t=p)
-}
-# See `.aft()` for the model and estimand.
 #' Exponential accelerated failure time distribution
 #'
 #' Evaluate the density, hazard and survival functions on the original
@@ -294,87 +254,57 @@ exp_aft_q <- function(p, eta) {
 exp_aft_density <- function(t, eta) {
   .aft("exp-aft", "density", eta, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_hazard <- function(t, eta) {
   .aft("exp-aft", "hazard", eta, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_survival <- function(t, eta) {
   .aft("exp-aft", "survival", eta, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_log_density <- function(t, eta) {
   .aft("exp-aft", "log_density", eta, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_log_hazard <- function(t, eta) {
   .aft("exp-aft", "log_hazard", eta, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_log_survival <- function(t, eta) {
   .aft("exp-aft", "log_survival", eta, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_mean <- function(eta) {
   .aft("exp-aft", "mean", eta)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_sd <- function(eta) {
   .aft("exp-aft", "sd", eta)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_r <- function(n, eta) {
   .aft("exp-aft", "r", eta, t=n)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_q <- function(p, eta) {
   .aft("exp-aft", "q", eta, t=p)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname exp-aft
 exp_aft_p <- function(q, eta) {
   .aft("exp-aft", "p", eta, t=q)
 }
 
-# See `.aft()` for the model and estimand.
-weibull_aft_density <- function(t, eta, shape) {
-  .aft("weibull-aft", "density", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_hazard <- function(t, eta, shape) {
-  .aft("weibull-aft", "hazard", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_survival <- function(t, eta, shape) {
-  .aft("weibull-aft", "survival", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_log_density <- function(t, eta, shape) {
-  .aft("weibull-aft", "log_density", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_log_hazard <- function(t, eta, shape) {
-  .aft("weibull-aft", "log_hazard", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_log_survival <- function(t, eta, shape) {
-  .aft("weibull-aft", "log_survival", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_mean <- function(eta, shape) {
-  .aft("weibull-aft", "mean", eta, shape)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_sd <- function(eta, shape) {
-  .aft("weibull-aft", "sd", eta, shape)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_r <- function(n, eta, shape) {
-  .aft("weibull-aft", "r", eta, shape, t=n)
-}
-# See `.aft()` for the model and estimand.
-weibull_aft_q <- function(p, eta, shape) {
-  .aft("weibull-aft", "q", eta, shape, t=p)
-}
 # See `.aft()` for the model and estimand.
 #' Weibull accelerated failure time distribution
 #'
@@ -419,87 +349,57 @@ weibull_aft_q <- function(p, eta, shape) {
 weibull_aft_density <- function(t, eta, shape) {
   .aft("weibull-aft", "density", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_hazard <- function(t, eta, shape) {
   .aft("weibull-aft", "hazard", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_survival <- function(t, eta, shape) {
   .aft("weibull-aft", "survival", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_log_density <- function(t, eta, shape) {
   .aft("weibull-aft", "log_density", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_log_hazard <- function(t, eta, shape) {
   .aft("weibull-aft", "log_hazard", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_log_survival <- function(t, eta, shape) {
   .aft("weibull-aft", "log_survival", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_mean <- function(eta, shape) {
   .aft("weibull-aft", "mean", eta, shape)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_sd <- function(eta, shape) {
   .aft("weibull-aft", "sd", eta, shape)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_r <- function(n, eta, shape) {
   .aft("weibull-aft", "r", eta, shape, t=n)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_q <- function(p, eta, shape) {
   .aft("weibull-aft", "q", eta, shape, t=p)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname weibull-aft
 weibull_aft_p <- function(q, eta, shape) {
   .aft("weibull-aft", "p", eta, shape, t=q)
 }
 
-# See `.aft()` for the model and estimand.
-lnorm_aft_density <- function(t, eta, sd) {
-  .aft("lnorm-aft", "density", eta, sd, t=t)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_hazard <- function(t, eta, sd) {
-  .aft("lnorm-aft", "hazard", eta, sd, t=t)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_survival <- function(t, eta, sd) {
-  .aft("lnorm-aft", "survival", eta, sd, t=t)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_log_density <- function(t, eta, sd) {
-  .aft("lnorm-aft", "log_density", eta, sd, t=t)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_log_hazard <- function(t, eta, sd) {
-  .aft("lnorm-aft", "log_hazard", eta, sd, t=t)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_log_survival <- function(t, eta, sd) {
-  .aft("lnorm-aft", "log_survival", eta, sd, t=t)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_mean <- function(eta, sd) {
-  .aft("lnorm-aft", "mean", eta, sd)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_sd <- function(eta, sd) {
-  .aft("lnorm-aft", "sd", eta, sd)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_r <- function(n, eta, sd) {
-  .aft("lnorm-aft", "r", eta, sd, t=n)
-}
-# See `.aft()` for the model and estimand.
-lnorm_aft_q <- function(p, eta, sd) {
-  .aft("lnorm-aft", "q", eta, sd, t=p)
-}
 # See `.aft()` for the model and estimand.
 #' Log-normal accelerated failure time distribution
 #'
@@ -543,87 +443,57 @@ lnorm_aft_q <- function(p, eta, sd) {
 lnorm_aft_density <- function(t, eta, sd) {
   .aft("lnorm-aft", "density", eta, sd, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_hazard <- function(t, eta, sd) {
   .aft("lnorm-aft", "hazard", eta, sd, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_survival <- function(t, eta, sd) {
   .aft("lnorm-aft", "survival", eta, sd, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_log_density <- function(t, eta, sd) {
   .aft("lnorm-aft", "log_density", eta, sd, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_log_hazard <- function(t, eta, sd) {
   .aft("lnorm-aft", "log_hazard", eta, sd, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_log_survival <- function(t, eta, sd) {
   .aft("lnorm-aft", "log_survival", eta, sd, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_mean <- function(eta, sd) {
   .aft("lnorm-aft", "mean", eta, sd)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_sd <- function(eta, sd) {
   .aft("lnorm-aft", "sd", eta, sd)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_r <- function(n, eta, sd) {
   .aft("lnorm-aft", "r", eta, sd, t=n)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_q <- function(p, eta, sd) {
   .aft("lnorm-aft", "q", eta, sd, t=p)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname lnorm-aft
 lnorm_aft_p <- function(q, eta, sd) {
   .aft("lnorm-aft", "p", eta, sd, t=q)
 }
 
-# See `.aft()` for the model and estimand.
-llogis_aft_density <- function(t, eta, shape) {
-  .aft("llogis-aft", "density", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_hazard <- function(t, eta, shape) {
-  .aft("llogis-aft", "hazard", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_survival <- function(t, eta, shape) {
-  .aft("llogis-aft", "survival", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_log_density <- function(t, eta, shape) {
-  .aft("llogis-aft", "log_density", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_log_hazard <- function(t, eta, shape) {
-  .aft("llogis-aft", "log_hazard", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_log_survival <- function(t, eta, shape) {
-  .aft("llogis-aft", "log_survival", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_mean <- function(eta, shape) {
-  .aft("llogis-aft", "mean", eta, shape)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_sd <- function(eta, shape) {
-  .aft("llogis-aft", "sd", eta, shape)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_r <- function(n, eta, shape) {
-  .aft("llogis-aft", "r", eta, shape, t=n)
-}
-# See `.aft()` for the model and estimand.
-llogis_aft_q <- function(p, eta, shape) {
-  .aft("llogis-aft", "q", eta, shape, t=p)
-}
 # See `.aft()` for the model and estimand.
 #' Log-logistic accelerated failure time distribution
 #'
@@ -669,87 +539,57 @@ llogis_aft_q <- function(p, eta, shape) {
 llogis_aft_density <- function(t, eta, shape) {
   .aft("llogis-aft", "density", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_hazard <- function(t, eta, shape) {
   .aft("llogis-aft", "hazard", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_survival <- function(t, eta, shape) {
   .aft("llogis-aft", "survival", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_log_density <- function(t, eta, shape) {
   .aft("llogis-aft", "log_density", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_log_hazard <- function(t, eta, shape) {
   .aft("llogis-aft", "log_hazard", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_log_survival <- function(t, eta, shape) {
   .aft("llogis-aft", "log_survival", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_mean <- function(eta, shape) {
   .aft("llogis-aft", "mean", eta, shape)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_sd <- function(eta, shape) {
   .aft("llogis-aft", "sd", eta, shape)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_r <- function(n, eta, shape) {
   .aft("llogis-aft", "r", eta, shape, t=n)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_q <- function(p, eta, shape) {
   .aft("llogis-aft", "q", eta, shape, t=p)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname llogis-aft
 llogis_aft_p <- function(q, eta, shape) {
   .aft("llogis-aft", "p", eta, shape, t=q)
 }
 
-# See `.aft()` for the model and estimand.
-gamma_aft_density <- function(t, eta, shape) {
-  .aft("gamma-aft", "density", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_hazard <- function(t, eta, shape) {
-  .aft("gamma-aft", "hazard", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_survival <- function(t, eta, shape) {
-  .aft("gamma-aft", "survival", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_log_density <- function(t, eta, shape) {
-  .aft("gamma-aft", "log_density", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_log_hazard <- function(t, eta, shape) {
-  .aft("gamma-aft", "log_hazard", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_log_survival <- function(t, eta, shape) {
-  .aft("gamma-aft", "log_survival", eta, shape, t=t)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_mean <- function(eta, shape) {
-  .aft("gamma-aft", "mean", eta, shape)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_sd <- function(eta, shape) {
-  .aft("gamma-aft", "sd", eta, shape)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_r <- function(n, eta, shape) {
-  .aft("gamma-aft", "r", eta, shape, t=n)
-}
-# See `.aft()` for the model and estimand.
-gamma_aft_q <- function(p, eta, shape) {
-  .aft("gamma-aft", "q", eta, shape, t=p)
-}
 # See `.aft()` for the model and estimand.
 #' Gamma accelerated failure time distribution
 #'
@@ -793,42 +633,52 @@ gamma_aft_q <- function(p, eta, shape) {
 gamma_aft_density <- function(t, eta, shape) {
   .aft("gamma-aft", "density", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_hazard <- function(t, eta, shape) {
   .aft("gamma-aft", "hazard", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_survival <- function(t, eta, shape) {
   .aft("gamma-aft", "survival", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_log_density <- function(t, eta, shape) {
   .aft("gamma-aft", "log_density", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_log_hazard <- function(t, eta, shape) {
   .aft("gamma-aft", "log_hazard", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_log_survival <- function(t, eta, shape) {
   .aft("gamma-aft", "log_survival", eta, shape, t=t)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_mean <- function(eta, shape) {
   .aft("gamma-aft", "mean", eta, shape)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_sd <- function(eta, shape) {
   .aft("gamma-aft", "sd", eta, shape)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_r <- function(n, eta, shape) {
   .aft("gamma-aft", "r", eta, shape, t=n)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_q <- function(p, eta, shape) {
   .aft("gamma-aft", "q", eta, shape, t=p)
 }
+# See `.aft()` for the model and estimand.
 #' @rdname gamma-aft
 gamma_aft_p <- function(q, eta, shape) {
   .aft("gamma-aft", "p", eta, shape, t=q)

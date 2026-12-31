@@ -1,0 +1,53 @@
+<!-- Generated from the code by maths-pages.R. Edit the block above the function. -->
+# Evidence for a predictor alternative or a survival family
+
+Supplies event probabilities and log Bayes factors to [`.bind_ensemble()`](dot-bind_ensemble.md).
+
+| | |
+| --- | --- |
+| Function | `.inference()` in [R/ensemble.R](../../R/ensemble.R) |
+| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md) |
+| Referred to by | [`.bind_ensemble()`](dot-bind_ensemble.md), [`summary.RoBSA()`](summary.RoBSA.md) |
+| Name also occurs in | `.bind_ensemble()` |
+
+## Model and estimand of the inclusion Bayes factor
+
+Let $`p_i`$ be effective prior mass on AFT model $`i`$ and
+$`Z_i`$ its marginal likelihood for the same censored observations.
+An event $`A`$ selects the declared alternative of a term or one family.
+Its evidence compares posterior odds to prior odds.
+
+```math
+B_{10}=\frac{P(A\mid y)}{P(A^c\mid y)}\frac{P(A^c)}{P(A)}.
+```
+
+## Derivation
+
+**Step 1.** `.events()` supplies membership. Split positive-prior models into
+`on` and `off`. Sum `prior` on each side for its prior probability.
+
+**Step 2.** Bayes' rule cancels the normalizer of the posterior model masses.
+With `weighted` equal to $`b_i=\log p_i+\log Z_i`$,
+
+```math
+\mathrm{log\_odds}=\log\sum_{i\in A} e^{b_i}-\log\sum_{i\in A^c}e^{b_i}.
+```
+
+`logsum` subtracts the maximum before exponentiation and adds it back
+after taking logs. `post` is the inverse logit of these log odds.
+
+**Step 3.** Subtract the log prior odds to obtain `bf`. If either side is empty,
+the event probability stays at its prior value and the ratio is undefined.
+
+## What must not change
+
+Use declared hypotheses even for nonzero nulls. Sum both sides directly
+so rounding a displayed probability to one does not erase the other side.
+
+## Decisions
+
+None recorded
+
+## Checks
+
+`tests/testthat/test-maths-s1.R` and `tests/testthat/test-event-targets.R`.

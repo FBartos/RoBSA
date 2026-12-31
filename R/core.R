@@ -203,18 +203,6 @@ prior_none <- function(prior_weights = 1) {
 }
 
 # See `.term_plan()` for the model and estimand.
-get_default_prior_beta_null <- function() prior("point", list(0))
-# See `.term_plan()` for the model and estimand.
-get_default_prior_beta_alt <- function() prior("normal", list(0,1))
-# See `.term_plan()` for the model and estimand.
-get_default_prior_factor_null <- function() prior_factor("point", list(0), contrast="treatment")
-# See `.term_plan()` for the model and estimand.
-get_default_prior_factor_alt <- function() prior_factor("normal", list(0,1), contrast="treatment")
-# See `.term_plan()` for the model and estimand.
-get_default_prior_intercept <- function() {
-  setNames(rep(list(prior("normal",list(0,5))),length(.families)), .families)
-}
-# See `.term_plan()` for the model and estimand.
 #' Default prior distributions for survival models
 #'
 #' Inspect the defaults used by [RoBSA()]. Check their scale against the
@@ -232,16 +220,21 @@ get_default_prior_intercept <- function() {
 #'   The exponential auxiliary entry is `NULL`.
 #' @seealso [prior()], [prior_factor()], [calibrate_quartiles()]
 get_default_prior_beta_null <- function() prior("point", list(0))
+# See `.term_plan()` for the model and estimand.
 #' @rdname default_prior
 get_default_prior_beta_alt <- function() prior("normal", list(0,1))
+# See `.term_plan()` for the model and estimand.
 #' @rdname default_prior
 get_default_prior_factor_null <- function() prior_factor("point", list(0), contrast="treatment")
+# See `.term_plan()` for the model and estimand.
 #' @rdname default_prior
 get_default_prior_factor_alt <- function() prior_factor("normal", list(0,1), contrast="treatment")
+# See `.term_plan()` for the model and estimand.
 #' @rdname default_prior
 get_default_prior_intercept <- function() {
   setNames(rep(list(prior("normal",list(0,5))),length(.families)), .families)
 }
+# See `.term_plan()` for the model and estimand.
 #' @rdname default_prior
 get_default_prior_aux <- function() {
   setNames(c(list(NULL),rep(list(prior("normal",list(0,1),list(0,Inf))),4L)), .families)
@@ -295,6 +288,7 @@ get_default_prior_aux <- function() {
 #' p2 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1),
 #'             truncation = list(lower = 0, upper = Inf))
 #' plot(p1)
+NULL
 
 .check_law <- function(x, name) {
   if (!inherits(x,"bt_law")) .fail(sprintf("Supply a BayesTools prior for '%s'.", name))
@@ -304,7 +298,6 @@ get_default_prior_aux <- function() {
   x
 }
 
-# See `.term_plan()` for the model and estimand.
 #' Choose an informed prior from previous research
 #'
 #' [BayesTools::prior_informed()] supplies psychology and medical priors.
@@ -350,7 +343,9 @@ get_default_prior_aux <- function() {
 #' # Empirical prior for standardized mean differences in oral health
 #' p2 <- prior_informed("Oral Health", parameter = "effect", type = "smd")
 #' print(p2)
+NULL
 
+# See `.term_plan()` for the model and estimand.
 .prior_for <- function(terms, defaults, family, aux = FALSE) {
   x <- terms[[family]]
   if (is.null(x)) x <- defaults[[family]]
@@ -389,6 +384,7 @@ get_default_prior_aux <- function() {
 #' Finite intervals must have increasing endpoints. The fitted outcomes
 #' use codes 0 for right censoring, 1 for events, 2 for left censoring and
 #' 3 for interval censoring.
+NULL
 
 # Surv codes are 0 right, 1 event, 2 left, 3 interval. Never permute the
 # response independently of the model matrix. A time of zero can be a
@@ -486,6 +482,7 @@ get_default_prior_aux <- function() {
 #' contr.meandif(c(1, 2, 3))
 #' contr.independent(c(1, 2))
 #' contr.independent(c(1, 2, 3))
+NULL
 
 # A contrast belongs to a factor axis, not to whichever coefficient is
 # visited last. A point at zero has identical effect in every basis.
@@ -494,6 +491,22 @@ get_default_prior_aux <- function() {
   if (is.null(law$contrast) || (law$distribution=="point" && law$lower==0)) return(NULL)
   law$contrast
 }
+
+#' Medical fields for informed priors
+#'
+#' Names from the Cochrane database of systematic reviews, re-exported
+#' from BayesTools. Supply one of these names to [prior_informed()].
+#'
+#' @name prior_informed_medicine_names
+#' @aliases NULL prior_informed_medicine_names
+#' @docType data
+#' @usage prior_informed_medicine_names
+#' @format A character vector of medical field names plus `"Cochrane"` for
+#'   the combined database. Availability depends on the measure and parameter.
+#' @keywords datasets
+#' @examples
+#' utils::head(prior_informed_medicine_names)
+NULL
 
 # MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
 # BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
@@ -538,21 +551,6 @@ get_default_prior_aux <- function() {
 #' @param inherited Existing factor coding.
 #' @return Resolved coding and laws.
 #' @noRd
-#' Medical fields for informed priors
-#'
-#' Names from the Cochrane database of systematic reviews, re-exported
-#' from BayesTools. Supply one of these names to [prior_informed()].
-#'
-#' @name prior_informed_medicine_names
-#' @aliases NULL prior_informed_medicine_names
-#' @docType data
-#' @usage prior_informed_medicine_names
-#' @format A character vector of medical field names plus `"Cochrane"` for
-#'   the combined database. Availability depends on the measure and parameter.
-#' @keywords datasets
-#' @examples
-#' utils::head(prior_informed_medicine_names)
-
 .factor_choices <- function(initial, choices, priors, defaults, inherited) {
   coding <- initial$contrast
   if (!length(coding)) return(list(coding=coding,choices=choices))

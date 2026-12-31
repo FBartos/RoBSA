@@ -327,6 +327,7 @@ coef.RoBSA <- function(object, ...) {
 #' @name summary.RoBSA
 #' @noRd
 NULL
+
 #' Summarize a survival ensemble
 #'
 #' Compare families and predictor hypotheses, inspect individual models

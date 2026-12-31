@@ -260,6 +260,7 @@
 #' @name survival_samples
 #' @noRd
 NULL
+
 #' Extract joint posterior draws and model-averaged estimates
 #'
 #' Use `survival_samples()` to select aligned rows of the weighted ensemble.

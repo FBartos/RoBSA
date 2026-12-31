@@ -47,6 +47,7 @@
 #' @name calibrate_quartiles
 #' @noRd
 NULL
+
 #' Calibrate prior distributions from survival quartiles
 #'
 #' Choose priors for the intercept and auxiliary parameter of each family
@@ -228,6 +229,7 @@ calibrate_quartiles <- function(median_t,iq_range_t,prior_sd=.5,distributions=.f
 #' @name extract_flexsurv
 #' @noRd
 NULL
+
 #' Extract survival estimates on the AFT scale
 #'
 #' Convert flexsurv coefficients and Wald intervals to the parameterization
@@ -313,6 +315,7 @@ extract_flexsurv <- function(fit) {
 #' @name calibrate_meta_analytic
 #' @noRd
 NULL
+
 #' Create meta-analytic predictive priors from historical data
 #'
 #' Fit an intercept-only [flexsurv::flexsurvreg()] model to each data set

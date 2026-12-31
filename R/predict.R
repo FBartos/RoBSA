@@ -204,6 +204,7 @@
 #' @name predict.RoBSA
 #' @noRd
 NULL
+
 #' Predict survival quantities for new observations
 #'
 #' Evaluate each row of `new_data` or construct a prediction grid from
