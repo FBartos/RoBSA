@@ -38,9 +38,8 @@
   BayesTools::bt_draws(chains, events=columns, atoms=fixed, defined=!is.na(values), generation=generation)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Evidence for a predictor alternative or a survival family
 #'
 #' Supplies event probabilities and log Bayes factors to `.bind_ensemble()`.
@@ -48,8 +47,9 @@
 #' @section Model and estimand of the inclusion Bayes factor:
 #' Let \eqn{p_i} be effective prior mass on AFT model \eqn{i} and
 #' \eqn{Z_i} its marginal likelihood for the same censored observations.
-#' An event \eqn{A} selects the declared alternative of a term or one family.
-#' Its evidence compares posterior odds to prior odds.
+#' An event \eqn{A} selects one family or the models flagged in
+#' `grid$included` for a term, including compulsory appearances.
+#' The term complement combines explicit nulls and models omitting the term.
 #' \deqn{B_{10}=\frac{P(A\mid y)}{P(A^c\mid y)}\frac{P(A^c)}{P(A)}.}
 #'
 #' @section Derivation:
@@ -62,6 +62,8 @@
 #'    after taking logs. `post` is the inverse logit of these log odds.
 #' 3. Subtract the log prior odds to obtain `bf`. If either side is empty,
 #'    the event probability stays at its prior value and the ratio is undefined.
+#' 4. The report treats any label starting with `family:` as a distribution,
+#'    so it mislabels an interaction such as `family:x` as distribution `x`.
 #'
 #' @section What must not change:
 #' Use declared hypotheses even for nonzero nulls. Sum both sides directly
@@ -115,20 +117,21 @@
   do.call(rbind,output)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Posterior model mass and the joint survival population
 #'
 #' Combines component records for `RoBSA()` and updates.
 #'
 #' @section Model and estimand of the model average:
-#' For model \eqn{i}, let \eqn{\Pi_i} denote its coefficient and auxiliary
-#' prior and \eqn{L_i} the product of the likelihoods in `.score()`.
+#' For model \eqn{i}, let \eqn{\Pi_i} be the normalized joint prior on
+#' coefficients and auxiliary and \eqn{L_i} the likelihood from `.score()`.
 #' Given effective model probabilities \eqn{p_i}, the posterior law is
 #' \deqn{Z_i=\int L_i(\theta)\,d\Pi_i(\theta),\qquad w_i=\frac{p_i Z_i}{\sum_k p_k Z_k},\qquad P(i,d\theta\mid y)=w_i\,\frac{L_i(\theta)}{Z_i}d\Pi_i(\theta).}
 #' The integral collapses to a likelihood for fixed parameters. Otherwise
 #' the component supplies an estimate of log evidence and its Monte Carlo error.
+#' The code accepts bridge estimates with unmatched improper priors, whose
+#' arbitrary constants leave model odds and Bayes factors unidentified.
 #'
 #' @section Derivation:
 #' 1. The initial weights multiply the family weight by each selected term
@@ -222,24 +225,25 @@
   BayesTools::bt_record("RoBSA", c(details,list(retained=retained,capabilities=character())))
 }
 
-# A character condition names a tested term, or one family prefixed by
-# 'family:'. The occurrence model column refers to rows in x$rows.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# The occurrence model column refers to rows in x$rows.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Joint draws under one conditioning event
 #'
 #' Supplies posterior rows for summaries and plots.
 #'
 #' @section Model and estimand of the selected population:
 #' For AFT models with posterior mass \eqn{w_i} and \eqn{n_i} retained rows,
-#' let \eqn{A} select the whole ensemble, a family or a term alternative.
+#' let \eqn{A} select the whole ensemble, a family or a term inclusion event.
+#' A compulsory term present in every active model leaves all masses unchanged.
 #' The conditional mass of occurrence \eqn{j} from model \eqn{i} is
 #' \deqn{q_{ij}=\frac{1[i\in A]w_i}{n_i\sum_{k\in A}w_k}.}
 #'
 #' @section Derivation:
 #' 1. `.bind_ensemble()` provides the joint population. Pass it and `event`
 #'    to `BayesTools::bt_samples()` to restrict and renormalize the rows.
+#'    A zero-mass event precludes sampling and pooled prediction.
+#'    `.term_estimates()` skips such terms in conditional summaries.
 #' 2. With `n` and optional `seed`, sample whole occurrences with replacement
 #'    according to \eqn{q_{ij}}. Each selected occurrence then has mass \eqn{1/n}.
 #'
@@ -257,7 +261,6 @@
 #' @param event Optional term or prefixed family label.
 #' @param n,seed Optional resampling size and seed.
 #' @return A weighted joint sample projection.
-#' @name survival_samples
 #' @noRd
 NULL
 

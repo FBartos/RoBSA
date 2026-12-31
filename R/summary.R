@@ -2,8 +2,7 @@
 .coefficient_label <- function(id) BayesTools::bt_term_label(sub("^mu_", "", id))
 
 # Rows map the coefficients of a term to its displayed quantities: one row per
-# cell of a term with factors using canonical predictor-attached naming via
-# BayesTools::bt_term_cells(), and the coefficient itself otherwise.
+# cell for factors or a single coefficient for a scalar numeric term.
 # See `.term_estimates()` for the model and estimand.
 .term_basis <- function(design, term) {
   ids <- design$ids[design$terms == term]
@@ -15,9 +14,8 @@
   tc$block
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Moments and quantiles of a weighted posterior column
 #'
 #' Summarizes finite draws for survival parameters, predictions and model plots.
@@ -58,9 +56,8 @@
   table
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Posterior contributions of predictor terms
 #'
 #' Supplies term summaries and the means returned by `coef.RoBSA()`.
@@ -69,7 +66,7 @@
 #' In \eqn{\eta=\alpha+\sum_k X_k b_k}, report the marginal posterior
 #' of \eqn{v_k=C_k b_k} for each term. For factors, \eqn{C_k} evaluates
 #' the fitted contrast products at each level combination, with numeric
-#' multipliers set to one fitted unit. For a numeric term it is one.
+#' multipliers set to one fitted unit. For a scalar numeric term it is one.
 #' Use the full ensemble or condition separately on \eqn{H_k=1} for
 #' each term. Raw coordinates use the identity in place of \eqn{C_k}.
 #'
@@ -80,6 +77,8 @@
 #' 2. `.term_basis()` takes the block from `BayesTools::bt_term_cells()`
 #'    with reference rows retained for factors. Each row of `values`
 #'    is a draw, so the transformed matrix is \eqn{B_k C_k^\top}.
+#'    For numeric terms the code assumes one coefficient, so default
+#'    summaries fail for a multi-column basis such as `poly(x, 2)`.
 #' 3. Give this matrix and the log weights from `BayesTools::bt_sample_info()`
 #'    to `.estimate_table()`. `coef.RoBSA()` takes the unconditional mean
 #'    column, including fixed reference rows and excluding the intercept.
@@ -272,9 +271,8 @@ coef.RoBSA <- function(object, ...) {
   )
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Family, model and ensemble summaries
 #'
 #' Combines the parameter estimates and model comparisons of a survival fit.
@@ -293,13 +291,16 @@ coef.RoBSA <- function(object, ...) {
 #' 2. `.model_estimates()` takes the model's fitted coordinates, with
 #'    one exact row or equal log weights for its chain rows. Both paths
 #'    use `.estimate_table()`. Compact records supply stored default tables.
-#'    Not stated whether `transform_factors` should also apply to individual
-#'    models. This path uses raw coordinates for either setting.
+#'    `transform_factors` affects ensemble term summaries only. Not stated
+#'    whether it should also apply to individual models.
 #' 3. For `BF01`, negate the log Bayes factor. Unless `logBF` is set,
 #'    exponentiate the result. The event probabilities keep their orientation.
 #' 4. For `exp`, `.add_exp_columns()` maps each reported mean, median
 #'    and interval endpoint \eqn{v} to \eqn{e^v}. Auxiliary rows receive
 #'    missing values in these columns.
+#'
+#' Separately, `check_RoBSA()` counts every `failed` status as a convergence
+#' failure, even when the recorded stage is likelihood, sampling or evidence.
 #'
 #' @section What must not change:
 #' The exponential family contributes no auxiliary estimate.
@@ -324,7 +325,6 @@ coef.RoBSA <- function(object, ...) {
 #' @param short_name,remove_spike_0 Prior label settings.
 #' @param ... Reserved.
 #' @return A set of summary tables.
-#' @name summary.RoBSA
 #' @noRd
 NULL
 

@@ -8,6 +8,7 @@
 ^tests/testthat/_snaps$
 ^tests/testthat/reference$
 ^docs$
+^maths$
 ^doc$
 ^Meta$
 ^README\.Rmd$

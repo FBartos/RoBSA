@@ -58,9 +58,8 @@
              row.names=NULL,check.names=FALSE)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Posterior predictions for one selected population
 #'
 #' Evaluates the time or moment columns of `predict.RoBSA()`.
@@ -73,7 +72,9 @@
 #' The target at each row and time is the posterior distribution of this
 #' conditional function under the selected event \eqn{A}.
 #' \deqn{P(g_r(t)\le z\mid y,A)\ \simeq\ \sum_j q_j\,1[g_{jr}(t)\le z].}
-#' Here \eqn{q_j} are the normalized occurrence weights from `survival_samples()`.
+#' With `samples = NULL`, \eqn{q_j} are the full conditional weights
+#' of `survival_samples()`. With `samples = n`, resample whole rows with
+#' replacement and give each occurrence weight \eqn{1/n}.
 #'
 #' @section Derivation:
 #' 1. Pass the population, `event`, `samples` and `seed` to
@@ -85,7 +86,9 @@
 #'    as a placeholder for exponential. Restore occurrence order in `value`.
 #' 3. For each column, `.predict_one()` computes the unavailable mass
 #'    \deqn{u=\sum_{j:\,g_{jr}(t)\ \mathrm{nonfinite}} \exp(\mathrm{weights}_j).}
-#'    Any such occurrence leaves all summary statistics unavailable.
+#'    After resampling, `undefined_mass` is the nonfinite fraction in that
+#'    sample and can be zero despite positive mass in the full population.
+#'    Any nonfinite occurrence leaves all summary statistics unavailable.
 #'    Otherwise `.estimate_table()` gives the weighted mean, SD and quantiles.
 #'    Raw `values` keep every occurrence with time varying fastest.
 #'
@@ -155,9 +158,8 @@
   out
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Prediction grid and conditioning population
 #'
 #' Selects rows and models for `.predict_population()` and prediction plots.
@@ -177,6 +179,8 @@
 #'    factor of the requested predictor, then fills remaining defaults.
 #' 2. Pass the fitted design and grid to `BayesTools::bt_design_at()`
 #'    for `X`. This reuses the fitted levels, contrasts and scaling.
+#'    The grid uses `design$variables`, so a term such as `log(x)` can
+#'    cause rejection of raw `x` or leave the design without that input.
 #' 3. Call `.predict_population()` for the event, or restrict `models` by
 #'    inclusion and use one mask \eqn{1[M=i]} per eligible model. With
 #'    resampling, pass the saved fit seed.
@@ -198,10 +202,9 @@
 #' @param type Survival, hazard, density, mean or SD.
 #' @param summarize,averaged Whether to summarize and whether to pool models.
 #' @param conditional Inclusion flag or explicit event term.
-#' @param samples Optional display sample size.
+#' @param samples Optional resampling size for draws or summaries.
 #' @param ... Reserved.
 #' @return Posterior predictions pooled or split by model.
-#' @name predict.RoBSA
 #' @noRd
 NULL
 
