@@ -128,7 +128,7 @@ is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
 #' Specify a prior for a factor term
 #'
 #' Declare the coefficient prior and coding of a categorical predictor.
-#' This wrapper uses [BayesTools::prior_factor()] with an orthonormal default.
+#' This wrapper uses \code{\link[BayesTools:prior_factor]{BayesTools::prior_factor()}} with an orthonormal default.
 #' The default factor priors supplied by [RoBSA()] use treatment coding.
 #'
 #' @param distribution A distribution from [prior()] or a factor distribution
@@ -240,7 +240,7 @@ get_default_prior_aux <- function() {
 
 #' Specify a prior distribution
 #'
-#' Use [BayesTools::prior()] to specify a scalar prior for a regression
+#' Use \code{\link[BayesTools:prior]{BayesTools::prior()}} to specify a scalar prior for a regression
 #' coefficient, intercept or auxiliary parameter. Use [prior_factor()] to
 #' specify a factor coding along with the prior. Use
 #' [plot()][BayesTools::plot.bt_law] to visualize a scalar prior.
@@ -273,7 +273,7 @@ get_default_prior_aux <- function() {
 #' by taking its reciprocal. An inverse-gamma prior uses the reciprocal of
 #' an auxiliary gamma variable with rate equal to `scale` in JAGS. Use `"beta"`
 #' with `alpha, beta` or `"uniform"` with `lower, upper` (also `a, b`).
-#' See [BayesTools::prior()] for further distributions and constraints.
+#' See \code{\link[BayesTools:prior]{BayesTools::prior()}} for further distributions and constraints.
 #'
 #' @returns A `bt_law` containing the distribution, parameters, weight,
 #'   support bounds and contrast information.

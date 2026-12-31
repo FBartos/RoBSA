@@ -28,7 +28,7 @@ A \code{bt_law} containing the distribution, parameters, weight,
 support bounds and contrast information.
 }
 \description{
-Use \code{\link[BayesTools:laws]{BayesTools::prior()}} to specify a scalar prior for a regression
+Use \code{\link[BayesTools:prior]{BayesTools::prior()}} to specify a scalar prior for a regression
 coefficient, intercept or auxiliary parameter. Use \code{\link[=prior_factor]{prior_factor()}} to
 specify a factor coding along with the prior. Use
 \link[BayesTools:bt_law_info]{plot()} to visualize a scalar prior.
@@ -45,7 +45,7 @@ and exponential priors a named \code{scale} can replace \code{rate} and is conve
 by taking its reciprocal. An inverse-gamma prior uses the reciprocal of
 an auxiliary gamma variable with rate equal to \code{scale} in JAGS. Use \code{"beta"}
 with \verb{alpha, beta} or \code{"uniform"} with \verb{lower, upper} (also \verb{a, b}).
-See \code{\link[BayesTools:laws]{BayesTools::prior()}} for further distributions and constraints.
+See \code{\link[BayesTools:prior]{BayesTools::prior()}} for further distributions and constraints.
 }
 \examples{
 # Normal prior and its restriction to positive values

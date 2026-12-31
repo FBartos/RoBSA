@@ -82,7 +82,7 @@ selected factors. With no settings or predictor, the grid has one row.}
 
 \item{conditional}{Use \code{FALSE} for all active models. Use \code{TRUE} only when
 \code{predictor} names a formula term, to condition on the alternative of that
-term. Alternatively, supply a term label. With \code{~ g:x}, for example,
+term. Alternatively, supply a term label. With \code{~ g:x} and a factor \code{g},
 \code{predictor = "g"} and \code{conditional = "g:x"} vary \code{g} and condition on the
 interaction. An always included term keeps all active models. The selected
 event must have positive mass.}

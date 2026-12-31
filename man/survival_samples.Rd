@@ -85,7 +85,7 @@ and \code{aux}. A term absent from a model contributes zero. For a term
 under its null hypothesis, the rows contain posterior draws under the
 declared null prior. A point null contributes its fixed value. The exponential
 auxiliary is undefined (\code{NA}). The meaning of \code{aux} varies by family.
-Use \code{\link[BayesTools:samples]{BayesTools::bt_sample_masks()}} for the \code{defined} and \code{atom} matrices.
+Use \code{\link[BayesTools:bt_sample_masks]{BayesTools::bt_sample_masks()}} for the \code{defined} and \code{atom} matrices.
 A fixed value has \code{atom = TRUE} and an undefined value has \code{atom = NA}.
 Compact fits retain coefficient means and summary tables at the default
 probabilities.

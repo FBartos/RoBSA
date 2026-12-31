@@ -41,7 +41,7 @@ and Cauchy priors also inherit from \code{structured_law}.
 }
 \description{
 Declare the coefficient prior and coding of a categorical predictor.
-This wrapper uses \code{\link[BayesTools:laws]{BayesTools::prior_factor()}} with an orthonormal default.
+This wrapper uses \code{\link[BayesTools:prior_factor]{BayesTools::prior_factor()}} with an orthonormal default.
 The default factor priors supplied by \code{\link[=RoBSA]{RoBSA()}} use treatment coding.
 }
 \details{

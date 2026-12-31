@@ -240,7 +240,7 @@ NULL
 #'   both.
 #' @param conditional Use `FALSE` for all active models. Use `TRUE` only when
 #'   `predictor` names a formula term, to condition on the alternative of that
-#'   term. Alternatively, supply a term label. With `~ g:x`, for example,
+#'   term. Alternatively, supply a term label. With `~ g:x` and a factor `g`,
 #'   `predictor = "g"` and `conditional = "g:x"` vary `g` and condition on the
 #'   interaction. An always included term keeps all active models. The selected
 #'   event must have positive mass.
