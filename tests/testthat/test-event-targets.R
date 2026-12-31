@@ -219,6 +219,13 @@ test_that("factors of several columns are predicted at observed combinations", {
   d$change <- d$followup-d$baseline; d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)
   p <- predict(fit(Surv(time,status)~factor(change>target)),type="mean",predictor="factor(change > target)",covariates_data=data.frame(change=.5-.2))
   expect_identical(with(attr(p,"grid"),change>target),c(FALSE,TRUE))
+  d <- expand.grid(dose=seq(0,1,.1)[c(4,9)],count=c(100000L,250000L),rep=1:9); d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)
+  f <- fit(Surv(time,status)~factor(dose*count>60000)*factor(count))
+  p <- predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(dose=.3))
+  expect_identical(attr(p,"grid")$dose,rep(d$dose[1L],2))
+  expect_identical(attr(p,"grid")$count,c(100000L,250000L))
+  p <- predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(count=100000))
+  expect_identical(with(attr(p,"grid"),dose*count>60000),c(FALSE,TRUE))
   d <- expand.grid(age=c(42,44),onset=c(32,40),rep=1:9); d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)
   # Transformations keep the mean, SD and median of the training data.
   f <- fit(Surv(time,status)~cut(scale(age-onset),c(-5,0,5))+age)

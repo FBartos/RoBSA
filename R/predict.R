@@ -48,7 +48,11 @@
     if (length(given)==length(columns)) next
     labels <- BayesTools::bt_design_levels(design,data)[together]
     open <- together[!vapply(together,function(name) all(reads(name) %in% given),NA)]
-    equal <- function(x,value) if (is.numeric(x) && is.numeric(value)) x==value else as.character(x)==as.character(value)
+    # .3 is also the third step of seq(0,1,.1), which is another number.
+    equal <- function(x,value) {
+      if (!is.numeric(x) || !is.numeric(value)) return(as.character(x)==as.character(value))
+      if (any(x==value)) x==value else abs(x-value)<=1e-8*abs(value)
+    }
     rows <- lapply(seq_len(nrow(grid)),function(i) {
       same <- Reduce(`&`,lapply(given,function(name) equal(data[[name]],grid[[name]][i])),rep(TRUE,nrow(data)))
       rows <- which(same)[!duplicated(labels[same,,drop=FALSE])]
@@ -58,7 +62,8 @@
       }
       rows[do.call(order,unname(as.list(labels[rows,,drop=FALSE])))]
     })
-    grid <- cbind(grid[rep(seq_len(nrow(grid)),lengths(rows)),,drop=FALSE],data[unlist(rows),setdiff(columns,given),drop=FALSE])
+    grid <- grid[rep(seq_len(nrow(grid)),lengths(rows)),,drop=FALSE]
+    grid[columns] <- data[unlist(rows),columns,drop=FALSE]
   }
   if (length(predictor) && !is.null(design$references[[predictor]]$values)) vary <- union(vary,predictor)
   settings <- function(name) {
