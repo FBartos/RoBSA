@@ -164,8 +164,8 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `tests/testthat/test-ensemble.R`, `tests/testthat/test-maths-s1.R`
-#' and `tests/testthat/test-maths-s1-grid.R`.
+#' `tests/testthat/test-ensemble.R`, `tests/testthat/test-maths.R`
+#' and `tests/testthat/test-maths-grid.R`.
 #'
 #' @param values Continuous draws.
 #' @param weight Their panel masses.

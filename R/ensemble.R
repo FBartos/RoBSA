@@ -73,7 +73,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `tests/testthat/test-maths-s1.R` and `tests/testthat/test-event-targets.R`.
+#' `tests/testthat/test-maths.R` and `tests/testthat/test-event-targets.R`.
 #'
 #' @param grid Model families and inclusion indicators.
 #' @param prior Normalized effective prior probabilities.
@@ -161,7 +161,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-maths-s1.R`.
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-maths.R`.
 #'
 #' @param plan Fitted designs, events and component priors.
 #' @param components Records in grid order.

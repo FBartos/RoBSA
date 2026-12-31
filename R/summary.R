@@ -42,7 +42,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `tests/testthat/test-maths-s1.R` and `tests/testthat/test-ensemble.R`.
+#' `tests/testthat/test-maths.R` and `tests/testthat/test-ensemble.R`.
 #'
 #' @param values One row per occurrence.
 #' @param log_weight Log masses in occurrence order.
@@ -312,7 +312,7 @@ coef.RoBSA <- function(object, ...) {
 #'
 #' @section Checks:
 #' `tests/testthat/test-event-targets.R`, `tests/testthat/test-compatibility.R`
-#' and `tests/testthat/test-maths-s1.R`.
+#' and `tests/testthat/test-maths.R`.
 #'
 #' @param object A survival fit.
 #' @param type Table group.

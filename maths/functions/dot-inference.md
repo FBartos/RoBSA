@@ -54,4 +54,4 @@ None recorded
 
 ## Checks
 
-`tests/testthat/test-maths-s1.R` and `tests/testthat/test-event-targets.R`.
+`tests/testthat/test-maths.R` and `tests/testthat/test-event-targets.R`.

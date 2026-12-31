@@ -54,7 +54,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `maths/checks/aft.wl`, `tests/testthat/test-maths-s1.R` and `tests/testthat/test-survival.R`.
+#' `maths/checks/aft.wl`, `tests/testthat/test-maths.R` and `tests/testthat/test-survival.R`.
 #'
 #' @param t Observed time or lower endpoint.
 #' @param eta Log time scale.
@@ -134,7 +134,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `maths/checks/aft.wl`, `tests/testthat/test-maths-s1.R` and `tests/testthat/test-survival.R`.
+#' `maths/checks/aft.wl`, `tests/testthat/test-maths.R` and `tests/testthat/test-survival.R`.
 #'
 #' @param family AFT family name.
 #' @param type Requested function.

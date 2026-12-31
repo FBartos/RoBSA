@@ -34,7 +34,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `maths/checks/aft.wl`, `tests/testthat/test-maths-s1.R` and `tests/testthat/test-survival.R`.
+#' `maths/checks/aft.wl`, `tests/testthat/test-maths.R` and `tests/testthat/test-survival.R`.
 #'
 #' @param median_t,iq_range_t Target median and IQR.
 #' @param prior_sd Intercept and auxiliary SDs, or one for both.

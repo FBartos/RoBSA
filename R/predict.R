@@ -102,7 +102,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `tests/testthat/test-maths-s1.R` and `tests/testthat/test-ensemble.R`.
+#' `tests/testthat/test-maths.R` and `tests/testthat/test-ensemble.R`.
 #'
 #' @param x Fitted ensemble.
 #' @param grid,design Covariate rows and their fitted design matrix.
@@ -193,7 +193,7 @@
 #' None recorded
 #'
 #' @section Checks:
-#' `tests/testthat/test-event-targets.R` and `tests/testthat/test-maths-s1.R`.
+#' `tests/testthat/test-event-targets.R` and `tests/testthat/test-maths.R`.
 #'
 #' @param object A fitted survival ensemble.
 #' @param time Times for curves.
