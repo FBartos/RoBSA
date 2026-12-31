@@ -218,12 +218,16 @@ test_that("factors of several columns are predicted at observed combinations", {
   d <- expand.grid(baseline=c(.1,.2),followup=c(.4,.5),target=c(.3,.5,.1),rep=1:3)
   d$change <- d$followup-d$baseline; d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)
   p <- predict(fit(Surv(time,status)~factor(change>target)),type="mean",predictor="factor(change > target)",covariates_data=data.frame(change=.5-.2))
-  expect_identical(with(attr(p,"grid"),change>target),c(FALSE,TRUE))
+  expect_identical(attr(p,"grid")$target,c(.3,.1))
+  expect_identical(attr(p,"grid")$change,rep(.5-.2,2))
   d <- expand.grid(dose=seq(0,1,.1)[c(4,9)],count=c(100000L,250000L),rep=1:9); d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)
   f <- fit(Surv(time,status)~factor(dose*count>60000)*factor(count))
   p <- predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(dose=.3))
   expect_identical(attr(p,"grid")$dose,rep(d$dose[1L],2))
   expect_identical(attr(p,"grid")$count,c(100000L,250000L))
+  for (dose in list(.3001,NA_real_,NaN,Inf,-Inf,c(.3,NA),c(.3,Inf),"0.3",factor("0.3"))) {
+    expect_error(predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(dose=dose)),"dose",class="RoBSA_input_error")
+  }
   p <- predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(count=100000))
   expect_identical(with(attr(p,"grid"),dose*count>60000),c(FALSE,TRUE))
   d <- expand.grid(age=c(42,44),onset=c(32,40),rep=1:9); d$time <- rexp(36); d$status <- rep(c(1,1,1,0),9)

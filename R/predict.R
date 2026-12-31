@@ -48,6 +48,12 @@
     if (length(given)==length(columns)) next
     labels <- BayesTools::bt_design_levels(design,data)[together]
     open <- together[!vapply(together,function(name) all(reads(name) %in% given),NA)]
+    for (name in given) {
+      value <- grid[[name]]
+      if (anyNA(value) || is.numeric(value)!=is.numeric(data[[name]]) || is.numeric(value) && any(!is.finite(value))) {
+        .fail(paste0("Supply complete ",if (is.numeric(data[[name]])) "numeric" else "categorical"," values of ",name," in 'covariates_data'."))
+      }
+    }
     # .3 is also the third step of seq(0,1,.1), which is another number.
     equal <- function(x,value) {
       if (!is.numeric(x) || !is.numeric(value)) return(as.character(x)==as.character(value))
@@ -277,7 +283,9 @@ NULL
 #'   all fitted levels unless specified in `covariates_data`. A factor such as
 #'   `cut(x, c(0, 1, 5))` varies over one observed `x` for each level.
 #'   A factor of several columns takes them from the same observed row, one
-#'   that also matches the columns given in `covariates_data`.
+#'   that also matches the columns given in `covariates_data`. A number
+#'   matches an equal one, or else those that differ by rounding, and the
+#'   prediction uses the value of the data.
 #' @param covariates_data Data frame of covariate settings. Supply numeric
 #'   predictor values here to vary a continuous predictor. Unspecified
 #'   covariates default to the first factor level or observed numeric mean.
