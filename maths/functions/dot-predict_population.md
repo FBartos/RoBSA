@@ -23,7 +23,9 @@ conditional function under the selected event $`A`$.
 P(g_r(t)\le z\mid y,A)\ \simeq\ \sum_j q_j\,1[g_{jr}(t)\le z].
 ```
 
-Here $`q_j`$ are the normalized occurrence weights from [`survival_samples()`](survival_samples.md).
+With `samples = NULL`, $`q_j`$ are the full conditional weights
+of [`survival_samples()`](survival_samples.md). With `samples = n`, resample whole rows with
+replacement and give each occurrence weight $`1/n`$.
 
 ## Derivation
 
@@ -42,7 +44,9 @@ as a placeholder for exponential. Restore occurrence order in `value`.
 u=\sum_{j:\,g_{jr}(t)\ \mathrm{nonfinite}} \exp(\mathrm{weights}_j).
 ```
 
-Any such occurrence leaves all summary statistics unavailable.
+After resampling, `undefined_mass` is the nonfinite fraction in that
+sample and can be zero despite positive mass in the full population.
+Any nonfinite occurrence leaves all summary statistics unavailable.
 Otherwise [`.estimate_table()`](dot-estimate_table.md) gives the weighted mean, SD and quantiles.
 Raw `values` keep every occurrence with time varying fastest.
 

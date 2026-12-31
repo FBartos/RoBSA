@@ -6,7 +6,7 @@ Defines the design and candidate term laws for the model grid.
 | | |
 | --- | --- |
 | Function | `.term_plan()` in [R/core.R](../../R/core.R) |
-| Refers to | [`.factor_choices()`](dot-factor_choices.md), [`.score()`](dot-score.md) |
+| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.factor_choices()`](dot-factor_choices.md), [`.score()`](dot-score.md) |
 | Referred to by | [`.factor_choices()`](dot-factor_choices.md) |
 | Name also occurs in | `.plan()` |
 
@@ -36,16 +36,17 @@ standard normal density. Exponential has no auxiliary.
    law replaces the alternative. `prior_none()` uses a weighted zero
    point via `BayesTools::prior()`. `.prior_for()` selects each family
    intercept and auxiliary from explicit laws before defaults.
-3. `prior_factor()` passes the law, parameters, truncation, weight and
-   contrast to `BayesTools::prior_factor()`. This constructor defaults
-   to orthonormal coding. The default fit templates request treatment
-   coding. Use [`.factor_choices()`](dot-factor_choices.md) and rebuild `design` with the
-   resolved contrasts if needed.
+3. `RoBSA::prior_factor()` defaults to orthonormal coding and passes
+   the contrast explicitly to `BayesTools::prior_factor()`, whose default
+   is `meandif`. The fitting templates in `RoBSA()` use treatment coding.
+   Rebuild `design` if [`.factor_choices()`](dot-factor_choices.md) changes the contrasts.
 
 ## What must not change
 
 A term is one hypothesis even with multiple coefficients. Preserve
 its fitted scale, template weights and any nonzero null.
+Model-specific priors must be proper for the odds in [`.bind_ensemble()`](dot-bind_ensemble.md)
+to be identified, although `.check_law()` accepts flat priors.
 
 ## Decisions
 

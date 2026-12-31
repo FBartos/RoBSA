@@ -65,6 +65,10 @@ density from $`u`$ upward gives the upper incomplete gamma ratio.
 S=\frac{\Gamma(a,u)}{\Gamma(a)},\qquad f=\frac{u^a e^{-u}}{t\Gamma(a)},\qquad h=\frac{u^a e^{-u}}{t\Gamma(a,u)}.
 ```
 
+When $`e^z`$ underflows, the code uses $`az-\log\Gamma(a+1)`$
+for $`\log F`$ but returns zero for $`\log S`$, which can be
+inaccurate for small shapes.
+
 **Step 6.** For intervals `aft_score` takes $`(A,B)=(F(b),F(t))`$ when
 $`F(b)\le 1/2`$, else $`(S(t),S(b))`$. For $`A>B`$,
 

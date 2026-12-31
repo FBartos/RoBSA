@@ -489,8 +489,6 @@ NULL
   law$contrast
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Medical fields for informed priors
 #'
 #' Names from the Cochrane database of systematic reviews, re-exported
@@ -507,9 +505,8 @@ NULL
 #' utils::head(prior_informed_medicine_names)
 NULL
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Factor bases and priors for interaction terms
 #'
 #' Resolves the coefficient coordinates used by `.term_plan()`.

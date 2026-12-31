@@ -27,6 +27,8 @@ factor levels.
    factor of the requested predictor, then fills remaining defaults.
 2. Pass the fitted design and grid to `BayesTools::bt_design_at()`
    for `X`. This reuses the fitted levels, contrasts and scaling.
+   The grid uses `design$variables`, so a term such as `log(x)` can
+   cause rejection of raw `x` or leave the design without that input.
 3. Call [`.predict_population()`](dot-predict_population.md) for the event, or restrict `models` by
    inclusion and use one mask $`1[M=i]`$ per eligible model. With
    resampling, pass the saved fit seed.

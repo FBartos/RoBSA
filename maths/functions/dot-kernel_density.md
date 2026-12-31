@@ -16,7 +16,8 @@ Smooths the continuous part of [`.quantity_draws()`](dot-quantity_draws.md) or o
 For a survival parameter with posterior law $`P`$, the continuous
 density on its support integrates to the continuous mass $`m`$,
 with atoms displayed separately. For chain diagnostics $`m=1`$.
-The estimator uses weighted Gaussian kernels and boundary reflection.
+Pooling continuous draws and reflecting only at the two outer bounds
+from `.quantity_support()` can put density in gaps between model supports.
 
 ## Derivation
 
@@ -30,10 +31,10 @@ weights and divide by it for $`q_i`$. Define
 Substitution in the normal reference rule gives `bw`
 $`h=1.06d(\sum q_i^2)^{1/5}`$.
 
-**Step 2.** Start `images` with the original centers. For each support endpoint
-$`b`$ within eight bandwidths of the nearest value, add centers
+**Step 2.** Start `images` with the original centers. For each outer bound
+$`b`$ less than eight bandwidths from the nearest value, add centers
 $`2b-v_i`$. With $`I_i`$ the resulting centers for observation
-$`i`$, approximate the density on the support by
+$`i`$, approximate the density between the bounds by
 
 ```math
 \hat f(x)=\frac{m}{h\sqrt{2\pi}}\sum_i q_i\sum_{u\in I_i}\exp[-(x-u)^2/(2h^2)].
@@ -55,4 +56,5 @@ None recorded
 
 ## Checks
 
-`tests/testthat/test-ensemble.R` and `tests/testthat/test-maths-s1.R`.
+`tests/testthat/test-ensemble.R`, `tests/testthat/test-maths-s1.R`
+and `tests/testthat/test-maths-s1-grid.R`.

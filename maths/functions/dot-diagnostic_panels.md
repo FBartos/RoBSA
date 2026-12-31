@@ -12,9 +12,10 @@ Prepares diagnostics for `prepare_survival_plot()`.
 
 ## Model and estimand of the chain diagnostic
 
-For each sampled model and free fitted AFT coordinate, consider the
-sequence $`y_1,\ldots,y_n`$ within one chain. Display the sequence,
-its marginal density or its serial correlation at lag $`k`$.
+For a free fitted AFT coordinate in one chain, display the sequence
+$`y_1,\ldots,y_n`$, its density or its serial correlation at lag $`k`$.
+Diagnostics ignore `conditional` and use all retained fits selected by
+`show_models` (by default all), even for failed or excluded models.
 Not stated whether selecting a factor level should diagnose its
 linear combination or the underlying coordinates.
 

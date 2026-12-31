@@ -14,8 +14,9 @@ Supplies event probabilities and log Bayes factors to [`.bind_ensemble()`](dot-b
 
 Let $`p_i`$ be effective prior mass on AFT model $`i`$ and
 $`Z_i`$ its marginal likelihood for the same censored observations.
-An event $`A`$ selects the declared alternative of a term or one family.
-Its evidence compares posterior odds to prior odds.
+An event $`A`$ selects one family or the models flagged in
+`grid$included` for a term, including compulsory appearances.
+The term complement combines explicit nulls and models omitting the term.
 
 ```math
 B_{10}=\frac{P(A\mid y)}{P(A^c\mid y)}\frac{P(A^c)}{P(A)}.
@@ -38,6 +39,9 @@ after taking logs. `post` is the inverse logit of these log odds.
 
 **Step 3.** Subtract the log prior odds to obtain `bf`. If either side is empty,
 the event probability stays at its prior value and the ratio is undefined.
+
+**Step 4.** The report treats any label starting with `family:` as a distribution,
+so it mislabels an interaction such as `family:x` as distribution `x`.
 
 ## What must not change
 

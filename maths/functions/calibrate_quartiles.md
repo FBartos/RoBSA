@@ -44,8 +44,9 @@ Pass `location` and $`s_1`$ or $`m`$ and $`\sqrt v`$ to `BayesTools::prior()`.
 
 ## What must not change
 
-Match quartiles at the prior centers. Integrating over the priors
-would produce a different lifetime distribution.
+Match the median and IQR at the prior centers, or only the median for
+exponential. The outer quartiles are not separate targets. Integrating
+over the priors would give a different lifetime distribution.
 
 ## Decisions
 
