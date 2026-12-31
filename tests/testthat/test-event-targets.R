@@ -225,8 +225,11 @@ test_that("factors of several columns are predicted at observed combinations", {
   p <- predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(dose=.3))
   expect_identical(attr(p,"grid")$dose,rep(d$dose[1L],2))
   expect_identical(attr(p,"grid")$count,c(100000L,250000L))
-  for (dose in list(.3001,NA_real_,NaN,Inf,-Inf,c(.3,NA),c(.3,Inf),"0.3",factor("0.3"))) {
+  for (dose in list(.3*(1+2e-8),NA_real_,NaN,Inf,-Inf,c(.3,NA),c(.3,Inf),"0.3",factor("0.3"))) {
     expect_error(predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(dose=dose)),"dose",class="RoBSA_input_error")
+    if (anyNA(dose) || any(!is.finite(as.numeric(dose)))) {
+      expect_error(predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(dose=dose,count=100000)),"dose",class="RoBSA_input_error")
+    }
   }
   p <- predict(f,type="mean",predictor="factor(dose * count > 60000)",covariates_data=data.frame(count=100000))
   expect_identical(with(attr(p,"grid"),dose*count>60000),c(FALSE,TRUE))

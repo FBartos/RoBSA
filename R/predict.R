@@ -45,15 +45,15 @@
     }
     rest <- setdiff(rest,together)
     given <- intersect(columns,names(grid))
-    if (length(given)==length(columns)) next
     labels <- BayesTools::bt_design_levels(design,data)[together]
     open <- together[!vapply(together,function(name) all(reads(name) %in% given),NA)]
     for (name in given) {
       value <- grid[[name]]
       if (anyNA(value) || is.numeric(value)!=is.numeric(data[[name]]) || is.numeric(value) && any(!is.finite(value))) {
-        .fail(paste0("Supply complete ",if (is.numeric(data[[name]])) "numeric" else "categorical"," values of ",name," in 'covariates_data'."))
+        .fail(paste0("Supply complete ",if (is.numeric(data[[name]])) "finite numeric" else "categorical"," values of ",name," in 'covariates_data'."))
       }
     }
+    if (length(given)==length(columns)) next
     # .3 is also the third step of seq(0,1,.1), which is another number.
     equal <- function(x,value) {
       if (!is.numeric(x) || !is.numeric(value)) return(as.character(x)==as.character(value))
