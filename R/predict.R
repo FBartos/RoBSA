@@ -10,17 +10,6 @@
   event
 }
 
-# The labels of factors at rows of data, with a column for each factor
-# See `.prediction_grid()`.
-.factor_labels <- function(design,data,factors) {
-  values <- lapply(factors,function(name) {
-    call <- design$transforms[[name]]$call
-    value <- if (is.null(call)) data[[name]] else eval(call,data,baseenv())
-    factor(as.character(value),if (is.null(design$levels[[name]])) sort(unique(as.character(value))) else design$levels[[name]])
-  })
-  as.data.frame(setNames(values,factors),optional=TRUE)
-}
-
 # See `predict.RoBSA()` for the model and estimand.
 .prediction_grid <- function(design,new_data,predictor,covariates_data,data) {
   # The data columns, such as x for log(x)
@@ -55,16 +44,20 @@
       together <- joined
     }
     rest <- setdiff(rest,together)
-    if (all(columns %in% names(grid))) next
-    if (any(columns %in% names(grid))) {
-      .fail(paste0("Supply all of ",paste(columns,collapse=", ")," in 'covariates_data' or none of them. ",
-                   paste(together,collapse=", ")," uses them together."))
-    }
-    labels <- .factor_labels(design,data,together)
-    rows <- which(!duplicated(labels))
-    rows <- rows[do.call(order,unname(as.list(labels[rows,,drop=FALSE])))]
-    size <- nrow(grid)
-    grid <- cbind(grid[rep(seq_len(size),each=length(rows)),,drop=FALSE],data[rep(rows,size),columns,drop=FALSE])
+    given <- intersect(columns,names(grid))
+    if (length(given)==length(columns)) next
+    labels <- BayesTools::bt_design_levels(design,data)[together]
+    open <- together[!vapply(together,function(name) all(reads(name) %in% given),NA)]
+    rows <- lapply(seq_len(nrow(grid)),function(i) {
+      same <- Reduce(`&`,lapply(given,function(name) as.character(data[[name]])==as.character(grid[[name]][i])),rep(TRUE,nrow(data)))
+      rows <- which(same)[!duplicated(labels[same,,drop=FALSE])]
+      if (any(vapply(open,function(name) !all(labels[[name]] %in% labels[[name]][rows]),NA))) {
+        .fail(paste0("The data have no row with these values of ",paste(given,collapse=", ")," for each level of ",
+                     paste(open,collapse=", "),". Supply all of ",paste(columns,collapse=", ")," in 'covariates_data' or none of them."))
+      }
+      rows[do.call(order,unname(as.list(labels[rows,,drop=FALSE])))]
+    })
+    grid <- cbind(grid[rep(seq_len(nrow(grid)),lengths(rows)),,drop=FALSE],data[unlist(rows),setdiff(columns,given),drop=FALSE])
   }
   if (length(predictor) && !is.null(design$references[[predictor]]$values)) vary <- union(vary,predictor)
   settings <- function(name) {
@@ -88,8 +81,8 @@
   for (name in setdiff(names(design$levels),factors)) {
     columns <- reads(name)
     if (length(columns)<2L || any(columns %in% c(vary,names(covariates_data)))) next
-    if (!is.na(.factor_labels(design,grid[1L,,drop=FALSE],name)[[1L]])) next
-    grid[columns] <- data[rep(order(.factor_labels(design,data,name)[[1L]])[1L],nrow(grid)),columns]
+    if (!is.na(BayesTools::bt_design_levels(design,grid[1L,,drop=FALSE])[[name]])) next
+    grid[columns] <- data[rep(order(BayesTools::bt_design_levels(design,data)[[name]])[1L],nrow(grid)),columns]
   }
   rownames(grid) <- NULL
   grid[variables]
@@ -277,7 +270,8 @@ NULL
 #' @param predictor Predictor name or formula term. Vary its factors over
 #'   all fitted levels unless specified in `covariates_data`. A factor such as
 #'   `cut(x, c(0, 1, 5))` varies over one observed `x` for each level.
-#'   A factor of several columns takes them from the same observed row.
+#'   A factor of several columns takes them from the same observed row, one
+#'   that also matches the columns given in `covariates_data`.
 #' @param covariates_data Data frame of covariate settings. Supply numeric
 #'   predictor values here to vary a continuous predictor. Unspecified
 #'   covariates default to the first factor level or observed numeric mean.
