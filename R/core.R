@@ -298,7 +298,7 @@ NULL
 
 #' Choose an informed prior from previous research
 #'
-#' [BayesTools::prior_informed()] supplies psychology and medical priors.
+#' \code{\link[BayesTools:prior_informed]{BayesTools::prior_informed()}} supplies psychology and medical priors.
 #' Check that the scale is appropriate for the coefficient of interest.
 #' A prior on log hazard ratios is on a different scale from an AFT
 #' coefficient.

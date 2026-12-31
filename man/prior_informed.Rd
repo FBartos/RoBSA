@@ -25,7 +25,7 @@ A \code{bt_law} with a \code{provenance} attribute identifying the source,
 field, name, measure, parameter and revision.
 }
 \description{
-\code{\link[BayesTools:informed]{BayesTools::prior_informed()}} supplies psychology and medical priors.
+\code{\link[BayesTools:prior_informed]{BayesTools::prior_informed()}} supplies psychology and medical priors.
 Check that the scale is appropriate for the coefficient of interest.
 A prior on log hazard ratios is on a different scale from an AFT
 coefficient.
