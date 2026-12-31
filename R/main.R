@@ -267,7 +267,9 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' Missing evidence raises `RoBSA_evidence_error` and operations requiring
 #' discarded draws raise `RoBSA_storage_error`. RoBSA issues warnings of
 #' class `RoBSA_warning`. Invalid inputs can raise `RoBSA_input_error` or
-#' a BayesTools condition.
+#' a BayesTools condition. A model comparison or average in which only some
+#' models have an improper prior of a parameter, such as `prior("flat", list())`,
+#' raises `RoBSA_improper_prior`.
 #' @seealso [check_setup()], [check_RoBSA()], [update.RoBSA()],
 #'   [summary.RoBSA()], [predict.RoBSA()], [calibrate_quartiles()]
 #' @examples
@@ -323,6 +325,7 @@ RoBSA <- function(formula, data, priors=NULL, test_predictors=NULL,
   control <- .control(chains,sample,burnin,adapt,thin,parallel,autofit,autofit_control,
                       convergence_checks,save,seed,silent)
   plan <- .plan(formula,data,priors,test_predictors,distributions,distributions_weights,defaults,rescale_data)
+  .check_improper(plan)
   plan$call <- match.call()
   if (.flag(only_priors,"only_priors")) return(plan)
   components <- .fit_components(plan, seq_along(plan$models), control, is_JASP=dots$is_JASP)
@@ -514,6 +517,7 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
       plan$grid$log_weight <- log(model_weights)
     }
   }
+  .check_improper(plan)
   # Fitting settings apply to new components or retries. Existing
   # draws retain their actual per-component settings. Do not silently
   # accept a request to resample a successful ensemble using update().

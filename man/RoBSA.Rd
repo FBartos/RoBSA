@@ -207,7 +207,9 @@ Incompatible fits require refitting (\code{RoBSA_refit_required}).
 Missing evidence raises \code{RoBSA_evidence_error} and operations requiring
 discarded draws raise \code{RoBSA_storage_error}. RoBSA issues warnings of
 class \code{RoBSA_warning}. Invalid inputs can raise \code{RoBSA_input_error} or
-a BayesTools condition.
+a BayesTools condition. A model comparison or average in which only some
+models have an improper prior of a parameter, such as \code{prior("flat", list())},
+raises \code{RoBSA_improper_prior}.
 }
 
 \examples{
