@@ -18,6 +18,13 @@ test_that("only models with the same improper priors are compared", {
   refused(plan(priors=list(aux=list("weibull-aft"=scale,"lnorm-aft"=scale)),test_predictors=FALSE,
                distributions=c("weibull-aft","lnorm-aft")),"aux (weibull-aft)', 'aux (lnorm-aft)")
 
+  # the same parameter with different improper priors
+  both <- plan(formula=Surv(time,status)~1,priors=list(aux=list("gamma-aft"=scale)),distributions="gamma-aft")
+  both$grid$log_weight <- c(0,0)
+  both$component_priors <- list(list(aux=scale),list(aux=BayesTools::prior_jeffreys("gamma_shape")))
+  both$grid$family <- rep("gamma-aft",2L)
+  refused(RoBSA:::.check_improper(both),"aux (gamma-aft)")
+
   # the same improper prior in every model, a single model or no prior mass
   expect_no_error(plan(priors=list(x=flat),test_predictors=FALSE))
   expect_no_error(plan(priors=list(x=flat),formula=Surv(time,status)~x+g,test_predictors="g"))

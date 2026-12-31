@@ -124,12 +124,13 @@
 #' Combines component records for `RoBSA()` and updates.
 #'
 #' @section Model and estimand of the model average:
-#' For model \eqn{i}, let \eqn{\Pi_i} be the normalized joint prior on
+#' For model \eqn{i}, let \eqn{\Pi_i} be the joint prior on
 #' coefficients and auxiliary and \eqn{L_i} the likelihood from `.score()`.
 #' Given effective model probabilities \eqn{p_i}, the posterior law is
 #' \deqn{Z_i=\int L_i(\theta)\,d\Pi_i(\theta),\qquad w_i=\frac{p_i Z_i}{\sum_k p_k Z_k},\qquad P(i,d\theta\mid y)=w_i\,\frac{L_i(\theta)}{Z_i}d\Pi_i(\theta).}
 #' The integral collapses to a likelihood for fixed parameters. Otherwise
 #' the component supplies an estimate of log evidence and its Monte Carlo error.
+#' Improper priors in \eqn{\Pi_i} are defined up to constants shared by all models.
 #' `.check_improper()` refuses models with unmatched improper priors, whose
 #' arbitrary constants would leave model odds and Bayes factors unidentified.
 #'

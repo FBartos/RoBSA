@@ -116,19 +116,21 @@
 #' Refuses ensembles whose model odds depend on an arbitrary constant.
 #'
 #' @section Model and estimand of comparable models:
-#' An improper prior of parameter \eqn{j} is \eqn{c_j k_j(\theta_j)} with a
+#' An improper prior of a parameter is \eqn{c_j k_j(\theta)} with a
 #' known kernel \eqn{k_j}, such as 1 for `prior("flat", list())`, and an arbitrary
-#' constant \eqn{c_j>0}. For model \eqn{i} with improper priors of the
-#' parameters \eqn{J_i}, the marginal likelihood is
+#' constant \eqn{c_j>0}. The index \eqn{j} stands for the parameter together
+#' with its kernel. For model \eqn{i} with the improper priors \eqn{J_i}, the
+#' marginal likelihood is
 #' \deqn{Z_i=Z_i^k\prod_{j\in J_i}c_j,}
-#' where \eqn{Z_i^k} uses the kernels. The model odds in `.bind_ensemble()`
+#' where \eqn{Z_i^k} uses the kernels and is finite when the posterior is
+#' proper. The model odds in `.bind_ensemble()`
 #' exist only if the constants cancel for all models with prior mass.
 #'
 #' @section Derivation:
-#' 1. `Z_i/Z_k` is free of the constants for all their values exactly
-#'    when \eqn{J_i=J_k} and the kernels agree. Rescaling a predictor by
-#'    \eqn{a} multiplies the flat kernel by \eqn{1/a}, so unmatched
-#'    flat priors also make the odds depend on its units.
+#' 1. \eqn{Z_i/Z_k} is free of the constants for all their values exactly
+#'    when \eqn{J_i=J_k}. With \eqn{ax} instead of \eqn{x} and the kernel 1
+#'    for the new coefficient, \eqn{Z_i^k} is divided by \eqn{|a|}, so
+#'    unmatched flat priors also make the odds depend on the units.
 #' 2. Models share the design columns of a term and its coding, and an
 #'    intercept that shifts log time in every family. These parameters are
 #'    the same in all models. The auxiliary is a different parameter in each
@@ -160,7 +162,7 @@
   parameters <- unique(unlist(lapply(improper,names)))
   shared <- vapply(parameters, function(id) length(unique(vapply(improper, function(z) z[id], "")))==1L, TRUE)
   if (!all(shared)) {
-    .fail(sprintf(paste("Only some of the models have an improper prior of %s, so they cannot be compared or averaged.",
+    .fail(sprintf(paste("The models do not share the same improper prior of %s, so they cannot be compared or averaged.",
                         "Use a proper prior, or fit one model with a single distribution and 'test_predictors = FALSE'."),
                   paste0("'",parameters[!shared],"'",collapse=", ")), "RoBSA_improper_prior")
   }

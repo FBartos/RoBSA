@@ -267,9 +267,9 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' Missing evidence raises `RoBSA_evidence_error` and operations requiring
 #' discarded draws raise `RoBSA_storage_error`. RoBSA issues warnings of
 #' class `RoBSA_warning`. Invalid inputs can raise `RoBSA_input_error` or
-#' a BayesTools condition. A model comparison or average in which only some
-#' models have an improper prior of a parameter, such as `prior("flat", list())`,
-#' raises `RoBSA_improper_prior`.
+#' a BayesTools condition. Models can be compared or averaged only when all
+#' have the same improper priors, such as `prior("flat", list())`, of the same
+#' parameters. Otherwise RoBSA raises `RoBSA_improper_prior`.
 #' @seealso [check_setup()], [check_RoBSA()], [update.RoBSA()],
 #'   [summary.RoBSA()], [predict.RoBSA()], [calibrate_quartiles()]
 #' @examples
