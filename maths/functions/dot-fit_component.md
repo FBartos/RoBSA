@@ -7,7 +7,7 @@ Uses the current settings when fitting, activating or retrying one model.
 | --- | --- |
 | Function | `.fit_component()` in [R/fit.R](../../R/fit.R) |
 | Refers to | [`.assess_sample()`](dot-assess_sample.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.exact_component()`](dot-exact_component.md), [`.gamma_block()`](dot-gamma_block.md), [`.sample_component()`](dot-sample_component.md) |
-| Referred to by | [`.fit_components()`](dot-fit_components.md), [`.gamma_block()`](dot-gamma_block.md) |
+| Referred to by | [`.gamma_block()`](dot-gamma_block.md) |
 | Name also occurs in | `.fit_components()`, `.run_component_worker()` |
 
 ## Model and estimand of the component calculation

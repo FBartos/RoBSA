@@ -51,7 +51,6 @@ It lists R functions whose bodies or defaults contain the symbol or exact string
 | [`.exact_component()`](functions/dot-exact_component.md) | Evidence of a fully fixed survival model |
 | [`.fit_component()`](functions/dot-fit_component.md) | Choice of computation for a survival component |
 | [`.assess_sample()`](functions/dot-assess_sample.md) | Final diagnostics and evidence from retained draws |
-| [`.fit_components()`](functions/dot-fit_components.md) | Placement of fitted components in an ensemble |
 
 ## R/models.R
 

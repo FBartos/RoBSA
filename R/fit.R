@@ -545,34 +545,8 @@ environment(.load_worker) <- baseenv()
   order(complexity, decreasing=TRUE)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Placement of fitted components in an ensemble
-#'
-#' Coordinates evaluation of `.fit_component()` for the requested indices.
-#'
-#' @section Model and estimand of the ordering of component results:
-#' Each requested grid index identifies one fixed statistical target,
-#' component seed when specified, and retry count. Its result belongs at
-#' the same position in the returned list regardless of execution order.
-#'
-#' @section Derivation:
-#' 1. Separate positive-weight sampled models from fixed and excluded ones.
-#'    With several workers, order sampled jobs by decreasing free dimension.
-#' 2. Attach the original index and retry count to each job. Undo `priority`
-#'    with `inv_order` before assembling records and reporting warnings.
-#'    A single sampled model can instead use the worker budget for its chains.
-#'
-#' @section What must not change:
-#' Keep seeds, diagnostics and evidence attached to their own grid rows.
-#' The scheduling order must never determine model probabilities.
-#'
-#' @section Decisions:
-#' None recorded
-#'
-#' @section Checks:
-#' `tests/testthat/test-compatibility.R`.
-#' @noRd
+# Each result returns to the position, seed and retry count of its grid row,
+# whatever the order of execution.
 .fit_components <- function(plan, indices, control, is_JASP = FALSE, retries = rep(0L, length(indices))) {
   if (!length(indices)) return(list())
   out <- vector("list", length(indices))
