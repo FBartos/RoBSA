@@ -66,7 +66,7 @@ test_that("public controls and prior errors stop before fitting", {
   expect_error(setup(priors=list(g=list(null=prior("point",list(0))))),class="RoBSA_input_error")
   expect_error(RoBSA.options(unknown=2),class="RoBSA_input_error")
   expect_identical(RoBSA.get_option("distributions"),.families)
-  expect_error(setup(priors=list(g=list(null=prior_factor("normal",list(0,1),contrast="meandif"),
+  expect_error(setup(priors=list(g=list(null=prior_factor("mnormal",list(0,1),contrast="meandif"),
                                   alt=prior_factor("normal",list(0,1),contrast="treatment")))),
                class="RoBSA_contrast_error")
   expect_error(check_setup(Surv(time,status)~g,d,seed=-1),class="RoBSA_input_error")

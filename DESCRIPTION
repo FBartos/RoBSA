@@ -32,7 +32,8 @@ SystemRequirements: JAGS (>= 5.0.0)
 Depends:
     R (>= 4.3.0)
 Imports:
-    BayesTools (>= 1.0.0.9010),
+    BayesTools (>= 1.0.0.9024),
+    Rdpack,
     survival,
     rjags (>= 5-5),
     parallel,
@@ -42,3 +43,6 @@ Suggests:
     flexsurv,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
+RdMacros: Rdpack
+Roxygen: list(markdown = TRUE, roclets = "rd")
+RoxygenNote: 7.3.3

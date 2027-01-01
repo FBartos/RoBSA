@@ -1,5 +1,6 @@
 useDynLib(RoBSA, .registration=TRUE, .fixes="C_")
 importFrom(rjags,list.modules)
+importFrom(Rdpack, reprompt)
 importFrom(survival,Surv)
 export(Surv)
 importFrom(BayesTools,prior,prior_informed,prior_informed_medicine_names,contr.independent,contr.meandif,contr.orthonormal)

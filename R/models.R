@@ -194,6 +194,68 @@
   plan
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Improper priors in a comparison of survival models
+#'
+#' Refuses ensembles whose model odds depend on an arbitrary constant.
+#'
+#' @section Model and estimand of comparable models:
+#' An improper prior of a parameter is \eqn{c_j k_j(\theta)} with a
+#' known kernel \eqn{k_j}, such as 1 for `prior("flat", list())`, and an arbitrary
+#' constant \eqn{c_j>0}. The index \eqn{j} stands for the parameter together
+#' with its kernel. For model \eqn{i} with the improper priors \eqn{J_i}, the
+#' marginal likelihood is
+#' \deqn{Z_i=Z_i^k\prod_{j\in J_i}c_j,}
+#' where \eqn{Z_i^k} uses the kernels and is finite when the posterior is
+#' proper. The model odds in `.bind_ensemble()`
+#' exist only if the constants cancel for all models with prior mass.
+#'
+#' @section Derivation:
+#' 1. \eqn{Z_i/Z_k} is free of the constants for all their values exactly
+#'    when \eqn{J_i=J_k}. With \eqn{ax} instead of \eqn{x} and the kernel 1
+#'    for the new coefficient, \eqn{Z_i^k} is divided by \eqn{|a|}, so
+#'    unmatched flat priors also make the odds depend on the units.
+#' 2. Models share the design columns of a term and its coding, and an
+#'    intercept that shifts log time in every family. These parameters are
+#'    the same in all models. The auxiliary is a different parameter in each
+#'    family, so its label includes the family.
+#' 3. Compare the labels and kernel names in `component_priors` among the
+#'    models with positive prior weight. One such model needs no comparison.
+#'
+#' @section What must not change:
+#' Check the declared priors before fitting. The bridge estimates use
+#' \eqn{c_j=1} and carry no sign of the arbitrary constant.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-improper-priors.R`.
+#'
+#' @param plan Model grid and component priors.
+#' @return The plan, or an error of class `RoBSA_improper_prior`.
+#' @noRd
+.check_improper <- function(plan) {
+  active <- which(is.finite(plan$grid$log_weight))
+  improper <- lapply(active, function(i) {
+    laws <- plan$component_priors[[i]]
+    names(laws)[names(laws)=="aux"] <- paste0("aux (",plan$grid$family[i],")")
+    kernels <- vapply(laws, function(law) if (.improper_law(law)) law$distribution else "", "")
+    kernels[nzchar(kernels)]
+  })
+  parameters <- unique(unlist(lapply(improper,names)))
+  shared <- vapply(parameters, function(id) length(unique(vapply(improper, function(z) z[id], "")))==1L, TRUE)
+  if (!all(shared)) {
+    .fail(sprintf(paste("The models do not share the same improper prior of %s, so they cannot be compared or averaged.",
+                        "Use a proper prior, or fit one model with a single distribution and 'test_predictors = FALSE'."),
+                  paste0("'",parameters[!shared],"'",collapse=", ")), "RoBSA_improper_prior")
+  }
+  plan
+}
+
+.improper_law <- function(law) law$distribution %in% c("flat","reciprocal","gammashape")
+
 # Whole-model events are separate from atom membership. A nonzero
 # point null is still the declared null, never an included coefficient.
 .events <- function(grid) {

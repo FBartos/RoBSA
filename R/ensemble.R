@@ -1,6 +1,7 @@
 # Bind every selected occurrence to one complete joint row. The columns
 # omitted by a nested model are fixed zero effects. An exponential model
 # has no shape coordinate, represented by an explicit undefined mask.
+# See `.bind_ensemble()` for the model and estimand.
 .source <- function(component, model, plan, i, events) {
   ids <- c(plan$design$ids, "aux")
   if (component$status=="exact") {
@@ -37,6 +38,48 @@
   BayesTools::bt_draws(chains, events=columns, atoms=fixed, defined=!is.na(values), generation=generation)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Evidence for a predictor alternative or a survival family
+#'
+#' Supplies event probabilities and log Bayes factors to `.bind_ensemble()`.
+#'
+#' @section Model and estimand of the inclusion Bayes factor:
+#' Let \eqn{p_i} be effective prior mass on AFT model \eqn{i} and
+#' \eqn{Z_i} its marginal likelihood for the same censored observations.
+#' An event \eqn{A} selects one family or the models flagged in
+#' `grid$included` for a term, including compulsory appearances.
+#' The term complement combines explicit nulls and models omitting the term.
+#' \deqn{B_{10}=\frac{P(A\mid y)}{P(A^c\mid y)}\frac{P(A^c)}{P(A)}.}
+#'
+#' @section Derivation:
+#' 1. `.events()` supplies membership. Split positive-prior models into
+#'    `on` and `off`. Sum `prior` on each side for its prior probability.
+#' 2. Bayes' rule cancels the normalizer of the posterior model masses.
+#'    With `weighted` equal to \eqn{b_i=\log p_i+\log Z_i},
+#'    \deqn{\mathrm{log\_odds}=\log\sum_{i\in A} e^{b_i}-\log\sum_{i\in A^c}e^{b_i}.}
+#'    `logsum` subtracts the maximum before exponentiation and adds it back
+#'    after taking logs. `post` is the inverse logit of these log odds.
+#' 3. Subtract the log prior odds to obtain `bf`. If either side is empty,
+#'    the event probability stays at its prior value and the ratio is undefined.
+#' 4. The report treats any label starting with `family:` as a distribution,
+#'    so it mislabels an interaction such as `family:x` as distribution `x`.
+#'
+#' @section What must not change:
+#' Use declared hypotheses even for nonzero nulls. Sum both sides directly
+#' so rounding a displayed probability to one does not erase the other side.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-maths.R` and `tests/testthat/test-event-targets.R`.
+#'
+#' @param grid Model families and inclusion indicators.
+#' @param prior Normalized effective prior probabilities.
+#' @param logml Model log marginal likelihoods.
+#' @return Event counts, probabilities and natural log Bayes factors.
+#' @noRd
 .inference <- function(grid,prior,logml) {
   events <- .events(grid)
   active <- which(prior>0)
@@ -74,6 +117,58 @@
   do.call(rbind,output)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Posterior model mass and the joint survival population
+#'
+#' Combines component records for `RoBSA()` and updates.
+#'
+#' @section Model and estimand of the model average:
+#' For model \eqn{i}, let \eqn{\Pi_i} be the joint prior on
+#' coefficients and auxiliary and \eqn{L_i} the likelihood from `.score()`.
+#' Given effective model probabilities \eqn{p_i}, the posterior law is
+#' \deqn{Z_i=\int L_i(\theta)\,d\Pi_i(\theta),\qquad w_i=\frac{p_i Z_i}{\sum_k p_k Z_k},\qquad P(i,d\theta\mid y)=w_i\,\frac{L_i(\theta)}{Z_i}d\Pi_i(\theta).}
+#' The integral collapses to a likelihood for fixed parameters. Otherwise
+#' the component supplies an estimate of log evidence and its Monte Carlo error.
+#' Improper priors in \eqn{\Pi_i} are defined up to constants shared by all models.
+#' `.check_improper()` refuses models with unmatched improper priors, whose
+#' arbitrary constants would leave model odds and Bayes factors unidentified.
+#'
+#' @section Derivation:
+#' 1. The initial weights multiply the family weight by each selected term
+#'    weight, including compulsory terms. Reweighting supplies whole-model
+#'    weights. Keep the normalized `prior_prob`. If removal is requested,
+#'    zero failed weights and renormalize the remainder for `effective_prior`.
+#'    Zero-prior models are excluded. A remaining failure or no active model
+#'    prevents formation of the population.
+#' 2. Send `logml`, `prior` and statuses to `BayesTools::bt_model_weights()`
+#'    for `post_prob` and use `.inference()` for event comparisons.
+#' 3. `.source()` gives `BayesTools::bt_draws()` one exact row or the
+#'    sampled chains with their iteration metadata. Align columns on the
+#'    union design. Absent predictors are fixed at zero. Exponential `aux`
+#'    is undefined. Retain the atom and defined masks and repeat each
+#'    model's events for every row.
+#' 4. Send these `blocks` and \eqn{\log p_i+\log Z_i} for active `rows`
+#'    to `BayesTools::bt_ensemble()`. Each of \eqn{n_i} rows in model
+#'    \eqn{i} carries mass \eqn{w_i/n_i}. Compact storage computes the
+#'    same default summaries before releasing the population.
+#'
+#' @section What must not change:
+#' A longer chain cannot raise a model's mass. Preserve failure states,
+#' original priors, aligned rows and the distinction between absent
+#' coefficients and an undefined auxiliary.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-maths.R`.
+#'
+#' @param plan Fitted designs, events and component priors.
+#' @param components Records in grid order.
+#' @param control Failure policy and storage settings.
+#' @return A survival analysis record.
+#' @noRd
 .bind_ensemble <- function(plan, components, control) {
   table <- .grid_table(plan$grid)
   table$status <- vapply(components,"[[","","status")
@@ -133,8 +228,101 @@
   BayesTools::bt_record("RoBSA", c(details,list(retained=retained,capabilities=character())))
 }
 
-# A character condition names a tested term, or one family prefixed by
-# 'family:'. The occurrence model column refers to rows in x$rows.
+# The occurrence model column refers to rows in x$rows.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Joint draws under one conditioning event
+#'
+#' Supplies posterior rows for summaries and plots.
+#'
+#' @section Model and estimand of the selected population:
+#' For AFT models with posterior mass \eqn{w_i} and \eqn{n_i} retained rows,
+#' let \eqn{A} select the whole ensemble, a family or a term inclusion event.
+#' A compulsory term present in every active model leaves all masses unchanged.
+#' The conditional mass of occurrence \eqn{j} from model \eqn{i} is
+#' \deqn{q_{ij}=\frac{1[i\in A]w_i}{n_i\sum_{k\in A}w_k}.}
+#'
+#' @section Derivation:
+#' 1. `.bind_ensemble()` provides the joint population. Pass it and `event`
+#'    to `BayesTools::bt_samples()` to restrict and renormalize the rows.
+#'    A zero-mass event precludes sampling and pooled prediction.
+#'    `.term_estimates()` skips such terms in conditional summaries.
+#' 2. With `n` and optional `seed`, sample whole occurrences with replacement
+#'    according to \eqn{q_{ij}}. Each selected occurrence then has mass \eqn{1/n}.
+#'
+#' @section What must not change:
+#' Keep each draw's parameters together and preserve the event identity.
+#' Index the fitted table through `x$rows` using the returned model index.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R`.
+#'
+#' @param x Fitted ensemble retaining samples.
+#' @param event Optional term or prefixed family label.
+#' @param n,seed Optional resampling size and seed.
+#' @return A weighted joint sample projection.
+#' @name survival_samples
+#' @noRd
+NULL
+
+#' Extract joint posterior draws and model-averaged estimates
+#'
+#' Use `survival_samples()` to select aligned rows of the weighted ensemble.
+#' Each row supplies the predictor coefficients and the auxiliary parameter
+#' from the same model and draw. Use `coef()` for model-averaged posterior
+#' means and `as.data.frame()` for full-precision tables.
+#'
+#' @param x A [RoBSA()] fit, or a [summary.RoBSA()] result for conversion.
+#'   Sample extraction requires `save = "all"`.
+#' @param event Optional formula term label to condition on its alternative,
+#'   or a family name prefixed with `"family:"`, e.g. `"family:weibull-aft"`.
+#'   Without an event use all active models. A declared event with no
+#'   active model raises `bt_empty_event`.
+#' @param n Optional positive integer. By default keep all selected draws
+#'   with their posterior weights. Supply `n` to resample that many joint
+#'   rows with replacement and return equal weights.
+#' @param seed Optional nonnegative integer for resampling. Requires `n`.
+#' @param object A [RoBSA()] fit.
+#' @param row.names Optional row names for the resulting data frame.
+#' @param optional,stringsAsFactors Accepted for compatibility. Columns
+#'   retain their table names and character labels regardless of these settings.
+#' @param ... Reserved. Additional arguments are rejected.
+#'
+#' @details
+#' An active model has positive effective prior probability and a successful
+#' fit. Each contributes its posterior probability, renormalized within
+#' the event and divided equally among its rows. A fully fixed model supplies
+#' one row. Use `exp(info$log_weight)` for the weights of the returned rows.
+#'
+#' The columns are the fitted design coefficients (`x$plan$design$ids`)
+#' and `aux`. A term absent from a model contributes zero. For a term
+#' under its null hypothesis, the rows contain posterior draws under the
+#' declared null prior. A point null contributes its fixed value. The exponential
+#' auxiliary is undefined (`NA`). The meaning of `aux` varies by family.
+#' Use \code{\link[BayesTools:bt_sample_masks]{BayesTools::bt_sample_masks()}} for the `defined` and `atom` matrices.
+#' A fixed value has `atom = TRUE` and an undefined value has `atom = NA`.
+#' Compact fits retain coefficient means and summary tables at the default
+#' probabilities.
+#'
+#' @returns `survival_samples()` returns a `bt_samples` object. Use
+#'   `as.matrix()` for values and `info <- BayesTools::bt_sample_info(draws)`
+#'   for `model`, `chain`, `iteration`, `source`, `occurrence` and `log_weight`.
+#'   For draws from fit `x`, `x$rows[info$model]` gives the original model
+#'   numbers. A source row can occur more than once after resampling.
+#'
+#'   `coef()` returns a named numeric vector of predictor means, including
+#'   factor level contributions, on the fitted log time scale. These are
+#'   the ensemble estimates from [summary.RoBSA()] with the default factor
+#'   transformation. The vector is empty for an intercept-only
+#'   model. Intercepts and auxiliaries are available by family through
+#'   `summary(object, parameters = TRUE)`.
+#'
+#'   `as.data.frame()` returns a model overview for a fit or stacks the
+#'   tables of a summary, with `component` and `parameter` first.
+#' @seealso [predict.RoBSA()], [summary.RoBSA()]
 survival_samples <- function(x, event=NULL, n=NULL, seed=NULL) {
   .require_fit(x,"samples")
   .check_evidence(x)
