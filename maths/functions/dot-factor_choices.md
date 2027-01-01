@@ -29,19 +29,22 @@ E[Cb]=0,\qquad \mathrm{Cov}(Cb)=C(\sigma^2 I)C^\top.
 2. Require agreement. For an unconstrained axis use a unique explicit
    alternative preference when available, then the alternative template.
 3. For each `basis` compare both hypotheses with the resolved `coding`.
-   An implicit untruncated centered normal can use the fitted product
-   basis. Pass its parameters and weight to `BayesTools::prior()`.
+   The default standard normal takes the form of the fitted coding,
+   multivariate for centered contrasts. A centered untruncated normal
+   template also applies to a product of centered and other contrasts.
    The covariance above follows by pulling the fixed matrix outside
-   the expectation of the outer product.
+   the expectation of the outer product. Refuse other mismatches.
+   `BayesTools::bt_regression()` refuses a law that does not fit the
+   contrasts of its term.
 
 ## What must not change
 
 Keep one basis per axis. The same coefficient SD can imply different
-level variances after a change of basis.
+level variances after a change of basis. Never convert a stated prior.
 
 ## Decisions
 
-None recorded
+`2027-01-01-contrasts-decide-the-prior-family`
 
 ## Checks
 

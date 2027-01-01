@@ -189,14 +189,18 @@ Explicit declarations for a factor must agree across hypotheses and
 terms. A point at zero imposes no restriction. Conflicts raise
 \code{RoBSA_contrast_error}.
 
-The alternative factor template supplies the default coding. A centered,
-untruncated normal template applies its SD and prior weight to the fitted
-coordinates even when their coding differs from the template. For example,
-an orthonormal main effect for \code{g} and a treatment-coded main effect for
-\code{h} give products of these bases for \code{g:h}. Coding can change the covariance
-of level effects. To specify a prior directly on a product of different
-bases, use a scalar law without a contrast. Incompatible templates raise
-a contrast error.
+The alternative factor template \code{prior_factor_alt} supplies the default coding.
+The coding decides which priors a term accepts. Mean-difference and
+orthonormal coding need \code{\link[=prior_factor]{prior_factor()}} with an \code{"mnormal"}, \code{"mt"} or
+\code{"mcauchy"} distribution, treatment and independent coding a univariate
+prior. The default standard normal has the form that fits the coding. Other
+priors, and templates with another contrast, raise an error.
+
+An orthonormal main effect for \code{g} and a treatment-coded main effect for
+\code{h} give products of these bases for \code{g:h}. Such a term needs a normal prior
+with mean zero and without a contrast, and a normal template with mean zero
+applies its SD and prior weight to it. Coding can change the covariance
+of level effects.
 }
 
 \section{Conditions}{

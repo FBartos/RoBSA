@@ -45,10 +45,10 @@ This wrapper uses \code{\link[BayesTools:prior_factor]{BayesTools::prior_factor(
 The default factor priors supplied by \code{\link[=RoBSA]{RoBSA()}} use treatment coding.
 }
 \details{
-For the two centered codings use an untruncated normal centered at
-zero, a zero point or a centered multivariate Student or Cauchy prior.
-The latter two require centered coding, share a scale across the term
-and cannot be truncated. \code{"mnormal"} uses the normal coefficient law.
+The contrast decides which priors a factor can have. The two centered
+codings need \code{"mnormal"}, \code{"mt"} or \code{"mcauchy"} with location zero and
+without truncation, or a point at zero. Treatment and independent coding
+need a univariate prior. Other priors are refused.
 
 For a main effect with \code{k} levels these centered priors make the level
 deviations exchangeable and constrain them to sum to zero. With

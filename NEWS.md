@@ -8,6 +8,7 @@
 - `summary()` and `predict()` tables use `Mean`, `SD`, `Median` and `CI_` columns, and `as.data.frame()` stacks the summary tables
 - tables print Bayes factors with digits that suit their size, and those below one as `1/x`
 - report fit and evidence failures separately from excluded and constant models
+- priors of factors with orthonormal or meandif contrasts need an `mnormal`, `mt` or `mcauchy` distribution, and others a univariate one
 - `coef()` and conditional tables show the effect of each factor level, in the declared coding, instead of the contrast coordinates
 
 ### fixes

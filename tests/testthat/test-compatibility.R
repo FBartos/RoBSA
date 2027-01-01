@@ -273,8 +273,7 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
   expect_identical(m3_min$Intercept, c("Spike(0)", "Spike(1)", "Spike(-2)"))
   expect_identical(m3_min[["prior:x"]], c("Spike(0.4)", "Spike(-0.6)", "None"))
 
-  # Replacement isotropic Normal factor templates in update() inherit existing factor coding
-  # without becoming explicit contrast declarations, while incompatible non-Normal templates still fail.
+  # Replacement factor templates in update() need the contrasts of the fitted factor.
   dg <- d
   dg$g <- factor(rep(c("A", "B"), length.out = nrow(dg)))
   g_fit <- RoBSA(
@@ -283,18 +282,16 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
     chains = 1L, sample = 80L, burnin = 60L, adapt = 200L,
     autofit = FALSE, seed = 12L, convergence_checks = NULL
   )
-  templ <- prior_factor("normal", list(0, 0.35))
+  templ <- prior_factor("normal", list(0, 0.35), contrast = "treatment")
   g_add <- update(g_fit, distribution = "exp-aft", prior_factor_alt = templ)
   expect_identical(g_add$plan$design$contrast[["g"]], "treatment")
   expect_identical(g_add$plan$component_priors[[2L]]$g$parameters$sd, 0.35)
   g_add_null <- update(g_fit, distribution = "exp-aft", test_predictors = TRUE,
-                       prior_factor_null = prior_factor("normal", list(0, 0.2)))
+                       prior_factor_null = prior_factor("normal", list(0, 0.2), contrast = "treatment"))
   expect_identical(g_add_null$plan$design$contrast[["g"]], "treatment")
-  expect_error(
-    update(g_fit, distribution = "exp-aft",
-           prior_factor_alt = prior_factor("cauchy", list(0, 0.5), contrast = "independent")),
-    class = "RoBSA_contrast_error"
-  )
+  for (other in list(prior_factor("cauchy", list(0, 0.5), contrast = "independent"), prior_factor("mnormal", list(0, 0.35)))) {
+    expect_error(update(g_fit, distribution = "exp-aft", prior_factor_alt = other), class = "RoBSA_contrast_error")
+  }
 
   # coef.RoBSA() preserves genuine 'mu_' prefixes in factor names (full and compact storage)
   # while stripping the internal 'mu_' prefix from scalar numeric covariates.
