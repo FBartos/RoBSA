@@ -144,10 +144,10 @@ is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
 #'   redundant design column.
 #'
 #' @details
-#' For the two centered codings use an untruncated normal centered at
-#' zero, a zero point or a centered multivariate Student or Cauchy prior.
-#' The latter two require centered coding, share a scale across the term
-#' and cannot be truncated. `"mnormal"` uses the normal coefficient law.
+#' The contrast decides which priors a factor can have. The two centered
+#' codings need `"mnormal"`, `"mt"` or `"mcauchy"` with location zero and
+#' without truncation, or a point at zero. Treatment and independent coding
+#' need a univariate prior. Flat and regularized priors fit every coding.
 #'
 #' For a main effect with `k` levels these centered priors make the level
 #' deviations exchangeable and constrain them to sum to zero. With
@@ -525,17 +525,22 @@ NULL
 #' 2. Require agreement. For an unconstrained axis use a unique explicit
 #'    alternative preference when available, then the alternative template.
 #' 3. For each `basis` compare both hypotheses with the resolved `coding`.
-#'    An implicit untruncated centered normal can use the fitted product
-#'    basis. Pass its parameters and weight to `BayesTools::prior()`.
+#'    The default standard normal takes the form of the fitted coding,
+#'    multivariate for centered contrasts. A centered untruncated normal
+#'    template also applies to a product of centered and other contrasts.
+#'    A template with the contrast of one factor applies to a product of
+#'    two factors with centered, or two without centered contrasts.
 #'    The covariance above follows by pulling the fixed matrix outside
-#'    the expectation of the outer product.
+#'    the expectation of the outer product. Refuse other mismatches.
+#'    `BayesTools::bt_regression()` refuses a law that does not fit the
+#'    contrasts of its term.
 #'
 #' @section What must not change:
 #' Keep one basis per axis. The same coefficient SD can imply different
-#' level variances after a change of basis.
+#' level variances after a change of basis. Never convert a stated prior.
 #'
 #' @section Decisions:
-#' None recorded
+#' `2027-01-01-contrasts-decide-the-prior-family`
 #'
 #' @section Checks:
 #' `tests/testthat/test-axis-ownership.R` and `tests/testthat/test-compatibility.R`.
@@ -543,7 +548,7 @@ NULL
 #' @param initial Preliminary fitted design.
 #' @param choices Candidate laws by term and hypothesis.
 #' @param priors Explicit declarations.
-#' @param defaults Factor templates.
+#' @param defaults Factor templates. `standard` marks the default alternative.
 #' @param inherited Existing factor coding.
 #' @return Resolved coding and laws.
 #' @noRd
@@ -590,9 +595,9 @@ NULL
     }
   }
 
-  # An implicit isotropic Gaussian template applies to the already
-  # declared coefficient axes, including products of different bases.
-  # Do not silently reinterpret a supplied term law or a bounded prior.
+  # The default prior takes the form of the fitted coding, which is the same
+  # isotropic normal law. A centered normal template also applies to products of
+  # centered and other contrasts. Refuse every other mismatch.
   for (term in names(choices)) {
     if (!length(axes[[term]])) next
     basis <- coding[axes[[term]]]
@@ -604,14 +609,21 @@ NULL
         choices[[term]][[side]] <- law
       }
       contrast <- .contrast_law(law)
-      if (is.null(contrast) || all(contrast==basis)) next
+      centered <- basis %in% c("meandif","orthonormal")
+      mixed <- any(centered) && !all(centered)
+      # The contrast of a prior is that of at least one of the factors.
+      if (is.null(contrast) || all(contrast==basis) || !mixed && contrast %in% basis) next
       supplied <- priors[[term]]
       explicit <- !is_template && !is.null(supplied) && (side=="alt" || !inherits(supplied,"bt_law"))
-      if (!explicit && law$distribution=="normal" && law$parameters$mean==0 &&
-          law$lower == -Inf && law$upper == Inf) {
+      normal <- law$distribution=="normal" && law$parameters$mean==0 && law$lower == -Inf && law$upper == Inf
+      if (!explicit && mixed && normal) {
         choices[[term]][[side]] <- prior("normal",law$parameters,prior_weights=law$weight)
+      } else if (!explicit && side=="alt" && isTRUE(defaults$standard)) {
+        choices[[term]][[side]] <- prior_factor(if (all(centered)) "mnormal" else "normal",law$parameters,contrast=basis[[1L]])
       } else {
-        .fail(sprintf("The %s prior on '%s' conflicts with its factor coding.",side,term),
+        .fail(sprintf("The %s prior of '%s' has the contrast '%s', and the factor coding of this term is %s. State a prior of this term in 'priors', %s.",
+                      side,term,contrast,paste0("'",unique(basis),"'",collapse=" and "),
+                      if (mixed) "as prior(\"normal\", list(0, 1))" else "with prior_factor() and the contrast of its coding"),
               "RoBSA_contrast_error")
       }
     }

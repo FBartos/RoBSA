@@ -23,7 +23,7 @@ test_that("a nonreference interaction axis cannot silently use treatment coding"
 test_that("interaction-only contrasts and point nulls use a consistent declared product", {
   d <- .axis_data()
   for (basis in c("orthonormal","meandif","independent")) {
-    law <- prior_factor("normal",list(0,.35),contrast=basis)
+    law <- prior_factor(if (basis=="independent") "normal" else "mnormal",list(0,.35),contrast=basis)
     models <- check_setup(Surv(time,status)~g:h,d,distributions="exp-aft",
                           priors=list("g:h"=law),models=TRUE)
     design <- models[[1L]]$design
@@ -48,7 +48,7 @@ test_that("interaction-only contrasts and point nulls use a consistent declared 
 
 test_that("unowned axes use explicit coding independent of input order", {
   d <- .axis_data()
-  centered <- prior_factor("normal",list(0,.5),contrast="orthonormal")
+  centered <- prior_factor("mnormal",list(0,.5),contrast="orthonormal")
   treatment <- prior_factor("normal",list(0,.5),contrast="treatment")
   plan <- function(priors) RoBSA(Surv(time,status)~x:g+g:z,d,priors=priors,
     distributions="exp-aft",only_priors=TRUE,rescale_data=TRUE)
@@ -129,7 +129,7 @@ test_that("reactivated components retain or retry failed chains as requested", {
 
 test_that("a Normal template supplies scales and weights on the fitted mixed basis", {
   d <- .axis_data()
-  g <- prior_factor("normal",list(0,.35),contrast="orthonormal")
+  g <- prior_factor("mnormal",list(0,.35),contrast="orthonormal")
   h <- prior_factor("normal",list(0,.35),contrast="treatment")
   alt <- prior_factor("normal",list(0,.75),contrast="independent",prior_weights=4)
   null <- prior_factor("normal",list(0,.08),contrast="treatment",prior_weights=3)
@@ -149,4 +149,59 @@ test_that("a Normal template supplies scales and weights on the fitted mixed bas
   invalid <- list(intercept=list("weibull-aft"="malformed"))
   expect_error(check_setup(Surv(time,status)~1,d,distributions="exp-aft",priors=invalid),
                class="RoBSA_input_error")
+})
+
+test_that("the contrasts of a factor decide between univariate and multivariate priors", {
+  d <- .axis_data()
+  plan <- function(priors,formula=Surv(time,status)~g*x,...) {
+    RoBSA(formula,d,priors=priors,distributions="exp-aft",only_priors=TRUE,rescale_data=TRUE,...)
+  }
+  for (basis in c("meandif","orthonormal")) {
+    g <- prior_factor("mnormal",list(0,.5),contrast=basis)
+    expect_error(prior_factor("normal",list(0,.5),contrast=basis),"multivariate",class="BayesTools_invalid_law")
+    expect_error(plan(list(g=g,"g:x"=prior("normal",list(0,1)))),"multivariate prior",class="BayesTools_contrast_prior")
+    # the default prior has the form of the coding, and a stated one is never converted
+    fitted <- plan(list(g=g))
+    expect_identical(fitted$choices[["g:x"]]$alt,prior_factor("mnormal",list(0,1),contrast=basis))
+    for (sd in c(.5,1)) {
+      template <- prior_factor("normal",list(0,sd),contrast="treatment")
+      expect_error(plan(list(g=g),prior_factor_alt=template),"factor coding of this term",class="RoBSA_contrast_error")
+      expect_error(plan(list(g=g),prior_factor_null=template),"factor coding of this term",class="RoBSA_contrast_error")
+      expect_error(check_setup(Surv(time,status)~g*x,d,priors=list(g=g),distributions="exp-aft",rescale_data=TRUE,prior_factor_alt=template),class="RoBSA_contrast_error")
+    }
+    expect_s3_class(check_setup(Surv(time,status)~g*x,d,priors=list(g=g),distributions="exp-aft",rescale_data=TRUE,silent=TRUE),"data.frame")
+    expect_identical(plan(NULL,prior_factor_alt=g)$choices[["g:x"]]$alt,g)
+  }
+  expect_error(prior_factor("mnormal",list(0,.5),contrast="treatment"),class="BayesTools_invalid_law")
+})
+
+test_that("a template fits a product if its contrast is that of one factor", {
+  d <- .axis_data()
+  for (coding in list(c("independent","treatment"),c("orthonormal","meandif"))) {
+    law <- function(basis,sd,weight=1) prior_factor(if (basis %in% c("independent","treatment")) "normal" else "mnormal",list(0,sd),contrast=basis,prior_weights=weight)
+    mains <- list(g=law(coding[[1]],.4),h=law(coding[[2]],.4))
+    alt <- law(coding[[2]],.75,4)
+    null <- law(coding[[1]],.09,3)
+    plan <- RoBSA(Surv(time,status)~g*h,d,priors=mains,prior_factor_alt=alt,prior_factor_null=null,
+                  distributions="exp-aft",test_predictors="g:h",only_priors=TRUE,rescale_data=TRUE)
+    expect_identical(plan$design$contrast,c(g=coding[[1]],h=coding[[2]]))
+    expect_identical(plan$choices[["g:h"]]$alt,alt)
+    expect_identical(plan$choices[["g:h"]]$null,null)
+  }
+})
+
+test_that("update() keeps the default prior of products of two codings", {
+  d <- .axis_data()
+  for (coding in list(c("treatment","independent"),c("orthonormal","meandif"),c("treatment","orthonormal"))) {
+    laws <- lapply(coding,function(basis) prior_factor(if (basis %in% c("treatment","independent")) "normal" else "mnormal",list(0,.4),contrast=basis))
+    fit <- RoBSA(Surv(time,status)~g*h,d,priors=list(g=laws[[1]],h=laws[[2]]),distributions="exp-aft",test_predictors=FALSE,
+                 chains=1L,sample=60L,burnin=50L,adapt=100L,autofit=FALSE,seed=3L,convergence_checks=NULL)
+    more <- update(fit,distribution="weibull-aft")
+    expect_identical(more$plan$design$contrast,c(g=coding[[1]],h=coding[[2]]))
+    expect_equal(more$plan$component_priors[[2L]][["g:h"]],fit$plan$component_priors[[1L]][["g:h"]])
+    # a stated template is not converted, also if it equals the default
+    if (!"treatment" %in% coding) {
+      expect_error(update(fit,distribution="weibull-aft",prior_factor_alt=get_default_prior_factor_alt()),class="RoBSA_contrast_error")
+    }
+  }
 })

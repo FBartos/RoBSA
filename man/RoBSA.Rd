@@ -189,14 +189,22 @@ Explicit declarations for a factor must agree across hypotheses and
 terms. A point at zero imposes no restriction. Conflicts raise
 \code{RoBSA_contrast_error}.
 
-The alternative factor template supplies the default coding. A centered,
-untruncated normal template applies its SD and prior weight to the fitted
-coordinates even when their coding differs from the template. For example,
-an orthonormal main effect for \code{g} and a treatment-coded main effect for
-\code{h} give products of these bases for \code{g:h}. Coding can change the covariance
-of level effects. To specify a prior directly on a product of different
-bases, use a scalar law without a contrast. Incompatible templates raise
-a contrast error.
+The alternative factor template \code{prior_factor_alt} supplies the default coding.
+The coding decides which priors a term accepts. Mean-difference and
+orthonormal coding need \code{\link[=prior_factor]{prior_factor()}} with an \code{"mnormal"}, \code{"mt"} or
+\code{"mcauchy"} distribution, treatment and independent coding a univariate
+prior. A point at zero, a flat prior and \code{\link[BayesTools:prior_regularized]{BayesTools::prior_regularized()}} fit every
+coding. Other priors, and stated templates with another contrast, raise an
+error. For a product of two factors, a template with the contrast of one of them
+fits if both or neither have mean-difference or orthonormal coding. Without a stated template the default standard normal has the form
+that fits the coding.
+
+An orthonormal main effect for \code{g} and a treatment-coded main effect for
+\code{h} give products of these bases for \code{g:h}. Such a term also accepts a normal
+prior with mean zero and without truncation, or any prior that is symmetric
+about zero if \code{g} has two levels. State it with \code{\link[=prior]{prior()}}, without a contrast.
+A normal template with mean zero applies its SD and prior weight to the term.
+Coding can change the covariance of level effects.
 }
 
 \section{Conditions}{
