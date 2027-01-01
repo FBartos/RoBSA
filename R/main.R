@@ -244,7 +244,8 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' `"mcauchy"` distribution, treatment and independent coding a univariate
 #' prior. A point at zero, a flat prior and [BayesTools::prior_regularized()] fit every
 #' coding. Other priors, and stated templates with another contrast, raise an
-#' error. Without a stated template the default standard normal has the form
+#' error. For a product of two factors, a template with the contrast of one of them
+#' fits if both or neither have mean-difference or orthonormal coding. Without a stated template the default standard normal has the form
 #' that fits the coding.
 #'
 #' An orthonormal main effect for `g` and a treatment-coded main effect for

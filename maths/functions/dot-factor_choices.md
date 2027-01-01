@@ -32,6 +32,8 @@ E[Cb]=0,\qquad \mathrm{Cov}(Cb)=C(\sigma^2 I)C^\top.
    The default standard normal takes the form of the fitted coding,
    multivariate for centered contrasts. A centered untruncated normal
    template also applies to a product of centered and other contrasts.
+   A template with the contrast of one factor applies to a product of
+   two factors with centered, or two without centered contrasts.
    The covariance above follows by pulling the fixed matrix outside
    the expectation of the outer product. Refuse other mismatches.
    `BayesTools::bt_regression()` refuses a law that does not fit the
