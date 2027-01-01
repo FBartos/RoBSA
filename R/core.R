@@ -147,7 +147,7 @@ is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
 #' The contrast decides which priors a factor can have. The two centered
 #' codings need `"mnormal"`, `"mt"` or `"mcauchy"` with location zero and
 #' without truncation, or a point at zero. Treatment and independent coding
-#' need a univariate prior. Other priors are refused.
+#' need a univariate prior. Flat and regularized priors fit every coding.
 #'
 #' For a main effect with `k` levels these centered priors make the level
 #' deviations exchangeable and constrain them to sum to zero. With
@@ -546,7 +546,7 @@ NULL
 #' @param initial Preliminary fitted design.
 #' @param choices Candidate laws by term and hypothesis.
 #' @param priors Explicit declarations.
-#' @param defaults Factor templates.
+#' @param defaults Factor templates. `standard` marks the default alternative.
 #' @param inherited Existing factor coding.
 #' @return Resolved coding and laws.
 #' @noRd
@@ -607,20 +607,21 @@ NULL
         choices[[term]][[side]] <- law
       }
       contrast <- .contrast_law(law)
-      if (is.null(contrast) || all(contrast==basis)) next
-      supplied <- priors[[term]]
-      explicit <- !is_template && !is.null(supplied) && (side=="alt" || !inherits(supplied,"bt_law"))
       centered <- basis %in% c("meandif","orthonormal")
       mixed <- any(centered) && !all(centered)
+      # The contrast of a prior is that of at least one of the factors.
+      if (is.null(contrast) || all(contrast==basis) || !mixed && contrast %in% basis) next
+      supplied <- priors[[term]]
+      explicit <- !is_template && !is.null(supplied) && (side=="alt" || !inherits(supplied,"bt_law"))
       normal <- law$distribution=="normal" && law$parameters$mean==0 && law$lower == -Inf && law$upper == Inf
       if (!explicit && mixed && normal) {
         choices[[term]][[side]] <- prior("normal",law$parameters,prior_weights=law$weight)
-      } else if (!explicit && identical(law,get_default_prior_factor_alt())) {
+      } else if (!explicit && side=="alt" && isTRUE(defaults$standard)) {
         choices[[term]][[side]] <- prior_factor(if (all(centered)) "mnormal" else "normal",law$parameters,contrast=basis[[1L]])
       } else {
-        .fail(sprintf(paste("The %s prior of '%s' has the contrast '%s', and the factor coding of this term is %s.",
-                            "State a prior of this term in 'priors', with prior_factor() and the contrast of its coding."),
-                      side,term,contrast,paste0("'",unique(basis),"'",collapse=" and ")),
+        .fail(sprintf("The %s prior of '%s' has the contrast '%s', and the factor coding of this term is %s. State a prior of this term in 'priors', %s.",
+                      side,term,contrast,paste0("'",unique(basis),"'",collapse=" and "),
+                      if (mixed) "as prior(\"normal\", list(0, 1))" else "with prior_factor() and the contrast of its coding"),
               "RoBSA_contrast_error")
       }
     }

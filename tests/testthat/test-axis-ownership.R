@@ -163,9 +163,26 @@ test_that("the contrasts of a factor decide between univariate and multivariate 
     # the default prior has the form of the coding, and a stated one is never converted
     fitted <- plan(list(g=g))
     expect_identical(fitted$choices[["g:x"]]$alt,prior_factor("mnormal",list(0,1),contrast=basis))
-    template <- prior_factor("normal",list(0,.5),contrast="treatment")
-    expect_error(plan(list(g=g),prior_factor_alt=template),"factor coding of this term",class="RoBSA_contrast_error")
+    for (sd in c(.5,1)) {
+      template <- prior_factor("normal",list(0,sd),contrast="treatment")
+      expect_error(plan(list(g=g),prior_factor_alt=template),"factor coding of this term",class="RoBSA_contrast_error")
+      expect_error(plan(list(g=g),prior_factor_null=template),"factor coding of this term",class="RoBSA_contrast_error")
+      expect_error(check_setup(Surv(time,status)~g*x,d,priors=list(g=g),distributions="exp-aft",prior_factor_alt=template),class="RoBSA_contrast_error")
+    }
+    expect_s3_class(check_setup(Surv(time,status)~g*x,d,priors=list(g=g),distributions="exp-aft",silent=TRUE),"data.frame")
     expect_identical(plan(NULL,prior_factor_alt=g)$choices[["g:x"]]$alt,g)
   }
   expect_error(prior_factor("mnormal",list(0,.5),contrast="treatment"),class="BayesTools_invalid_law")
+})
+
+test_that("update() keeps the default prior of products of two codings", {
+  d <- .axis_data()
+  for (coding in list(c("treatment","independent"),c("orthonormal","meandif"),c("treatment","orthonormal"))) {
+    laws <- lapply(coding,function(basis) prior_factor(if (basis %in% c("treatment","independent")) "normal" else "mnormal",list(0,.4),contrast=basis))
+    fit <- RoBSA(Surv(time,status)~g*h,d,priors=list(g=laws[[1]],h=laws[[2]]),distributions="exp-aft",test_predictors=FALSE,
+                 chains=1L,sample=60L,burnin=50L,adapt=100L,autofit=FALSE,seed=3L,convergence_checks=NULL)
+    more <- update(fit,distribution="weibull-aft")
+    expect_identical(more$plan$design$contrast,c(g=coding[[1]],h=coding[[2]]))
+    expect_equal(more$plan$component_priors[[2L]][["g:h"]],fit$plan$component_priors[[1L]][["g:h"]])
+  }
 })

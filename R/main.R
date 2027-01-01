@@ -96,15 +96,17 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
   .flag(models,"models")
   .flag(silent,"silent")
   .collect_dots(...)
-  plan <- RoBSA(formula=formula, data=data, priors=priors, test_predictors=test_predictors,
+  setup <- function(...) RoBSA(formula=formula, data=data, priors=priors, test_predictors=test_predictors,
                 distributions=distributions, distributions_weights=distributions_weights,
                 prior_beta_null=prior_beta_null, prior_beta_alt=prior_beta_alt,
-                prior_factor_null=prior_factor_null, prior_factor_alt=prior_factor_alt,
+                prior_factor_null=prior_factor_null,
                 prior_intercept=prior_intercept, prior_aux=prior_aux,
                 chains=chains, sample=sample, burnin=burnin, adapt=adapt, thin=thin,
                 parallel=parallel, autofit=autofit, autofit_control=autofit_control,
                 convergence_checks=convergence_checks, save=save, seed=seed,
-                silent=silent, rescale_data=rescale_data, only_priors=TRUE)
+                silent=silent, rescale_data=rescale_data, only_priors=TRUE, ...)
+  # The default takes the contrast of each factor, a stated template does not.
+  plan <- if (missing(prior_factor_alt)) setup() else setup(prior_factor_alt=prior_factor_alt)
   if (!silent) {
     overview <- .setup_tables(plan)
     cat("Robust Bayesian survival analysis (set-up)\n")
@@ -240,14 +242,17 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' The coding decides which priors a term accepts. Mean-difference and
 #' orthonormal coding need [prior_factor()] with an `"mnormal"`, `"mt"` or
 #' `"mcauchy"` distribution, treatment and independent coding a univariate
-#' prior. The default standard normal has the form that fits the coding. Other
-#' priors, and templates with another contrast, raise an error.
+#' prior. A point at zero, a flat prior and [BayesTools::prior_regularized()] fit every
+#' coding. Other priors, and stated templates with another contrast, raise an
+#' error. Without a stated template the default standard normal has the form
+#' that fits the coding.
 #'
 #' An orthonormal main effect for `g` and a treatment-coded main effect for
-#' `h` give products of these bases for `g:h`. Such a term needs a normal prior
-#' with mean zero and without a contrast, and a normal template with mean zero
-#' applies its SD and prior weight to it. Coding can change the covariance
-#' of level effects.
+#' `h` give products of these bases for `g:h`. Such a term also accepts a normal
+#' prior with mean zero and without truncation, or any prior that is symmetric
+#' about zero if `g` has two levels. State it with [prior()], without a contrast.
+#' A normal template with mean zero applies its SD and prior weight to the term.
+#' Coding can change the covariance of level effects.
 #'
 #' @returns A locked `RoBSA` environment. Its `table` has one row per model.
 #'   The columns from [check_setup()] identify the model, family, specified
@@ -322,7 +327,7 @@ RoBSA <- function(formula, data, priors=NULL, test_predictors=NULL,
                   save="all", seed=NULL, silent=TRUE, rescale_data=FALSE, ..., only_priors=FALSE) {
   dots <- .collect_dots(...)
   defaults <- list(beta=list(null=prior_beta_null,alt=prior_beta_alt),
-                   factor=list(null=prior_factor_null,alt=prior_factor_alt),
+                   factor=list(null=prior_factor_null,alt=prior_factor_alt,standard=missing(prior_factor_alt)),
                    intercept=prior_intercept, aux=prior_aux)
   control <- .control(chains,sample,burnin,adapt,thin,parallel,autofit,autofit_control,
                       convergence_checks,save,seed,silent)
@@ -445,7 +450,7 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
     if (has_beta_null) add_defaults$beta$null <- prior_beta_null
     if (has_beta_alt) add_defaults$beta$alt <- prior_beta_alt
     if (has_factor_null) add_defaults$factor$null <- prior_factor_null
-    if (has_factor_alt) add_defaults$factor$alt <- prior_factor_alt
+    if (has_factor_alt) add_defaults$factor[c("alt","standard")] <- list(prior_factor_alt,FALSE)
     if (has_intercept) {
       if (!is.list(prior_intercept) || inherits(prior_intercept, "bt_law")) {
         .fail("Name the priors by family.")
@@ -479,6 +484,8 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
         ov_null <- if (is_fac) has_factor_null else has_beta_null
         is_tested <- term %in% tested
         keep_null <- is_tested && !ov_null && !is.null(choice$null)
+        # The coding of the factors is inherited, so these priors do not declare it.
+        if (is_fac) choice <- lapply(choice,function(law) structure(law,RoBSA_template=TRUE))
         if (ov_alt && !keep_null) next
         if (!ov_alt && !keep_null) {
           priors[[term]] <- choice$alt

@@ -193,14 +193,17 @@ The alternative factor template \code{prior_factor_alt} supplies the default cod
 The coding decides which priors a term accepts. Mean-difference and
 orthonormal coding need \code{\link[=prior_factor]{prior_factor()}} with an \code{"mnormal"}, \code{"mt"} or
 \code{"mcauchy"} distribution, treatment and independent coding a univariate
-prior. The default standard normal has the form that fits the coding. Other
-priors, and templates with another contrast, raise an error.
+prior. A point at zero, a flat prior and \code{\link[BayesTools:prior_regularized]{BayesTools::prior_regularized()}} fit every
+coding. Other priors, and stated templates with another contrast, raise an
+error. Without a stated template the default standard normal has the form
+that fits the coding.
 
 An orthonormal main effect for \code{g} and a treatment-coded main effect for
-\code{h} give products of these bases for \code{g:h}. Such a term needs a normal prior
-with mean zero and without a contrast, and a normal template with mean zero
-applies its SD and prior weight to it. Coding can change the covariance
-of level effects.
+\code{h} give products of these bases for \code{g:h}. Such a term also accepts a normal
+prior with mean zero and without truncation, or any prior that is symmetric
+about zero if \code{g} has two levels. State it with \code{\link[=prior]{prior()}}, without a contrast.
+A normal template with mean zero applies its SD and prior weight to the term.
+Coding can change the covariance of level effects.
 }
 
 \section{Conditions}{
