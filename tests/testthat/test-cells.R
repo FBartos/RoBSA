@@ -6,7 +6,6 @@ test_that("cell likelihoods replay each original row with changing shape and pre
     hi=c(.4,NA,.4,.6,.3,1,.8,NA,NA,.7,1,.2,.9,NA),
     g=factor(c(1,2,1,1,1,2,2,3,2,1,2,1,2,3)))
   plan <- RoBSA(Surv(lo,hi,type="interval2")~g, d, only_priors=TRUE)
-  y <- plan$outcomes
   for (i in seq_along(plan$models)) {
     m <- plan$models[[i]]
     family <- plan$grid$family[i]
@@ -23,36 +22,52 @@ test_that("cell likelihoods replay each original row with changing shape and pre
     values <- if (family=="exp-aft") b else cbind(b, aux=shape)
     reference <- vapply(1:3, function(j) {
       eta <- drop(plan$design$matrix %*% b[j,])
-      sum(.score(y$time, eta, shape[j], family, y$status, y$end))
+      # Use the original interval2 endpoints and densities in time units.
+      scale <- exp(eta)
+      a <- shape[j]
+      cdf <- function(t) switch(family,
+        "exp-aft"=pexp(t,1/scale),
+        "weibull-aft"=pweibull(t,a,scale),
+        "lnorm-aft"=plnorm(t,eta,a),
+        "llogis-aft"=1/(1+(scale/t)^a),
+        "gamma-aft"=pgamma(t,a,scale=scale))
+      t <- d$lo
+      event <- switch(family,
+        "exp-aft"=dexp(t,1/scale),
+        "weibull-aft"=dweibull(t,a,scale),
+        "lnorm-aft"=dlnorm(t,eta,a),
+        "llogis-aft"=a/scale*(t/scale)^(a-1)/(1+(t/scale)^a)^2,
+        "gamma-aft"=dgamma(t,a,scale=scale))
+      prob <- cdf(ifelse(is.na(d$hi),Inf,d$hi)) - cdf(ifelse(is.na(t),0,t))
+      exact <- !is.na(t) & !is.na(d$hi) & t==d$hi
+      sum(log(event[exact])) + sum(log(prob[!exact]))
     }, 0)
     expect_equal(score(values), reference, tolerance=1e-12)
   }
 })
 
-test_that("a saved cell with a separate replay graph updates to schema 3", {
-  d <- data.frame(time=exp(rep(c(.1,.14,.18,.22),3)), status=1L)
-  f <- RoBSA(Surv(time,status)~1, d, distributions=c("exp-aft","lnorm-aft"),
-             distributions_weights=c(1,0),
-             prior_intercept=list("exp-aft"=prior("point",list(.16)),
-                                  "lnorm-aft"=prior("normal",list(0,.15))),
-             prior_aux=list("lnorm-aft"=prior("invgamma",list(5,.6))),
-             chains=2L, sample=300L, burnin=150L, adapt=500L, seed=78143L,
-             autofit=FALSE, convergence_checks=NULL)
-  expect_identical(f$schema,3L)
-  fields <- as.list.environment(f$plan$models[[2L]],all.names=TRUE)
-  expect_equal(fields$data$status,5L)
-  expect_equal(fields$replay$data$status,5L)
-  fields$data$status <- fields$replay$data$status <- 4L
-  saved <- as.list.environment(f,all.names=TRUE)
-  saved$schema <- 2L
-  saved$plan$models[[2L]] <- BayesTools::bt_record("bt_model",fields)
-  old <- BayesTools::bt_record("RoBSA",saved)
-  expect_identical(update(old)$schema,3L)
-  active <- update(old,model_weights=c(1,1))
-  expect_identical(old$schema,2L)
-  expect_identical(active$schema,3L)
-  expect_equal(active$table$status[2L],"sampled")
-  expect_identical(active$table$logml,update(f,model_weights=c(1,1))$table$logml)
+test_that("Gamma cells use transformed columns, fixed slopes and fitted contrasts", {
+  d <- expand.grid(x=c(-2,-1,1,2), g=factor(1:3))
+  d$time <- seq(.3,1.4,length.out=nrow(d))
+  d$status <- rep(c(0,1,1,1),3)
+  laws <- list("I(x^2)"=prior("point",list(.25)),
+               g=prior_factor("mnormal",list(0,.5),contrast="orthonormal"))
+  plan <- RoBSA(Surv(time,status)~I(x^2)*g, d, distributions="gamma-aft",
+                priors=laws, rescale_data=TRUE, test_predictors=FALSE, only_priors=TRUE)
+  model <- plan$models[[1L]]
+  expect_equal(model$data$K,6L)
+  expect_identical(plan$design$contrast[["g"]],"orthonormal")
+  block <- .gamma_block(model,d$time,1L)
+  fit <- BayesTools::bt_fit(block$model, inits=block$inits, chains=1L, sample=40L,
+                            burnin=30L, adapt=500L, seed=349111L)
+  b <- setNames(seq_along(plan$design$ids)/10,plan$design$ids)
+  b[plan$design$terms=="I(x^2)"] <- .25
+  scale <- exp(drop(plan$design$matrix %*% b))
+  ll <- ifelse(d$status==1L, dgamma(d$time,2,scale=scale,log=TRUE),
+               pgamma(d$time,2,scale=scale,lower.tail=FALSE,log.p=TRUE))
+  expect_equal(BayesTools::bt_jags_target(fit)(c(b,aux=2)),sum(ll),tolerance=1e-12)
+  expect_error(RoBSA(Surv(time,status)~offset(x),d,only_priors=TRUE),
+               class="BayesTools_design_error")
 })
 
 test_that("cell keys preserve distinct doubles and nonzero point nulls", {
@@ -81,25 +96,11 @@ test_that("concentrated cells retain the original event likelihood", {
                     prior_intercept=setNames(list(prior("normal",list(origin,10*width))),family),
                     prior_aux=setNames(list(prior("point",list(aux))),family))
       m <- plan$models[[1L]]
-      expect_equal(m$data$status, if (spread > 0) 5L else 4L)
-      sample_cell <- function(model) {
-        BayesTools::bt_fit(model, chains=1L, sample=40L, burnin=30L, adapt=500L, seed=349109L)
-      }
-      fit <- sample_cell(m)
+      fit <- BayesTools::bt_fit(m, chains=1L, sample=40L, burnin=30L, adapt=500L, seed=349109L)
       score <- BayesTools::bt_jags_target(fit)
       reference <- vapply(eta, function(mu) sum(.score(d$time,mu,aux,family,1L)), 0)
       values <- cbind(mu_intercept=eta,aux=aux)
       expect_lt(max(abs(score(values)-reference)),1e-8)
-      fields <- as.list.environment(m,all.names=TRUE)
-      if (spread > 0) {
-        # A saved cell can have a positive offset under the old grouped code.
-        fields$data$status <- 4L
-        old <- sample_cell(BayesTools::bt_record("bt_model",fields))
-        expect_identical(BayesTools::bt_jags_target(old)(values), score(values))
-      } else {
-        fields$data$status <- 5L
-        expect_error(sample_cell(BayesTools::bt_record("bt_model",fields)))
-      }
     }
   }
 })

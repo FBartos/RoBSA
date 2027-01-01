@@ -40,11 +40,34 @@ It lists R functions whose bodies or defaults contain the symbol or exact string
 | [`.bind_ensemble()`](functions/dot-bind_ensemble.md) | Posterior model mass and the joint survival population |
 | [`survival_samples()`](functions/survival_samples.md) | Joint draws under one conditioning event |
 
+## R/fit.R
+
+| Name | Computes |
+| --- | --- |
+| [`.chain_diagnostics()`](functions/dot-chain_diagnostics.md) | Monte Carlo diagnostics within a survival component |
+| [`.check_diagnostics()`](functions/dot-check_diagnostics.md) | Convergence criteria for a component |
+| [`.gamma_block()`](functions/dot-gamma_block.md) | Joint slice update of Gamma shape and regression coefficients |
+| [`.sample_component()`](functions/dot-sample_component.md) | Retained posterior chains for a component |
+| [`.exact_component()`](functions/dot-exact_component.md) | Evidence of a fully fixed survival model |
+| [`.fit_component()`](functions/dot-fit_component.md) | Choice of computation for a survival component |
+| [`.assess_sample()`](functions/dot-assess_sample.md) | Final diagnostics and evidence from retained draws |
+| [`.fit_components()`](functions/dot-fit_components.md) | Placement of fitted components in an ensemble |
+
 ## R/models.R
 
 | Name | Computes |
 | --- | --- |
+| [`.model_grid()`](functions/dot-model_grid.md) | Prior mass of each survival model |
+| [`.priors_for()`](functions/dot-priors_for.md) | Prior laws of one component |
+| [`.row_ids()`](functions/dot-row_ids.md) | Exact classes of equal rows |
+| [`.cell_likelihood()`](functions/dot-cell_likelihood.md) | An AFT likelihood on repeated design rows |
+| [`.model()`](functions/dot-model.md) | Regression declaration for one survival model |
+| [`.weights()`](functions/dot-weights.md) | Normalized discrete weights |
+| [`.plan()`](functions/dot-plan.md) | Common observations and declarations for an ensemble |
 | [`.check_improper()`](functions/dot-check_improper.md) | Improper priors in a comparison of survival models |
+| [`.events()`](functions/dot-events.md) | Membership of model-level inclusion events |
+| [`.union_design()`](functions/dot-union_design.md) | Common coefficient basis for nested formulas |
+| [`.append_plan()`](functions/dot-append_plan.md) | Combining previously fitted and additional models |
 
 ## R/predict.R
 
@@ -71,3 +94,13 @@ It lists R functions whose bodies or defaults contain the symbol or exact string
 | [`.estimate_table()`](functions/dot-estimate_table.md) | Moments and quantiles of a weighted posterior column |
 | [`.term_estimates()`](functions/dot-term_estimates.md) | Posterior contributions of predictor terms |
 | [`summary.RoBSA()`](functions/summary.RoBSA.md) | Family, model and ensemble summaries |
+
+## src/RoBSA.cc
+
+| Name | Computes |
+| --- | --- |
+| [`contribution()`](functions/contribution.md) | An event or a one-sided censoring limit |
+| [`aft_score()`](functions/aft_score.md) | Log likelihood of one observed lifetime |
+| [`PowerSum::evaluate()`](functions/PowerSum__evaluate.md) | Weibull power sums at a common shape |
+| [`Cells::logDensity()`](functions/Cells__logDensity.md) | Joint observed log likelihood by design cell |
+| [`aft_log()`](functions/aft_log.md) | Row scores in the original response order |

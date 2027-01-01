@@ -6,7 +6,7 @@ Supplies event probabilities and log Bayes factors to [`.bind_ensemble()`](dot-b
 | | |
 | --- | --- |
 | Function | `.inference()` in [R/ensemble.R](../../R/ensemble.R) |
-| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md) |
+| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.events()`](dot-events.md) |
 | Referred to by | [`.bind_ensemble()`](dot-bind_ensemble.md), [`summary.RoBSA()`](summary.RoBSA.md) |
 | Name also occurs in | `.bind_ensemble()` |
 
@@ -24,7 +24,7 @@ B_{10}=\frac{P(A\mid y)}{P(A^c\mid y)}\frac{P(A^c)}{P(A)}.
 
 ## Derivation
 
-**Step 1.** `.events()` supplies membership. Split positive-prior models into
+**Step 1.** [`.events()`](dot-events.md) supplies membership. Split positive-prior models into
 `on` and `off`. Sum `prior` on each side for its prior probability.
 
 **Step 2.** Bayes' rule cancels the normalizer of the posterior model masses.

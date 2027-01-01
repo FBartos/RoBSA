@@ -7,7 +7,7 @@ Defines the design and candidate term laws for the model grid.
 | --- | --- |
 | Function | `.term_plan()` in [R/core.R](../../R/core.R) |
 | Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.check_improper()`](dot-check_improper.md), [`.factor_choices()`](dot-factor_choices.md), [`.score()`](dot-score.md) |
-| Referred to by | [`.factor_choices()`](dot-factor_choices.md) |
+| Referred to by | [`.factor_choices()`](dot-factor_choices.md), [`.plan()`](dot-plan.md) |
 | Name also occurs in | `.plan()` |
 
 ## Model and estimand of the log time predictor

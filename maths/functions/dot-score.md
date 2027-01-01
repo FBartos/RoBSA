@@ -2,13 +2,13 @@
 # Observed time likelihood for five accelerated failure time families
 
 Scores one row for [`.aft()`](dot-aft.md) and exact components. The same likelihood
-enters the sampling and evidence calculations through `drobsa_aft`.
+enters the sampling and evidence calculations through [`.cell_likelihood()`](dot-cell_likelihood.md).
 
 | | |
 | --- | --- |
 | Function | `.score()` in [R/distribution.R](../../R/distribution.R) |
-| Refers to | [`.aft()`](dot-aft.md), [`.outcomes()`](dot-outcomes.md) |
-| Referred to by | [`.aft()`](dot-aft.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.flex_parameters()`](dot-flex_parameters.md), [`.outcomes()`](dot-outcomes.md), [`.predict_population()`](dot-predict_population.md), [`.term_plan()`](dot-term_plan.md) |
+| Refers to | [`.aft()`](dot-aft.md), [`.cell_likelihood()`](dot-cell_likelihood.md), [`.outcomes()`](dot-outcomes.md), [`aft_score()`](aft_score.md), [`contribution()`](contribution.md) |
+| Referred to by | [`.aft()`](dot-aft.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.cell_likelihood()`](dot-cell_likelihood.md), [`.exact_component()`](dot-exact_component.md), [`.flex_parameters()`](dot-flex_parameters.md), [`.outcomes()`](dot-outcomes.md), [`.predict_population()`](dot-predict_population.md), [`.term_plan()`](dot-term_plan.md), [`aft_log()`](aft_log.md), [`contribution()`](contribution.md) |
 | Name also occurs in | `.aft()`, `.exact_component()` |
 
 ## Model and estimand of the censored time score
@@ -35,7 +35,7 @@ If $`g`$ is the density of $`\log U`$, change variables using
 f(t)=g(z)\left|\frac{dz}{dt}\right|=g(z)/t=f_U(u)/s.
 ```
 
-Thus `contribution` subtracts `lt` (log time) from the log density of
+Thus [`contribution()`](contribution.md) subtracts `lt` (log time) from the log density of
 log time. Its arguments come through `C_aft_log` in family order.
 
 **Step 2.** Weibull has $`U^a`$ unit exponential. Exponential fixes $`a=1`$.
@@ -69,7 +69,7 @@ When $`e^z`$ underflows, the code uses $`az-\log\Gamma(a+1)`$
 for $`\log F`$ but returns zero for $`\log S`$, which can be
 inaccurate for small shapes.
 
-**Step 6.** For intervals `aft_score` takes $`(A,B)=(F(b),F(t))`$ when
+**Step 6.** For intervals [`aft_score()`](aft_score.md) takes $`(A,B)=(F(b),F(t))`$ when
 $`F(b)\le 1/2`$, else $`(S(t),S(b))`$. For $`A>B`$,
 
 ```math

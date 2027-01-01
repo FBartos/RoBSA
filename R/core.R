@@ -105,7 +105,7 @@ RoBSA.get_option <- function(name) {
 #' @param x Any R object.
 #' @returns A single logical value.
 is.RoBSA <- function(x) inherits(x,"RoBSA") && is.environment(x) &&
-  environmentIsLocked(x) && (identical(x$schema, 2L) || identical(x$schema, 3L))
+  environmentIsLocked(x) && identical(x$schema, 2L)
 
 .require_fit <- function(x, capability = NULL) {
   if (!is.RoBSA(x)) .fail("Refit this analysis with the matched BayesTools and RoBSA packages.",

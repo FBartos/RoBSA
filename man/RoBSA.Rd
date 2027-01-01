@@ -183,15 +183,18 @@ time range. The response and design retain the input row order.
 Within a model, rows with identical design values share a linear
 predictor. Columns fixed at zero do not distinguish rows.
 
-For Gamma models with free intercept and shape, normal priors on all
-free parameters, at most 32 such parameters and at least 500 adaptation
-updates (\code{adapt * thin}), RoBSA uses a joint slice sampler if it can
-initialize the intercept near the mean log positive time and shape near
-one within their prior bounds, and uses the usual JAGS samplers otherwise.
+RoBSA uses a joint slice sampler for eligible Gamma models when
+\code{adapt * thin} gives at least 500 adaptation updates per chain and
+the usual JAGS samplers otherwise. The joint sampler requires a free
+intercept and shape, at most 32 free parameters and normal priors
+with usable initial widths. At least one recorded time must be positive.
+Each chain must be able to start within the prior bounds, with the
+intercept near the mean of the logged positive times and shape near one.
+
 With many observations and a large shape, even a long first adaptation
 can learn poor directions. Automatic extensions adapt again. With
 \code{autofit = FALSE} some coefficients can mix slowly. When extending a
-joint fit manually with \code{\link[BayesTools:bt_refit]{BayesTools::bt_refit()}}, specify \code{adapt = 500}.
+joint fit manually with \code{\link[BayesTools:bt_model]{BayesTools::bt_refit()}}, specify \code{adapt = 500}.
 }
 \section{Factor coding}{
 
