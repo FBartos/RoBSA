@@ -5,7 +5,7 @@
 
 # Rows of the basis map coefficients to the displayed quantities.
 # See `.quantity_draws()` for the model and estimand.
-.resolve_plot <- function(x, parameter, standardized) {
+.resolve_plot <- function(x, parameter, standardized, units = TRUE) {
   design <- x$plan$design
   if (is.null(parameter)) parameter <- c(names(x$plan$choices), "intercept")[1L]
   if (!is.character(parameter) || length(parameter) != 1L || is.na(parameter)) .fail("Specify one parameter.")
@@ -24,6 +24,9 @@
   term <- unique(map$terms[rows])
   if (length(term) != 1L) {
     added <- standardized && parameter %in% .coefficient_map(x)$terms
+    if (added && !units) {
+      .fail(paste0("The formula does not have '", parameter, "', so that it has no chains of its own. Use a term of the formula, 'intercept' or 'aux'."))
+    }
     .fail(paste0("Unknown parameter '", parameter, "'. Use ", if (added) "'standardized_coefficients = FALSE' for this term, ",
                  "a term or a coefficient that summary() prints, 'intercept' or 'aux'."))
   }
@@ -444,7 +447,7 @@
 #' @return Diagnostic specifications by model and coordinate.
 #' @noRd
 .diagnostic_panels <- function(x, parameter, type, show_models, lags, title) {
-  basis <- .resolve_plot(x, parameter, TRUE)$basis
+  basis <- .resolve_plot(x, parameter, TRUE, units = FALSE)$basis
   labels <- .fitted_labels(x$plan$design)
   # one level of a factor needs only the coefficients that it consists of
   ids <- colnames(basis)[colSums(basis != 0) > 0]

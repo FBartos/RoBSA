@@ -98,6 +98,8 @@ test_that("terms that the formula leaves out have rows, conditional rows and plo
   curve <- Filter(function(z) z$role=="prior" && z$type=="line",panel$layers)[[1L]]$data
   expect_equal(curve$y,.5*dnorm(curve$x,0,abs(mean(d$z))/(sd(d$x)*sd(d$z))),tolerance=1e-8)
   expect_error(plot(f,"x",standardized_coefficients=TRUE),"standardized_coefficients = FALSE",class="RoBSA_input_error")
+  # Chains are those of the fitted coefficients.
+  expect_error(diagnostics_trace(f,"x",plot_type="data"),"has no chains of its own",class="RoBSA_input_error")
   # the prior of the intercept at zero has a part of the slopes
   whole <- .coding_fit(Surv(time,status)~x,test_predictors=FALSE)
   curve <- Filter(function(z) z$role=="prior",plot(whole,"intercept",prior=TRUE,plot_type="data")[[1L]]$layers)[[1L]]$data
