@@ -230,6 +230,22 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' Exact events contribute a density in the observed time units.
 #' Censored observations contribute the probability of the corresponding
 #' time range. The response and design retain the input row order.
+#' Within a model, rows with identical design values share a linear
+#' predictor. Columns fixed at zero do not distinguish rows.
+#'
+#' RoBSA uses a joint slice sampler for eligible Gamma models when
+#' `adapt * thin` gives at least 500 adaptation updates per chain and
+#' the usual JAGS samplers otherwise. The joint sampler requires a free
+#' intercept and shape, at most 32 free parameters and normal priors
+#' with usable initial widths. At least one event time, one-sided
+#' censoring time or lower endpoint of an interval must be positive.
+#' Each chain must be able to start within the prior bounds, with the
+#' intercept near the mean of the logged positive times and shape near one.
+#'
+#' With many observations and a large shape, even a long first adaptation
+#' can learn poor directions. Automatic extensions adapt again. With
+#' `autofit = FALSE` some coefficients can mix slowly. When extending a
+#' joint fit manually with [BayesTools::bt_refit()], specify `adapt = 500`.
 #'
 #' @section Factor coding:
 #' A main effect sets its factor's coding. Without a main effect, an

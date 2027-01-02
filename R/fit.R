@@ -89,31 +89,155 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
        save=save,seed=seed,silent=.flag(silent,"silent"))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Monte Carlo diagnostics within a survival component
+#'
+#' Selects the sampled coordinates for `.check_diagnostics()`.
+#'
+#' @section Model and estimand of the monitored parameters:
+#' Given the retained chains of one model, assess the posterior mean error,
+#' relative error, effective sample size and scale ratio of every free
+#' coefficient and auxiliary parameter.
+#'
+#' @section Derivation:
+#' 1. Take `free` from the declared laws, excluding point masses. Select the
+#'    corresponding columns of `fit$population` in prior order.
+#' 2. Pass the draws and their chain labels to `BayesTools::bt_chain_stats()`.
+#'    For equal chain lengths and estimated spectral densities at zero
+#'    \eqn{S_j(0)}, the squared error of the pooled mean is estimated by
+#'    \eqn{\mathrm{mean}_j S_j(0)/N} for \eqn{N} draws in total.
+#'
+#' @section What must not change:
+#' Do not classify a constant sampled column as a fixed parameter.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-policy.R` and `tests/testthat/test-gamma-block.R`.
+#' @noRd
 .chain_diagnostics <- function(fit) {
   free <- names(Filter(function(x) x$distribution!="point", fit$model$priors))
   BayesTools::bt_chain_stats(as.matrix(fit$population)[,free,drop=FALSE],
                              BayesTools::bt_sample_info(fit$population)$chain)
 }
 
-# R-hat of a single chain is unavailable and passes. A parameter that never
-# moves has no ESS and fails.
+# A parameter without an ESS fails. A missing scale ratio of a single chain
+# does not.
 .check_diagnostics <- function(diagnostics, limits) {
   BayesTools::bt_check_convergence(diagnostics,limits,required=diagnostics$parameter[is.na(diagnostics$ESS)])
 }
 
+# See `.check_diagnostics()` for which statistics fail.
 .violations <- function(diagnostics, limits) {
   if (is.null(limits)) return(character())
   failed <- .check_diagnostics(diagnostics,limits)$failed
   if (length(failed)) sprintf("%s (%s)",names(failed),failed) else character()
 }
 
+# Keep the seed tied to the model index across schedules in `.fit_components()`.
 .model_seed <- function(seed, index, attempt = 0L, retry = 0L) {
   if (!is.null(seed)) {
     as.integer((as.double(seed)+104729*(index-1)+7907*retry+attempt)%%.Machine$integer.max)
   }
 }
 
-.sample_component <- function(model, index, control, cores = 1L, retry = 0L) {
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Joint slice update of Gamma shape and regression coefficients
+#'
+#' Supplies the sampler declaration and initial values for `.fit_component()`.
+#'
+#' @section Model and estimand of the Gamma block:
+#' For \eqn{T_i\mid\beta,a\sim\mathrm{Gamma}(a,\mathrm{scale}=e^{X_i\beta})},
+#' condition on the observed events and censoring ranges. Write `x` for
+#' the free regression coefficients and positive shape `aux` on their
+#' original scales. With fixed coordinates held at their point values,
+#' the log target is the observed log likelihood of `Cells::logDensity()`
+#' plus the sum of the declared normal log priors on their supports.
+#'
+#' @section Derivation:
+#' 1. Require both the intercept and shape among the free `sites`. Allow
+#'    normal laws, including truncations, and point laws only. The block
+#'    contains every free site. The limit of 32 matches the dimension
+#'    supported for learned directions by BayesTools.
+#' 2. Given `positive`, the \eqn{n>0} positive recorded times, put
+#'    \eqn{m=\sum_i\log t_i/n}. For each chain take `spread` \eqn{r} equally
+#'    spaced from \eqn{-1/\sqrt n} to \eqn{1/\sqrt n}, or zero for one
+#'    chain. Set `location` to \eqn{m-r} and `aux` to \eqn{e^r}. At zero
+#'    predictor values the starting mean lifetime is \eqn{e^{m-r}e^r=e^m}.
+#'    These times can be censoring limits. They only set starts.
+#' 3. Require both starts strictly inside their prior bounds for every
+#'    chain. `BayesTools::bt_initial()` sets those two coordinates.
+#'    `BayesTools::bt_sampler_scale()` supplies a width for each free site.
+#'    If a width or a valid start is unavailable, keep the ordinary samplers.
+#' 4. `BayesTools::bt_sampler_program()` assigns `FactorSlice` to the block.
+#'    After adaptation the widths and learned basis are fixed. The kernel
+#'    uses learned axes and coordinate sweeps, or random directions if the
+#'    basis is unavailable. Their selection is independent of `x` here.
+#'    For a fixed direction \eqn{d}, the line is \eqn{x+td} inside all
+#'    bounds. Its length Jacobian \eqn{\lVert d\rVert} is constant.
+#' 5. For log target \eqn{D}, draw a slice height with log
+#'    \eqn{D(x)-E}, where \eqn{E} is unit exponential. Place zero uniformly
+#'    in a unit interval, divide 31 further steps uniformly between its
+#'    ends, expand while on the slice and intersect with the support.
+#'    A trial in \eqn{(l,r)} has density \eqn{1/(r-l)}. Accept if
+#'    \eqn{D(x+td)-D(x)\ge -E}, otherwise shrink the rejected side.
+#' 6. From the accepted point the same grid and limits have equal
+#'    probability. All crossed internal grid points are on the slice.
+#'    Each rejected point lies outside the segment joining the two states,
+#'    so the reverse move has the same successive brackets. Uniform mass under
+#'    the target curve gives a reversible line step. No separate
+#'    Metropolis correction or change to log shape is involved.
+#'
+#' @section What must not change:
+#' Keep shape on its physical scale. The mean constraint applies only to
+#' the initial intercept and shape. Fixed nonzero slopes remain in the
+#' likelihood. Sampler eligibility must never alter a prior or its support.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-gamma-block.R`, `tests/testthat/test-cells.R` and `maths/checks/cells.py`.
+#' @noRd
+.gamma_block <- function(model, time, chains) {
+  sites <- model$sites
+  # FactorSlice learns principal directions for at most 32 scalar sites.
+  if (length(sites) > 32L) return(NULL)
+  intercept <- model$design$ids[model$design$terms == "intercept"]
+  coordinates <- c(intercept, "aux")
+  if (!all(model$bindings[coordinates] %in% names(sites)) ||
+      !all(vapply(model$priors, function(law) isTRUE(law$distribution %in% c("normal","point")), TRUE))) {
+    return(NULL)
+  }
+
+  positive <- time[time > 0]
+  if (!length(positive)) return(NULL)
+  spread <- if (chains == 1L) 0 else seq(-1, 1, length.out=chains) / sqrt(length(positive))
+  location <- mean(log(positive)) - spread
+  aux <- exp(spread)
+  inside <- function(x, law) all(x > law$lower & x < law$upper)
+  if (!inside(location, model$priors[[intercept]]) || !inside(aux, model$priors$aux)) return(NULL)
+  inits <- lapply(seq_len(chains), function(i) {
+    BayesTools::bt_initial(model, setNames(c(location[i], aux[i]), coordinates))
+  })
+
+  sites <- lapply(sites, function(site) {
+    site$role <- "coefficient"
+    site$term <- model$groups[[site$id]]
+    site$scale <- BayesTools::bt_sampler_scale(site$law)
+    site
+  })
+  if (any(vapply(sites, function(site) is.null(site$scale), TRUE))) return(NULL)
+  block <- list(method="FactorSlice", nodes=names(sites))
+  list(model=BayesTools::bt_sampler_program(model, list(block), sites), inits=inits)
+}
+
+# Sample `.model()` with the requested settings. Extensions adapt again and
+# append their draws.
+.sample_component <- function(model, index, control, cores = 1L, retry = 0L, inits = NULL) {
   policy <- control$autofit_control
   if (!control$autofit) policy[c("restarts","max_extend")] <- 0L
   assess <- function(fit, checks, required) .check_diagnostics(.chain_diagnostics(fit),checks)
@@ -121,7 +245,7 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   record <- function(message) runtime_warnings <<- unique(c(runtime_warnings,message))
   fit <- withCallingHandlers(
     do.call(BayesTools::bt_autofit, c(
-      list(model=model,cores=as.integer(cores),seed=.model_seed(control$seed,index,retry=retry)),
+      list(model=model,cores=as.integer(cores),seed=.model_seed(control$seed,index,retry=retry),inits=inits),
       control[c("chains","sample","burnin","adapt","thin","silent")],
       list(control=policy,assess=assess)
     )),
@@ -145,6 +269,33 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
        runtime_warnings=runtime_warnings,retry=as.integer(retry))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Evidence of a fully fixed survival model
+#'
+#' Evaluates the original outcomes directly.
+#'
+#' @section Model and estimand of the point-prior integral:
+#' Given a point prior at \eqn{\theta_0}, marginal likelihood is
+#' \eqn{\int L(y\mid\theta)\,d\delta_{\theta_0}(\theta)=L(y\mid\theta_0)}.
+#'
+#' @section Derivation:
+#' 1. Read the locations into `values` and form `eta` by multiplying the
+#'    original design by those values in design ID order. Exponential uses
+#'    shape one. Other families take their fixed `aux`.
+#' 2. Independence makes `logml` the sum of the observed log contributions
+#'    from `.score()` in the original row order.
+#'
+#' @section What must not change:
+#' Preserve normalizing constants and event time Jacobians. A nonfinite
+#' result is a scoring failure.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-maths.R` and `tests/testthat/test-ensemble.R`.
+#' @noRd
 .exact_component <- function(model, family, y) {
   values <- vapply(model$priors,function(law) law$parameters$location,0)
   eta <- drop(model$design$matrix %*% values[model$design$ids])
@@ -155,10 +306,43 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
        runtime_warnings=character(), convergence_warnings=character(), warnings=character(), retry=0L)
 }
 
+# Only the point-prior integral in `.exact_component()` needs no draws.
 .is_exact_model <- function(model) {
   all(vapply(model$priors, function(law) law$distribution=="point", TRUE))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Choice of computation for a survival component
+#'
+#' Uses the current settings when fitting, activating or retrying one model.
+#'
+#' @section Model and estimand of the component calculation:
+#' Conditional on grid row `i` with positive prior mass, compute its log
+#' evidence and posterior population as required by `.bind_ensemble()`.
+#' Every sampling route targets the same declared component posterior.
+#'
+#' @section Derivation:
+#' 1. Return an excluded record at zero weight. For all point laws use
+#'    `.exact_component()`.
+#' 2. For Gamma only, try `.gamma_block()` when the effective adaptation
+#'    count `adapt * thin` is at least 500. The default count is a policy
+#'    for learning directions. Even a long adaptation from near shape one
+#'    can give poor directions at a large, tightly concentrated shape.
+#' 3. For an eligible block use its local model and starts. Otherwise pass
+#'    the original model and default starts to `.sample_component()`.
+#'    Record the failure stage or proceed to `.assess_sample()`.
+#'
+#' @section What must not change:
+#' The choice depends on the declaration, observations and settings before
+#' sampling. Preserve the plan, requested counts and support on both routes.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-gamma-block.R` and `tests/testthat/test-ensemble.R`.
+#' @noRd
 .fit_component <- function(plan, i, control, cores = 1L, retry = 0L) {
   if (!is.finite(plan$grid$log_weight[i])) {
     return(list(status="excluded", logml=NA_real_,
@@ -172,7 +356,15 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
       return(.exact_component(model,plan$grid$family[i],plan$outcomes))
     }
     stage <- "sampling"
-    .sample_component(model,i,control,cores=cores,retry=retry)
+    # With short adaptation, directions can reflect the transient from
+    # shape one. Use the default adaptation budget as the minimum.
+    # The engine runs thin updates per adaptation step.
+    block <- if (plan$grid$family[i] == "gamma-aft" &&
+                 as.double(control$adapt) * control$thin >= 500) {
+      .gamma_block(model, plan$outcomes$time, control$chains)
+    }
+    if (!is.null(block)) model <- block$model
+    .sample_component(model,i,control,cores=cores,retry=retry,inits=block$inits)
   }, error=function(e) {
     message <- sprintf("Model %d failed during %s. %s",i,stage,conditionMessage(e))
     .warn(message,"RoBSA_component_warning",model=i,stage=stage)
@@ -183,9 +375,40 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   .assess_sample(sampled,i,control)
 }
 
-# A change of final diagnostic thresholds can change acceptance without
-# changing the sampled population. Reuse an existing evidence calculation
-# if it is available, even after a stricter intermediate assessment.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Final diagnostics and evidence from retained draws
+#'
+#' Assesses a sampled component on first fit or after a change of limits.
+#'
+#' @section Model and estimand of the evidence estimate:
+#' For a fitted component with prior measure \eqn{P} and observed likelihood
+#' \eqn{L}, estimate \eqn{\log Z=\log\int L(y\mid\theta)\,dP(\theta)}.
+#' Improper prior constants must be common across compared models as in
+#' `.check_improper()`.
+#'
+#' @section Derivation:
+#' 1. Apply final `convergence_checks`. A violation warns. With
+#'    `remove_failed` it returns a failed record retaining the sample.
+#' 2. Reuse an existing `evidence` estimate for these draws. Otherwise
+#'    `BayesTools::bt_bridge()` combines the observed likelihood and prior.
+#'    For joint kernel \eqn{q}, normalized reference \eqn{g} and bridge
+#'    function \eqn{h} on common coordinates, both expectations integrate
+#'    the same product up to normalization, so
+#'    \deqn{Z=\frac{E_g[h q]}{E_{q/Z}[h g]}.}
+#' 3. Return a failure on a bridge error or lack of convergence. Preserve
+#'    exploration warnings with the estimate when the bridge converged.
+#'
+#' @section What must not change:
+#' Changing a diagnostic limit cannot change the prior or the retained draws.
+#' Distinguish a missing estimate from an estimated small marginal likelihood.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-compatibility.R` and `tests/testthat/test-ensemble.R`.
+#' @noRd
 .assess_sample <- function(sampled,i,control) {
   result <- sampled[c("fit","diagnostics","settings")]
   result$evidence <- sampled$evidence
@@ -248,6 +471,7 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
 }
 environment(.load_worker) <- baseenv()
 
+# Evaluate `.fit_component()` and return its warnings in the same record.
 .run_component_worker <- function(job, plan, control, cores) {
   caught <- list()
   component <- withCallingHandlers(
@@ -260,6 +484,7 @@ environment(.load_worker) <- baseenv()
   list(component=component, warnings=caught)
 }
 
+# See `.fit_components()` for how the ordering is undone.
 .fitting_priority <- function(plan, indices) {
   complexity <- vapply(indices, function(i) {
     sum(vapply(plan$models[[i]]$priors, function(law) law$distribution!="point", TRUE))
@@ -267,6 +492,8 @@ environment(.load_worker) <- baseenv()
   order(complexity, decreasing=TRUE)
 }
 
+# Each result returns to the position, seed and retry count of its grid row,
+# whatever the order of execution.
 .fit_components <- function(plan, indices, control, is_JASP = FALSE, retries = rep(0L, length(indices))) {
   if (!length(indices)) return(list())
   out <- vector("list", length(indices))
