@@ -2,14 +2,14 @@
 % Please edit documentation in R/main.R
 \name{RoBSA}
 \alias{RoBSA}
-\title{Fit Robust Bayesian Survival Analysis}
+\title{Fit a robust Bayesian survival analysis}
 \usage{
 RoBSA(
   formula,
   data,
   priors = NULL,
   test_predictors = NULL,
-  distributions = c("exp-aft", "weibull-aft", "lnorm-aft", "llogis-aft", "gamma-aft"),
+  distributions = .families,
   distributions_weights = rep(1, length(distributions)),
   prior_beta_null = get_default_prior_beta_null(),
   prior_beta_alt = get_default_prior_beta_alt(),
@@ -30,132 +30,234 @@ RoBSA(
   seed = NULL,
   silent = TRUE,
   rescale_data = FALSE,
-  ...
+  ...,
+  only_priors = FALSE
 )
 }
 \arguments{
-\item{formula}{formula for the survival model}
+\item{formula}{Two-sided formula with a \code{\link[survival:Surv]{survival::Surv()}} response,
+an intercept, named predictors and optional interactions. Offsets
+are unsupported. Use exact
+events, right or left censoring, or intervals. Supply finite endpoints
+and strictly increasing intervals. Zero is allowed for a right censor
+or interval start. Counting process and multistate responses are
+unsupported. The term labels \code{intercept} and \code{aux} are reserved.
+Terms can transform predictors, as in \code{log(x)}, \code{poly(x, 2)} and \code{factor(k)}.}
 
-\item{data}{data frame containing the data}
+\item{data}{Nonempty data frame with one complete observation per row.
+Use finite numeric predictors or categorical predictors (factor,
+character or logical). Set factor levels explicitly to control their
+order. The first level is the reference under treatment coding.}
 
-\item{priors}{names list of prior distributions for each
-predictor. It allows users to specify both the null and alternative
-hypothesis prior distributions by assigning a named list
-(with \code{"null"} and \code{"alt"} object) to the predictor}
+\item{priors}{Named list indexed by formula term. A single \code{\link[=prior]{prior()}} or
+\code{\link[=prior_factor]{prior_factor()}} specifies the alternative. For a tested term, supply
+\code{list(null = ..., alt = ...)} to specify both hypotheses. Entries named
+\code{intercept} and \code{aux} are lists indexed by family and take precedence over
+the corresponding defaults. Use priors on the fitted coefficient scale
+without separate multipliers. With a single alternative for a tested
+term, the corresponding default supplies the null. Give a pair only
+for a tested term.}
 
-\item{test_predictors}{vector of predictor names
-to be tested with Bayesian model-averaged testing.
-Defaults to \code{NULL}, no parameters are tested.}
+\item{test_predictors}{Character vector of distinct formula term labels
+to test. \code{NULL} or \code{TRUE} tests all terms. \code{FALSE} or \code{""} tests none.
+Untested terms use their alternative in every model. Use the labels
+from R's formula terms, e.g. \code{~ x:g + z:g} gives \code{x:g} and \code{g:z}.}
 
-\item{distributions}{distributions of parametric
-survival models}
+\item{distributions}{Character vector of distinct AFT families. The default
+uses all five, \link{exp-aft}, \link{weibull-aft}, \link{lnorm-aft}, \link{llogis-aft} and
+\link{gamma-aft}. Use these names as strings, e.g. \code{"exp-aft"}.}
 
-\item{distributions_weights}{prior odds for the competing
-distributions}
+\item{distributions_weights}{One finite nonnegative prior weight per
+family in the specified order, or named by family. At least one must
+be positive. Equal weights are the default. Zero disables a family.}
 
-\item{prior_beta_null}{default prior distribution for the
-null hypotheses of continuous predictors}
+\item{prior_beta_null, prior_beta_alt}{Default null and alternative priors
+for terms containing only continuous predictors.}
 
-\item{prior_beta_alt}{default prior distribution for the
-alternative hypotheses of continuous predictors}
+\item{prior_factor_null, prior_factor_alt}{Default null and alternative
+priors for terms involving factors. See the factor coding rules in
+\code{\link[=RoBSA]{RoBSA()}}.}
 
-\item{prior_factor_null}{default prior distribution for the
-null hypotheses of categorical predictors}
+\item{prior_intercept}{Family-specific list of scalar priors for log time
+scale (mean log time for the log-normal family).}
 
-\item{prior_factor_alt}{default prior distribution for the
-alternative hypotheses of categorical predictors}
+\item{prior_aux}{Family-specific list of scalar priors with positive
+support for shape, or for the SD of log time in the log-normal family.
+The exponential family has no auxiliary parameter.}
 
-\item{prior_intercept}{named list containing prior
-distribution for the intercepts (with names corresponding
-to the distributions)}
+\item{chains}{Positive number of JAGS chains per sampled model.}
 
-\item{prior_aux}{named list containing prior
-distribution for the auxiliary parameters (with names corresponding
-to the distributions)}
+\item{sample}{Draws to retain per chain before extensions, at least four.}
 
-\item{chains}{a number of chains of the MCMC algorithm.}
+\item{burnin}{Number of initial draws to discard per chain after adaptation.}
 
-\item{sample}{number of draws to retain per chain, defaulting to \code{5000}.
-Each chain runs \code{sample * thin} sampling iterations before any autofit extensions.}
+\item{adapt}{Adaptation length per chain, in draws at the chosen thinning.}
 
-\item{burnin}{length of burn-in in draws per chain at the thinning
-\code{thin}, like \code{sample}: each chain runs \code{burnin * thin}
-burn-in iterations. Defaults to \code{2000}.}
+\item{thin}{Iterations per draw. Each chain uses \code{sample * thin} sampling
+iterations before extensions, \code{burnin * thin} burn-in iterations and,
+where applicable, \code{adapt * thin} adaptation iterations. Use integer
+counts, with positive \code{thin} and nonnegative \code{burnin} and \code{adapt}.}
 
-\item{adapt}{length of the adaptation phase in draws per chain at the
-thinning \code{thin}: where a sampler adapts, each chain runs
-\code{adapt * thin} adaptation iterations. Defaults to \code{500}.}
+\item{parallel}{If \code{TRUE}, fit multiple sampled models on a PSOCK worker
+pool or parallelize chains for a single sampled model. Set the budget
+with \code{RoBSA.options(max_cores = 2L)}. See \code{\link[=RoBSA.options]{RoBSA.options()}}.}
 
-\item{thin}{number of iterations per retained draw. Defaults to \code{1}.
-\code{adapt}, \code{burnin} and \code{sample} count draws at this
-thinning, so a model runs \code{(adapt + burnin + sample) * thin}
-iterations per chain before any autofit extensions (without the
-adaptation iterations when no sampler adapts).}
+\item{autofit}{Allow retries and extend chains until the sampling criteria
+are met or the limits are reached.}
 
-\item{parallel}{whether the individual models should be fitted in parallel.
-Defaults to \code{FALSE}. The implementation is not completely stable
-and might cause a connection error.}
+\item{autofit_control}{Settings from \code{\link[=set_autofit_control]{set_autofit_control()}}.}
 
-\item{autofit}{whether the model should be fitted until the convergence
-criteria (specified in \code{autofit_control}) are satisfied. Defaults to
-\code{TRUE}.}
+\item{convergence_checks}{Final assessment from \code{\link[=set_convergence_checks]{set_convergence_checks()}}.
+Use \code{NULL} to skip it. By default diagnostic failures warn, while a
+failed likelihood, sampling or evidence calculation blocks averaging.}
 
-\item{autofit_control}{allows to pass autofit control settings with the
-\code{\link[=set_autofit_control]{set_autofit_control()}} function. See \code{?set_autofit_control} for
-options and default settings.}
+\item{save}{\code{"all"} keeps draws, diagnostics and evidence calculations.
+\code{"min"} keeps precomputed summaries and diagnostics. Prediction, sample
+extraction, plotting and updating require \code{"all"}.}
 
-\item{convergence_checks}{automatic convergence checks to assess the fitted
-models, passed with \code{\link[=set_convergence_checks]{set_convergence_checks()}} function. See
-\code{?set_convergence_checks} for options and default settings.}
+\item{seed}{Optional nonnegative integer for per-model sampling and
+bridge estimation. Prediction also uses this seed when resampling.}
 
-\item{save}{whether all models posterior distributions should be kept
-after obtaining a model-averaged result. Defaults to \code{"all"} which
-does not remove anything. Set to \code{"min"} to significantly reduce
-the size of final object, however, some model diagnostics and further
-manipulation with the object will not be possible.}
+\item{silent}{Suppress progress messages. Diagnostic warnings remain
+visible. Model workers run silently.}
 
-\item{seed}{a seed to be set before model fitting, marginal likelihood
-computation, and posterior mixing for reproducibility of results. Defaults
-to \code{NULL} - no seed is set.}
+\item{rescale_data}{Center continuous predictors and divide by their
+sample SD before forming interactions. This requires positive finite
+SDs. Priors and reported coefficients refer to the resulting design.
+Predictions reuse the fitted transformation.}
 
-\item{silent}{whether all print messages regarding the fitting process
-should be suppressed. Defaults to \code{TRUE}. Note that \code{parallel = TRUE}
-also suppresses all messages.}
+\item{...}{Optional logical \code{is_JASP} to use available JASP progress
+callbacks outside the model worker pool.}
 
-\item{rescale_data}{whether continuous predictors should be rescaled prior to
-estimating the model. Defaults to \code{FALSE}.}
-
-\item{...}{additional arguments.}
+\item{only_priors}{Return the model specification without fitting.}
 }
 \value{
-\code{RoBSA} returns an object of class 'RoBSA'.
+A locked \code{RoBSA} environment. Its \code{table} has one row per model.
+The columns from \code{\link[=check_setup]{check_setup()}} identify the model, family, specified
+prior probability and alternatives. \code{status} is \code{exact}, \code{sampled},
+\code{failed} or \code{excluded}. \code{logml} is the log marginal likelihood and
+\code{mcse_logml} its Monte Carlo standard error (zero for exact models).
+Inspect \code{issue} for the stage and reason for failure before excluding
+a model. \code{effective_prior} is the probability after any failure removal.
+\code{post_prob} is the posterior probability, zero for zero effective prior
+and unavailable for positive weights if averaging fails.
+
+The fit also stores \code{controls}, \code{warnings}, \code{diagnostics}, \code{inference}
+and the model indices \code{rows} with positive effective prior. Full fits
+keep the \code{plan}, individual \code{components} and, when averaging succeeds,
+the joint \code{population}. With \code{only_priors = TRUE} the result is a list
+with the design, outcomes, grid, priors and model declarations.
 }
 \description{
-\code{RoBSA} is used to estimate a robust Bayesian
-survival analysis. The interface allows a complete customization of
-the ensemble with different prior distributions for the null and
-alternative hypothesis of each parameter.
-(See README for an example.)
+Fit an ensemble of accelerated failure time (AFT) models to the same
+observations. Compare survival distributions and predictor hypotheses
+with inclusion Bayes factors. Average estimates and predictions using
+posterior model probabilities.
 }
+\details{
+A one-unit increase in the linear predictor multiplies each conditional
+survival time quantile by \code{exp(1)} at fixed family and auxiliary value.
+For example, without interactions, exponentiating a treatment coefficient
+gives the ratio of survival time quantiles to the reference group.
+The intercept is the log scale at zero values of the design columns
+other than the intercept. With centered factor coding this corresponds
+to averaging over levels on the linear predictor scale.
+
+Each tested term doubles the number of models per family. The grid warns
+above 50 models and rejects more than 100,000. Families vary fastest,
+then tested terms in formula order. The prior weight of a model is the
+family weight times the selected prior weight of every predictor term,
+including compulsory terms. Inclusion refers to the declared alternative.
+A nonzero point null still counts as a null. Intercept and auxiliary
+prior weights do not enter the model weights. Posterior probabilities
+are proportional to effective prior probabilities times marginal
+likelihoods. For inclusion odds and Bayes factors see \code{\link[=summary.RoBSA]{summary.RoBSA()}}.
+
+RoBSA compiles the design and priors for each model with BayesTools.
+When all parameters are fixed, the observed log likelihood gives the
+log marginal likelihood directly. Otherwise RoBSA samples with JAGS and
+uses an independent JAGS likelihood replay for bridge sampling.
+Exact events contribute a density in the observed time units.
+Censored observations contribute the probability of the corresponding
+time range. The response and design retain the input row order.
+Within a model, rows with identical design values share a linear
+predictor. Columns fixed at zero do not distinguish rows.
+
+RoBSA uses a joint slice sampler for eligible Gamma models when
+\code{adapt * thin} gives at least 500 adaptation updates per chain and
+the usual JAGS samplers otherwise. The joint sampler requires a free
+intercept and shape, at most 32 free parameters and normal priors
+with usable initial widths. At least one event time, one-sided
+censoring time or lower endpoint of an interval must be positive.
+Each chain must be able to start within the prior bounds, with the
+intercept near the mean of the logged positive times and shape near one.
+
+With many observations and a large shape, even a long first adaptation
+can learn poor directions. Automatic extensions adapt again. With
+\code{autofit = FALSE} some coefficients can mix slowly. When extending a
+joint fit manually with \code{\link[BayesTools:bt_model]{BayesTools::bt_refit()}}, specify \code{adapt = 500}.
+}
+\section{Factor coding}{
+
+A main effect sets its factor's coding. Without a main effect, an
+explicit interaction prior can set the coding of each unassigned factor.
+Explicit declarations for a factor must agree across hypotheses and
+terms. A point at zero imposes no restriction. Conflicts raise
+\code{RoBSA_contrast_error}.
+
+The alternative factor template \code{prior_factor_alt} supplies the default coding.
+The coding decides which priors a term accepts. Mean-difference and
+orthonormal coding need \code{\link[=prior_factor]{prior_factor()}} with an \code{"mnormal"}, \code{"mt"} or
+\code{"mcauchy"} distribution, treatment and independent coding a univariate
+prior. A point at zero, a flat prior and \code{\link[BayesTools:prior_regularized]{BayesTools::prior_regularized()}} fit every
+coding. Other priors, and stated templates with another contrast, raise an
+error. For a product of two factors, a template with the contrast of one of them
+fits if both or neither have mean-difference or orthonormal coding. Without a stated template the default standard normal has the form
+that fits the coding.
+
+An orthonormal main effect for \code{g} and a treatment-coded main effect for
+\code{h} give products of these bases for \code{g:h}. Such a term also accepts a normal
+prior with mean zero and without truncation, or any prior that is symmetric
+about zero if \code{g} has two levels. State it with \code{\link[=prior]{prior()}}, without a contrast.
+A normal template with mean zero applies its SD and prior weight to the term.
+Coding can change the covariance of level effects.
+}
+
+\section{Conditions}{
+
+Incompatible fits require refitting (\code{RoBSA_refit_required}).
+Missing evidence raises \code{RoBSA_evidence_error} and operations requiring
+discarded draws raise \code{RoBSA_storage_error}. RoBSA issues warnings of
+class \code{RoBSA_warning}. Invalid inputs can raise \code{RoBSA_input_error} or
+a BayesTools condition. Models can be compared or averaged only when all
+have the same improper priors, such as \code{prior("flat", list())}, of the same
+parameters. Otherwise RoBSA raises \code{RoBSA_improper_prior}.
+}
+
 \examples{
 \dontrun{
-# (execution of the example takes several minutes)
-# example from the README (more details and explanation therein)
+d <- data.frame(time = c(1, 2, 3, 4), observed = c(1, 0, 1, 1))
+fit <- RoBSA(Surv(time, observed) ~ 1, d, distributions = "exp-aft",
+             prior_intercept = list("exp-aft" = prior("point", list(1))))
+summary(fit)
+predict(fit, time = c(1, 3))
+
 data(cancer, package = "survival")
 priors <- calibrate_quartiles(median_t = 5, iq_range_t = 10, prior_sd = 0.5)
 df <- data.frame(
   time         = veteran$time / 12,
   status       = veteran$status,
-  treatment    = factor(ifelse(veteran$trt == 1, "standard", "new"), levels = c("standard", "new")),
+  treatment    = factor(veteran$trt, levels = 1:2, labels = c("standard", "new")),
   karno_scaled = veteran$karno / 100
 )
-RoBSA.options(check_scaling = FALSE)
+old <- RoBSA.options()
+RoBSA.options(check_scaling = FALSE, max_cores = 2L)
 fit <- RoBSA(
   Surv(time, status) ~ treatment + karno_scaled,
   data   = df,
   priors = list(
-    treatment    = prior_factor("normal", parameters = list(mean = 0.30, sd = 0.15),
-                                truncation = list(0, Inf), contrast = "treatment"),
+    treatment    = prior_factor("normal", list(mean = 0.30, sd = 0.15),
+                                list(0, Inf), contrast = "treatment"),
     karno_scaled = prior("normal", parameters = list(mean = 0, sd = 1))
   ),
   test_predictors = "treatment",
@@ -163,8 +265,11 @@ fit <- RoBSA(
   prior_aux       = priors[["aux"]],
   parallel = TRUE, seed = 1
 )
+do.call(RoBSA.options, old)
 summary(fit)
-
 }
-
+}
+\seealso{
+\code{\link[=check_setup]{check_setup()}}, \code{\link[=check_RoBSA]{check_RoBSA()}}, \code{\link[=update.RoBSA]{update.RoBSA()}},
+\code{\link[=summary.RoBSA]{summary.RoBSA()}}, \code{\link[=predict.RoBSA]{predict.RoBSA()}}, \code{\link[=calibrate_quartiles]{calibrate_quartiles()}}
 }

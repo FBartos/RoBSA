@@ -2,21 +2,25 @@
 % Please edit documentation in R/summary.R
 \name{print.summary.RoBSA}
 \alias{print.summary.RoBSA}
-\title{Prints summary object for RoBSA method}
+\title{Print survival summary tables}
 \usage{
-\method{print}{summary.RoBSA}(x, ...)
+\method{print}{summary.RoBSA}(x, digits = NULL, ...)
 }
 \arguments{
-\item{x}{a summary of a RoBSA object}
+\item{x}{A \code{\link[=summary.RoBSA]{summary.RoBSA()}} object.}
 
-\item{...}{additional arguments}
+\item{digits}{Integer from 0 to 50 giving the number of decimal places.
+By default tables use three places and adapt Bayes factor precision
+to magnitude. A linear Bayes factor below one can appear as a
+reciprocal. ESS is printed as an integer and \code{MCMC_error} uses two
+extra decimal places.}
+
+\item{...}{Reserved. Additional arguments are rejected.}
 }
 \value{
-\code{print.summary.RoBSA} invisibly returns the print statement.
+\code{x} invisibly. Printing leaves the full-precision tables intact.
 }
 \description{
-Prints summary object for RoBSA method
-}
-\seealso{
-\code{\link[=RoBSA]{RoBSA()}}
+Print the original fit call, when available, and nonempty result tables.
+Missing values appear as dashes. The call does not record later updates.
 }

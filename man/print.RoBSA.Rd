@@ -2,21 +2,19 @@
 % Please edit documentation in R/summary.R
 \name{print.RoBSA}
 \alias{print.RoBSA}
-\title{Prints a fitted RoBSA object}
+\title{Print a fitted survival ensemble}
 \usage{
 \method{print}{RoBSA}(x, ...)
 }
 \arguments{
-\item{x}{a fitted RoBSA object.}
+\item{x}{A fitted \code{\link[=RoBSA]{RoBSA()}} object.}
 
-\item{...}{additional arguments.}
+\item{...}{Arguments to \code{\link[=print.summary.RoBSA]{print.summary.RoBSA()}}, such as \code{digits}.}
 }
 \value{
-\code{print.RoBSA} invisibly returns the print statement.
+\code{x} invisibly.
 }
 \description{
-Prints a fitted RoBSA object
-}
-\seealso{
-\code{\link[=RoBSA]{RoBSA()}}
+Print the original fit call and the model overview from
+\code{summary(x, type = "models")}. Use \code{coef(x)} for predictor estimates.
 }

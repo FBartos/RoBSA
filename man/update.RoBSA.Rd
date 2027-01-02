@@ -2,7 +2,7 @@
 % Please edit documentation in R/main.R
 \name{update.RoBSA}
 \alias{update.RoBSA}
-\title{Updates a fitted RoBSA object}
+\title{Update a fitted survival ensemble}
 \usage{
 \method{update}{RoBSA}(
   object,
@@ -11,7 +11,7 @@
   priors = NULL,
   test_predictors = "",
   distribution = NULL,
-  model_weights = 1,
+  model_weights = NULL,
   prior_beta_null = get_default_prior_beta_null(),
   prior_beta_alt = get_default_prior_beta_alt(),
   prior_factor_null = get_default_prior_factor_null(),
@@ -27,125 +27,93 @@
   parallel = NULL,
   autofit_control = NULL,
   convergence_checks = NULL,
-  save = "all",
+  save = NULL,
   seed = NULL,
-  silent = TRUE,
+  silent = NULL,
   ...
 )
 }
 \arguments{
-\item{object}{a fitted RoBSA object}
+\item{object}{A \code{\link[=RoBSA]{RoBSA()}} fit saved with \code{save = "all"}.}
 
-\item{refit_failed}{whether failed models should be refitted. Relevant only
-if new priors or \code{prior_weights} are not supplied. Defaults to \code{TRUE}.}
+\item{refit_failed}{Retry failed models with positive weight. When
+reassessing a retained chain that failed convergence checks, reuse it
+if the new criteria accept it and sampling settings were left unchanged.
+Retries also apply when appending or reweighting models. Use \code{FALSE}
+to reassess without retrying failures. Models enabled for the first
+time still need fitting.}
 
-\item{formula}{formula for the survival model}
+\item{formula}{Optional two-sided formula for the added models. Use the
+same response and compatible predictor scaling, factor coding and
+interaction order. The default uses the union of existing predictors.
+An omitted term contributes zero to a nested model.}
 
-\item{priors}{names list of prior distributions for each
-predictor. It allows users to specify both the null and alternative
-hypothesis prior distributions by assigning a named list
-(with \code{"null"} and \code{"alt"} object) to the predictor}
+\item{priors}{Term and family priors for added models as in \code{\link[=RoBSA]{RoBSA()}}.
+If omitted, reuse the most recent alternative and last declared null
+for each term, and the stored family priors. A missing null uses the
+corresponding default. Supplying a list, even a partial one, uses
+defaults for unspecified entries instead of copying term-specific
+and family-specific declarations from \code{object$plan}.}
 
-\item{test_predictors}{vector of predictor names
-to be tested with Bayesian model-averaged testing.
-Defaults to \code{NULL}, no parameters are tested.}
+\item{test_predictors}{Terms to test in added models. The default \code{""}
+tests none, as does \code{FALSE}. Give labels to test a subset or \code{TRUE} or \code{NULL} to
+test all terms in the added formula.}
 
-\item{distribution}{a distribution of the new model.}
+\item{distribution}{One or more distinct family names as in \code{\link[=RoBSA]{RoBSA()}}.
+Supply this argument to append models, including additional models
+from a family already fitted.}
 
-\item{model_weights}{either a single value specifying prior model weight
-of a newly specified model using priors argument, or a vector of the
-same length as already fitted models to update their prior weights.}
+\item{model_weights}{With \code{distribution}, give one weight per added family
+(default one), multiplied by the chosen prior weights of all predictor
+terms. Otherwise replace the complete vector of model weights in model
+order, or name it by every ID in \code{object$plan$grid$id}. Repeated
+configurations acquire suffixes \verb{#1}, \verb{#2}, etc. Use finite nonnegative
+weights with at least one positive entry. A zero disables a family on
+addition or a single model on reweighting. The added weights enter
+the same normalization as the existing unnormalized model weights.
+Reweighting replaces those weights directly, without any further
+multiplication by prior weights.}
 
-\item{prior_beta_null}{default prior distribution for the
-null hypotheses of continuous predictors}
+\item{prior_beta_null, prior_beta_alt}{Explicit replacements for the
+inherited continuous predictor defaults in added models.}
 
-\item{prior_beta_alt}{default prior distribution for the
-alternative hypotheses of continuous predictors}
+\item{prior_factor_null, prior_factor_alt}{Explicit replacements for the
+inherited factor defaults in added models. Keep existing factor coding.}
 
-\item{prior_factor_null}{default prior distribution for the
-null hypotheses of categorical predictors}
+\item{prior_intercept, prior_aux}{Family-specific replacements for the
+intercept and auxiliary priors in added models. Existing models keep
+their priors. See \code{\link[=RoBSA]{RoBSA()}} for the roles of the priors.}
 
-\item{prior_factor_alt}{default prior distribution for the
-alternative hypotheses of categorical predictors}
+\item{chains, adapt, burnin, sample, thin, autofit, parallel, autofit_control, seed}{Sampling settings as in \code{\link[=RoBSA]{RoBSA()}}. Omitted settings inherit the fit's
+values. Supply these only for new models or retries, including models
+enabled for the first time. Use \code{\link[=RoBSA]{RoBSA()}} to resample successful models.
+An explicit \code{seed = NULL} clears the seed.}
 
-\item{prior_intercept}{named list containing prior
-distribution for the intercepts (with names corresponding
-to the distributions)}
+\item{convergence_checks}{New final criteria from \code{\link[=set_convergence_checks]{set_convergence_checks()}}.
+Omit to keep the current checks or pass \code{NULL} to disable them.}
 
-\item{prior_aux}{named list containing prior
-distribution for the auxiliary parameters (with names corresponding
-to the distributions)}
+\item{save, silent}{Storage and progress settings as in \code{\link[=RoBSA]{RoBSA()}}.
+\code{NULL} retains the fit's settings.}
 
-\item{chains}{a number of chains of the MCMC algorithm.}
-
-\item{adapt}{length of the adaptation phase in draws per chain at the
-thinning \code{thin}: where a sampler adapts, each chain runs
-\code{adapt * thin} adaptation iterations. Defaults to the original fit's setting.}
-
-\item{burnin}{length of burn-in in draws per chain at the thinning
-\code{thin}, like \code{sample}: each chain runs \code{burnin * thin}
-burn-in iterations. Defaults to the original fit's setting.}
-
-\item{sample}{number of draws to retain per chain when fitting a model.
-Each chain runs \code{sample * thin} sampling iterations before any autofit extensions.
-Defaults to the original fit's setting.}
-
-\item{thin}{number of iterations per retained draw, at which \code{adapt},
-\code{burnin} and \code{sample} count draws. Defaults to the original fit's setting.}
-
-\item{autofit}{whether the model should be fitted until the convergence
-criteria (specified in \code{autofit_control}) are satisfied. Defaults to
-\code{TRUE}.}
-
-\item{parallel}{whether the individual models should be fitted in parallel.
-Defaults to \code{FALSE}. The implementation is not completely stable
-and might cause a connection error.}
-
-\item{autofit_control}{allows to pass autofit control settings with the
-\code{\link[=set_autofit_control]{set_autofit_control()}} function. See \code{?set_autofit_control} for
-options and default settings.}
-
-\item{convergence_checks}{automatic convergence checks to assess the fitted
-models, passed with \code{\link[=set_convergence_checks]{set_convergence_checks()}} function. See
-\code{?set_convergence_checks} for options and default settings.}
-
-\item{save}{whether all models posterior distributions should be kept
-after obtaining a model-averaged result. Defaults to \code{"all"} which
-does not remove anything. Set to \code{"min"} to significantly reduce
-the size of final object, however, some model diagnostics and further
-manipulation with the object will not be possible.}
-
-\item{seed}{a seed to be set before model fitting, marginal likelihood
-computation, and posterior mixing for reproducibility of results. Defaults
-to \code{NULL} - no seed is set.}
-
-\item{silent}{whether all print messages regarding the fitting process
-should be suppressed. Defaults to \code{TRUE}. Note that \code{parallel = TRUE}
-also suppresses all messages.}
-
-\item{...}{additional arguments.}
+\item{...}{Optional logical \code{is_JASP} to use available JASP progress
+callbacks outside the model worker pool.}
 }
 \value{
-\code{update.RoBSA} returns an object of class 'RoBSA'.
+A new \code{RoBSA} record with updated probabilities and summaries.
+Its stored call is the original \code{\link[=RoBSA]{RoBSA()}} call.
 }
 \description{
-\code{update.RoBSA} can be used to
-\enumerate{
-\item{add an additional model to an existing \code{"RoBSA"} object by
-specifying the distribution, and either null or alternative priors
-for each parameter and prior weight of the model,}
-\item{change the prior weights of fitted models by specifying a vector
-\code{prior_weights} of the same length as the fitted models,}
-\item{refitting models that failed to converge with updated settings
-of control parameters,}
-\item{or changing the convergence criteria and recalculating the ensemble
-results by specifying new \code{control} argument and setting
-\code{refit_failed == FALSE}.}
-}
+Add models, replace model weights, retry failed components or reassess
+retained chains under different diagnostic limits. Successful fits keep
+their original draws.
 }
 \details{
-See \code{\link[=RoBSA]{RoBSA()}} for more details.
+Changing the final checks reassesses retained sampled models and
+chains that failed those checks. Disabling a successful model preserves
+its fit for reuse. The table marks it \code{excluded} while its weight is
+zero. Terms absent from some models count as tested in the combined
+ensemble. Use \code{\link[=check_RoBSA]{check_RoBSA()}} to inspect recorded warnings.
 }
 \seealso{
-\code{\link[=RoBSA]{RoBSA()}}, \code{\link[=summary.RoBSA]{summary.RoBSA()}}, \code{\link[=prior]{prior()}}, \code{\link[=check_setup]{check_setup()}}
+\code{\link[=check_RoBSA]{check_RoBSA()}}, \code{\link[=summary.RoBSA]{summary.RoBSA()}}, \code{\link[=check_setup]{check_setup()}}
 }

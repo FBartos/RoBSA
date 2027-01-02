@@ -1,3 +1,25 @@
+## development version
+### changes
+- fit accelerated failure time models with the new BayesTools runtime and refit earlier analyses
+- handle left and interval censoring as well as right censoring
+- share calculations for repeated predictors and jointly sample eligible Gamma models, which can change seeded draws
+- use joint weighted posterior draws for estimates and predictions
+- prepare survival, model and diagnostic plots for rendering in another session
+- draw plots in the shared BayesTools style, with factor terms shown by level
+- `summary()` and `predict()` tables use `Mean`, `SD`, `Median` and `CI_` columns, and `as.data.frame()` stacks the summary tables
+- tables print Bayes factors with digits that suit their size, and those below one as `1/x`
+- report fit and evidence failures separately from excluded and constant models
+- priors of factors with orthonormal or meandif contrasts need an `mnormal`, `mt` or `mcauchy` distribution, and others a univariate one
+- `coef()` and conditional tables show the effect of each factor level, in the declared coding, instead of the contrast coordinates
+
+### fixes
+- `summary()`, `coef()` and `predict()` work with transformed predictors such as `log(x)`, `poly(x, 2)` and `factor(k)`
+- `exp_aft_r()` and the other random survival times drew dependent values if there were more parameters than draws
+- `predict()` for a single time or a single row used the wrong draws
+- interval-censored observations were matched to the wrong rows of the predictors, results of such analyses change
+- `update()` could use the wrong priors and miss the alternative models
+- sign and log scale of the gamma intercept in `extract_flexsurv()`, which changes priors calibrated with it
+
 ## version 1.2.0
 ### changes
 - fit models directly with rjags and require JAGS 5 or later (seeded draws differ from earlier versions)

@@ -2,7 +2,7 @@
 % Please edit documentation in R/summary.R
 \name{summary.RoBSA}
 \alias{summary.RoBSA}
-\title{Summarize fitted RoBSA object}
+\title{Summarize a survival ensemble}
 \usage{
 \method{summary}{RoBSA}(
   object,
@@ -20,74 +20,117 @@
 )
 }
 \arguments{
-\item{object}{a fitted RoBSA object.}
+\item{object}{A fitted \code{\link[=RoBSA]{RoBSA()}} object.}
 
-\item{type}{whether to show the overall RoBSA results (\code{"ensemble"}),
-an overview of the individual models (\code{"models"}), or detailed summary
-for the individual models (\code{"individual"}).}
+\item{type}{Use \code{"ensemble"} for model-averaged results, \code{"models"}
+for a model overview, \code{"diagnostics"} for Monte Carlo errors, ESS and
+R-hat by model and free coefficient, or \code{"individual"} for estimates
+by active model. Unambiguous abbreviations are accepted.}
 
-\item{conditional}{show the conditional estimates (assuming that the
-alternative is true). Defaults to \code{FALSE}. Only available for
-\code{type == "conditional"}.}
+\item{conditional}{Add ensemble estimates for each term conditional on
+its own alternative, where available. Always included terms retain
+their full population. Terms with no active alternative are omitted.
+This option has no effect on model or diagnostic tables. Do not combine
+with \code{type = "individual"}.}
 
-\item{exp}{whether exponents of the regression estimates should be also presented}
+\item{exp}{Append \code{exp(Mean)}, \code{exp(Median)} and \code{exp(CI_...)} to
+ensemble and individual estimates. Auxiliary entries receive \code{NA}
+in these columns. The transformation comes after summarizing. Thus
+\code{exp(Mean)} exponentiates the posterior mean on the log scale.}
 
-\item{parameters}{character vector of parameters (or a
-named list with of character vectors for summary and
-diagnostics tables) specifying the parameters
-(and their grouping) for the summary table}
+\item{parameters}{Add intercept and auxiliary estimates by family to the
+ensemble summary or their priors to the model overview.}
 
-\item{probs}{quantiles of the posterior samples to be displayed.
-Defaults to \code{c(.025, .50, .975)}}
+\item{probs}{Quantile probabilities in the range from zero to one for
+the weighted empirical distribution. The median always has its own
+column. Use \code{NULL} for no additional quantiles.}
 
-\item{logBF}{show log of the BFs. Defaults to \code{FALSE}.}
+\item{logBF}{Report natural logarithms of ensemble Bayes factors.}
 
-\item{BF01}{show BF in support of the null hypotheses. Defaults to
-\code{FALSE}.}
+\item{BF01}{Report evidence against inclusion or family membership
+instead of evidence in favor.}
 
-\item{transform_factors}{Whether factors with orthonormal prior
-distributions should be transformed to differences from the grand mean. Defaults
-to \code{TRUE}.}
+\item{transform_factors}{Report ensemble contributions by factor level,
+including reference levels, using the fitted coding. Centered contrasts
+give deviations from the unweighted grand mean across levels. Treatment
+coding gives differences from the first level. For interactions,
+slopes are per fitted design unit. Use \code{FALSE} for the underlying
+coefficients. Individual summaries use fitted coefficients.}
 
-\item{short_name}{whether the prior distribution names should be
-shortened. Defaults to \code{FALSE}.}
+\item{short_name}{Use short prior labels in the model overview.}
 
-\item{remove_spike_0}{whether prior distributions equal to spike
-at 0 should be removed from the \code{prior_list}}
+\item{remove_spike_0}{Suppress zero point labels in the model overview.}
 
-\item{...}{additional arguments}
+\item{...}{Reserved. Additional arguments are rejected.}
 }
 \value{
-summary of a RoBSA object
-
-\code{summary.RoBSA} returns a list of tables of class 'BayesTools_table'.
+A \code{summary.RoBSA} object inheriting from \code{bt_table_set}.
+The ensemble includes \code{components_distributions} and, where applicable,
+\code{components} and \code{estimates}. Optional tables are \code{estimates_conditional},
+\code{estimates_intercept} and \code{estimates_aux}. Other types return a table
+named \code{models}, \code{diagnostics} or \code{individual}. Access tables by name
+or use \code{as.data.frame()} to stack them at full precision. The
+\code{component} column of the stacked result identifies the population,
+for example \code{conditional/treatment}, \code{family/weibull-aft} or \code{model/2}.
 }
 \description{
-\code{summary.RoBSA} creates a numerical
-summary of the RoBSA object.
+Compare families and predictor hypotheses, inspect individual models
+and review the numerical diagnostics of sampled coefficients.
 }
-\note{
-See \code{\link[=diagnostics]{diagnostics()}} for visual convergence checks of the individual models.
+\details{
+For each family or tested term, \code{n_models} counts active models in
+that family or using the term's alternative. \code{prior_prob} sums their
+effective prior probabilities and \code{post_prob} sums their posterior
+probabilities. \code{BF10} divides posterior odds by prior odds against all
+other active models. A declared nonzero null belongs to the comparison
+group. A one-sided model space gives \code{NA} for the Bayes factor.
+\code{BF01} reverses the odds comparison and \code{logBF} prefixes the column
+name with \code{log_}. Neither changes the reported probabilities.
+
+Estimates give the posterior \code{Mean}, \code{SD}, \code{Median} and \verb{CI_<probability>}
+quantiles. Ensemble estimates weight models by posterior probability
+and include the null contributions. Conditional estimates renormalize
+the weights separately for each term. Intercept and auxiliary summaries
+condition on family, regardless of \code{conditional}. The exponential family
+has no auxiliary. Within each model the draws have equal weight.
+
+Predictor contributions and intercepts are on the fitted log time
+scale. With \code{rescale_data = TRUE}, a numeric main effect is per sample
+SD. An interaction row gives only that term's contribution. For example,
+under treatment coding, add the main slope to the interaction slope
+to obtain a level-specific slope. Use \code{\link[=predict.RoBSA]{predict.RoBSA()}} to combine
+terms within each draw. Auxiliary parameters are on their original
+shape or log-time SD scale.
+
+The model overview identifies models by number in \code{parameter}. It
+distinguishes specified and effective prior probabilities and reports
+log marginal likelihoods and posterior probabilities. See \code{\link[=RoBSA]{RoBSA()}}
+for the model fields. The diagnostic table reports \code{MCMC_error},
+its ratio to posterior SD (\code{MCMC_SD_error}), \code{ESS} and \code{R_hat} for
+retained free coefficients, including those from excluded models
+with diagnostics. The model and diagnostic tables remain available
+when averaging fails. Compact fits require the default quantiles and
+factor transformation for estimate summaries. Use \code{\link[=check_RoBSA]{check_RoBSA()}}
+to retrieve fit warnings. The summary tables omit these messages.
 }
 \examples{
 \dontrun{
-# (execution of the example takes several minutes)
-# example from the README (more details and explanation therein)
 data(cancer, package = "survival")
 priors <- calibrate_quartiles(median_t = 5, iq_range_t = 10, prior_sd = 0.5)
 df <- data.frame(
   time         = veteran$time / 12,
   status       = veteran$status,
-  treatment    = factor(ifelse(veteran$trt == 1, "standard", "new"), levels = c("standard", "new")),
+  treatment    = factor(veteran$trt, levels = 1:2, labels = c("standard", "new")),
   karno_scaled = veteran$karno / 100
 )
-RoBSA.options(check_scaling = FALSE)
+old <- RoBSA.options()
+RoBSA.options(check_scaling = FALSE, max_cores = 2L)
 fit <- RoBSA(
   Surv(time, status) ~ treatment + karno_scaled,
   data   = df,
   priors = list(
-    treatment    = prior_factor("normal", parameters = list(mean = 0.30, sd = 0.15),
-                                truncation = list(0, Inf), contrast = "treatment"),
+    treatment    = prior_factor("normal", list(mean = 0.30, sd = 0.15),
+                                list(0, Inf), contrast = "treatment"),
     karno_scaled = prior("normal", parameters = list(mean = 0, sd = 1))
   ),
   test_predictors = "treatment",
@@ -95,29 +138,18 @@ fit <- RoBSA(
   prior_aux       = priors[["aux"]],
   parallel = TRUE, seed = 1
 )
-
-# summary can provide many details about the model
+do.call(RoBSA.options, old)
 summary(fit)
-
-# note that the summary function contains additional arguments
-# that allow to obtain a specific output, i.e, the conditional estimates
-# (assuming that the non-null models are true) can be obtained
+# Condition each term on its own alternative.
 summary(fit, conditional = TRUE)
-
-# overview of the models and their prior and posterior probability, marginal likelihood,
-# and inclusion Bayes factor:
+# Compare model probabilities and log marginal likelihoods.
 summary(fit, type = "models")
-
-# and the model diagnostics overview, containing maximum R-hat and minimum ESS across parameters
-# but see '?diagnostics' for diagnostics plots for individual model parameters
+# Inspect free coefficients by model. See diagnostics() for plots.
 summary(fit, type = "diagnostics")
-
-# summary of individual models and their parameters can be further obtained by
 summary(fit, type = "individual")
-
 }
-
 }
 \seealso{
-\code{\link[=RoBSA]{RoBSA()}}, \code{\link[=diagnostics]{diagnostics()}}, \code{\link[=check_RoBSA]{check_RoBSA()}}
+\code{\link[=diagnostics]{diagnostics()}}, \code{\link[=check_RoBSA]{check_RoBSA()}}, \code{\link[=survival_samples]{survival_samples()}},
+\link[=summary-extract]{Extracting summary tables}
 }
