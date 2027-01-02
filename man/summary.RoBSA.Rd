@@ -105,8 +105,9 @@ Predictor contributions and intercepts are on the log time scale, in the units o
 supplied predictors unless \code{standardized_coefficients = TRUE}. With \code{rescale_data = TRUE} the
 predictors were centered for the fit. In original units a coefficient then
 contains parts of its interactions, and a formula without a lower-order term,
-such as \code{~ x:z}, has rows for \code{x} and \code{z}, too. Conditional rows
-use the models in which one of these terms has its alternative. Notes below the table say so.
+such as \code{~ x:z}, has rows for \code{x} and \code{z}, too. Notes below the table say so. Conditional rows use
+the models with the alternative of their own term, in both units. Those of a term that the formula leaves
+out use the models with one of the interactions behind it.
 The tests and the priors in the model overview refer to the predictors as fitted.
 An interaction row gives only that term's contribution. For example,
 under treatment coding, add the main slope to the interaction slope

@@ -23,7 +23,8 @@
 #'    centering moves a part of the interaction into it.
 #' 2. `BayesTools::bt_coefficients()` multiplies the level effects of each term with \eqn{T}.
 #'    Rows of reference levels, which are zero in every model, are left out.
-#' 3. `sources` are the fitted terms with a nonzero weight in the rows of a term.
+#' 3. `sources` are the fitted terms with a nonzero weight in the rows of a term. The `event` of a conditional
+#'    result is the alternative of the term itself or, for a term that the formula leaves out, of one of its sources.
 #'
 #' @section What must not change:
 #' The map applies to joint draws, before any summary. The fitted parameters and
@@ -49,8 +50,9 @@
   sources <- lapply(stats::setNames(nm = unique(map$terms)), function(term) {
     unique(design$terms[colSums(map$matrix[map$terms == term, , drop = FALSE] != 0) > 0])
   })
+  event <- lapply(stats::setNames(nm = names(sources)), function(term) if (term %in% design$terms) term else sources[[term]])
   c(map[c("matrix", "labels", "terms", "cells")],
-    list(sources = sources, notes = if (standardized) character() else .unit_notes(x, original, sources)))
+    list(sources = sources, event = event, notes = if (standardized) character() else .unit_notes(x, original, sources)))
 }
 
 # Notes on the terms that only original units have, and on those that have a part of an
@@ -118,8 +120,8 @@
 #' @section Model and estimand of the contribution of a term:
 #' For the rows \eqn{v=Mb} of a term in `.coefficient_map()`, report the marginal posterior of
 #' each \eqn{v_j}, in the full ensemble or given
-#' \eqn{\bigcup_{k\in S}\{H_k=1\}}, where \eqn{S} are the fitted terms with a weight in
-#' these rows. In fitted units \eqn{S} is the term itself.
+#' \eqn{\bigcup_{k\in S}\{H_k=1\}}. For a term of the formula \eqn{S} is the term itself, in both units.
+#' For one that only original units have, \eqn{S} are the fitted terms with a weight in its rows.
 #'
 #' @section Derivation:
 #' 1. `.quantity_draws()` multiplies the joint draws by \eqn{M^\top}. Absent terms
@@ -149,10 +151,10 @@
 #' @noRd
 .term_estimates <- function(x, map, conditional = FALSE, probs = c(.025, .975)) {
   terms <- setdiff(unique(map$terms), "intercept")
-  if (conditional) terms <- terms[vapply(terms, function(term) any(.term_event(x, map$sources[[term]])), NA)]
+  if (conditional) terms <- terms[vapply(terms, function(term) any(.term_event(x, map$event[[term]])), NA)]
   if (!length(terms)) return(NULL)
   table <- do.call(rbind, lapply(terms, function(term) {
-    draws <- .quantity_draws(x, map$matrix[map$terms == term, , drop = FALSE], if (conditional) map$sources[[term]])
+    draws <- .quantity_draws(x, map$matrix[map$terms == term, , drop = FALSE], if (conditional) map$event[[term]])
     data.frame(component = if (conditional) paste0("conditional/", term) else "ensemble",
                .estimate_table(draws$values, draws$log_weight, probs), check.names = FALSE)
   }))
@@ -460,8 +462,9 @@ NULL
 #' supplied predictors unless `standardized_coefficients = TRUE`. With `rescale_data = TRUE` the
 #' predictors were centered for the fit. In original units a coefficient then
 #' contains parts of its interactions, and a formula without a lower-order term,
-#' such as `~ x:z`, has rows for `x` and `z`, too. Conditional rows
-#' use the models in which one of these terms has its alternative. Notes below the table say so.
+#' such as `~ x:z`, has rows for `x` and `z`, too. Notes below the table say so. Conditional rows use
+#' the models with the alternative of their own term, in both units. Those of a term that the formula leaves
+#' out use the models with one of the interactions behind it.
 #' The tests and the priors in the model overview refer to the predictors as fitted.
 #' An interaction row gives only that term's contribution. For example,
 #' under treatment coding, add the main slope to the interaction slope

@@ -27,7 +27,7 @@
     .fail(paste0("Unknown parameter '", parameter, "'. Use ", if (added) "'standardized_coefficients = FALSE' for this term, ",
                  "a term or a coefficient that summary() prints, 'intercept' or 'aux'."))
   }
-  list(basis = map$matrix[rows, , drop = FALSE], term = term, sources = setdiff(map$sources[[term]], "intercept"),
+  list(basis = map$matrix[rows, , drop = FALSE], term = term, event = setdiff(map$event[[term]], "intercept"),
        per_family = term == "intercept")
 }
 
@@ -47,7 +47,7 @@
 #'
 #' @section Derivation:
 #' 1. `.coefficient_map()` supplies `basis` with rows \eqn{c^\top}. Omit exponential rows for `aux`.
-#'    With `sources` keep the models in which one of these terms has its alternative.
+#'    With `event` keep the models in which one of these terms has its alternative.
 #' 2. Multiply joint draws by the transpose of `basis`. From
 #'    `BayesTools::bt_sample_masks()`, `free` marks non-atomic coordinates.
 #'    An `atom` is present exactly when
@@ -70,18 +70,18 @@
 #'
 #' @param x Fitted ensemble.
 #' @param basis Weights of the fitted coefficients, one row for each quantity.
-#' @param sources Terms of which one has its alternative, or `NULL` for all models.
+#' @param event Terms of which one has its alternative, or `NULL` for all models.
 #' @param family One family, or `NULL` for all.
 #' @return Model indices, log weights, values and atom indicators.
 #' @noRd
-.quantity_draws <- function(x, basis, sources = NULL, family = NULL) {
+.quantity_draws <- function(x, basis, event = NULL, family = NULL) {
   joint <- survival_samples(x)
   info <- BayesTools::bt_sample_info(joint)
   ids <- colnames(basis)[colSums(basis != 0) > 0]
   basis <- basis[, ids, drop = FALSE]
   model <- x$rows[info$model]
   keep <- if (!is.null(family)) x$table$family[model] == family else !"aux" %in% ids | x$table$family[model] != "exp-aft"
-  if (!is.null(sources)) keep <- keep & .term_event(x, sources)[info$model]
+  if (!is.null(event)) keep <- keep & .term_event(x, event)[info$model]
   if (!any(keep)) .fail("No active model has the selected quantity.")
   free <- !BayesTools::bt_sample_masks(joint)$atom[keep, ids, drop = FALSE]
   list(model = model[keep], log_weight = info$log_weight[keep],
@@ -279,7 +279,7 @@
 .posterior_panels <- function(x, parameter, conditional, prior, title, standardized) {
   target <- .resolve_plot(x, parameter, standardized)
   if (conditional && target$per_family) .fail("Condition on a predictor term.")
-  draws <- .quantity_draws(x, target$basis, if (conditional) target$sources)
+  draws <- .quantity_draws(x, target$basis, if (conditional) target$event)
   labels <- rownames(target$basis)
   colours <- BayesTools::bt_palette(length(labels))
   panels <- .panel_rows(x, target, draws)
@@ -364,7 +364,7 @@
       !order %in% c("increasing", "decreasing")) .fail("Unknown model order or sorting key.")
   target <- .resolve_plot(x, parameter, standardized)
   if (conditional && target$per_family) .fail("Condition on a predictor term.")
-  draws <- .quantity_draws(x, target$basis, if (conditional) target$sources)
+  draws <- .quantity_draws(x, target$basis, if (conditional) target$event)
   labels <- rownames(target$basis)
   panels <- .panel_rows(x, target, draws)
   specs <- lapply(names(panels), function(name) lapply(seq_along(labels), function(k) {

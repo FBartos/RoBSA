@@ -109,11 +109,27 @@ test_that("models without a term have a part of its interaction", {
   s <- summary(f,conditional=TRUE)
   expect_match(paste(capture.output(print(s)),collapse=" "),"The inclusion of x, z refers to the means",fixed=TRUE)
   info <- BayesTools::bt_sample_info(survival_samples(f))
-  on <- rowSums(f$plan$grid$included[f$rows[info$model],c("x","x:z")])>0
+  # A term of the formula is conditional on its own alternative in both units.
+  on <- f$plan$grid$included[f$rows[info$model],"x"]>0
   values <- RoBSA:::.quantity_draws(f,RoBSA:::.coefficient_map(f)$matrix["x",,drop=FALSE])$values[on]
   weight <- exp(info$log_weight)[on]
   given <- s$estimates_conditional
   expect_equal(given$Mean[given$parameter=="x"],sum(values*weight)/sum(weight))
+  fitted <- summary(f,conditional=TRUE,standardized_coefficients=TRUE)$estimates_conditional
+  expect_identical(given$component,fitted$component)
+  # One that only original units have needs the interaction behind it.
+  f <- .coding_fit(Surv(time,status)~x:z)
+  info <- BayesTools::bt_sample_info(survival_samples(f))
+  on <- f$plan$grid$included[f$rows[info$model],"x:z"]>0
+  values <- RoBSA:::.quantity_draws(f,RoBSA:::.coefficient_map(f)$matrix["x",,drop=FALSE])$values[on]
+  weight <- exp(info$log_weight)[on]
+  given <- summary(f,conditional=TRUE)$estimates_conditional
+  expect_equal(given$Mean[given$parameter=="x"],sum(values*weight)/sum(weight))
+})
+
+test_that("both sides of a pair of priors are checked", {
+  expect_error(.coding_fit(Surv(time,status)~f,priors=list(f=list(null=0,alt=prior("normal",list(0,1))))),
+               "Supply a BayesTools prior for 'f'",class="RoBSA_error")
 })
 
 test_that("compact fits keep the default units and coding", {

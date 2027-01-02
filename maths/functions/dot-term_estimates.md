@@ -14,8 +14,8 @@ Supplies term summaries and the means returned by `coef.RoBSA()`.
 
 For the rows $`v=Mb`$ of a term in [`.coefficient_map()`](dot-coefficient_map.md), report the marginal posterior of
 each $`v_j`$, in the full ensemble or given
-$`\bigcup_{k\in S}\{H_k=1\}`$, where $`S`$ are the fitted terms with a weight in
-these rows. In fitted units $`S`$ is the term itself.
+$`\bigcup_{k\in S}\{H_k=1\}`$. For a term of the formula $`S`$ is the term itself, in both units.
+For one that only original units have, $`S`$ are the fitted terms with a weight in its rows.
 
 ## Derivation
 

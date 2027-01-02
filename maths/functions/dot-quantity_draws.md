@@ -21,7 +21,7 @@ point mass occurs when every contributing coordinate is fixed in that row.
 ## Derivation
 
 **Step 1.** [`.coefficient_map()`](dot-coefficient_map.md) supplies `basis` with rows $`c^\top`$. Omit exponential rows for `aux`.
-With `sources` keep the models in which one of these terms has its alternative.
+With `event` keep the models in which one of these terms has its alternative.
 
 **Step 2.** Multiply joint draws by the transpose of `basis`. From
 `BayesTools::bt_sample_masks()`, `free` marks non-atomic coordinates.

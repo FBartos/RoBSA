@@ -25,7 +25,8 @@ units $`T`$ is the identity.
    centering moves a part of the interaction into it.
 2. `BayesTools::bt_coefficients()` multiplies the level effects of each term with $`T`$.
    Rows of reference levels, which are zero in every model, are left out.
-3. `sources` are the fitted terms with a nonzero weight in the rows of a term.
+3. `sources` are the fitted terms with a nonzero weight in the rows of a term. The `event` of a conditional
+   result is the alternative of the term itself or, for a term that the formula leaves out, of one of its sources.
 
 ## What must not change
 

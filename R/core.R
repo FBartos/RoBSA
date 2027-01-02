@@ -678,6 +678,7 @@ NULL
         (!is.list(entry) || length(entry)!=2L || !setequal(names(entry),c("alt","null")))) {
       .fail(sprintf("Use one prior or a named null and alt pair for '%s'.",term))
     }
+    for (law in if (inherits(entry,"bt_law")) list(entry) else entry) .check_law(law,term)
   }
   contrasts <- .factor_contrasts(names(initial$contrast),priors,defaults$factor$alt,inherited)
   design <- if (identical(contrasts,initial$contrast) || !length(contrasts)) initial else
