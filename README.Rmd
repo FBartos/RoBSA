@@ -34,8 +34,9 @@ draw_survival_plot(panel)
 The exponential, Weibull, log-normal, log-logistic and gamma families
 support exact, right-censored, left-censored and interval-censored times.
 A positive slope increases the log time scale. Set `rescale_data = TRUE`
-for continuous predictors measured in sample SDs. Factors use treatment
-coding by default. Choose a contrast explicitly for custom factor laws.
+for priors of continuous predictors per sample SD. `summary()` reports
+coefficients in the units of the data unless `standardized_coefficients = TRUE`.
+Factors use treatment coding by default. Choose a contrast explicitly for custom factor laws.
 
 Each predictor's alternative and null are separate hypotheses. With
 `test_predictors = FALSE` the analysis estimates all supplied slopes.

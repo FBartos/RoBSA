@@ -6,8 +6,8 @@ Defines the design and candidate term laws for the model grid.
 | | |
 | --- | --- |
 | Function | `.term_plan()` in [R/core.R](../../R/core.R) |
-| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.check_improper()`](dot-check_improper.md), [`.factor_choices()`](dot-factor_choices.md), [`.score()`](dot-score.md) |
-| Referred to by | [`.factor_choices()`](dot-factor_choices.md) |
+| Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.check_improper()`](dot-check_improper.md), [`.default_factor_prior()`](dot-default_factor_prior.md), [`.factor_contrasts()`](dot-factor_contrasts.md), [`.score()`](dot-score.md) |
+| Referred to by | [`.factor_contrasts()`](dot-factor_contrasts.md) |
 | Name also occurs in | `.plan()` |
 
 ## Model and estimand of the log time predictor
@@ -40,7 +40,8 @@ standard normal density. Exponential has no auxiliary.
 3. `RoBSA::prior_factor()` defaults to orthonormal coding and passes
    the contrast explicitly to `BayesTools::prior_factor()`, whose default
    is `meandif`. The fitting templates in `RoBSA()` use treatment coding.
-   Rebuild `design` if [`.factor_choices()`](dot-factor_choices.md) changes the contrasts.
+   Rebuild `design` if [`.factor_contrasts()`](dot-factor_contrasts.md) changes the contrasts.
+4. [`.default_factor_prior()`](dot-default_factor_prior.md) adapts the default of the alternative to the contrasts of each term.
 
 ## What must not change
 

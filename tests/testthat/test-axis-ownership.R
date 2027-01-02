@@ -7,12 +7,15 @@
              x=seq(-1.1,1.1,length.out=12),z=rep(c(-1,1,-.5,.5),3))
 }
 
-test_that("a nonreference interaction axis cannot silently use treatment coding", {
+test_that("a factor without a main effect has the contrast of the default prior", {
   d <- .axis_data()
   priors <- list(intercept=list("exp-aft"=prior("point",list(0))),
     g=prior_factor("point",list(.2),contrast="independent"),
     "g:h"=prior_factor("point",list(.3),contrast="independent"))
-  f <- RoBSA(Surv(time,status)~g+g:h,d,distributions="exp-aft",priors=priors,test_predictors=FALSE)
+  treatment <- RoBSA(Surv(time,status)~g+g:h,d,distributions="exp-aft",priors=priors,test_predictors=FALSE,only_priors=TRUE)
+  expect_identical(treatment$design$contrast,c(g="independent",h="treatment"))
+  f <- RoBSA(Surv(time,status)~g+g:h,d,distributions="exp-aft",priors=priors,test_predictors=FALSE,
+             prior_factor_alt=prior_factor("normal",list(0,1),contrast="independent"))
   expect_identical(f$plan$design$contrast,c(g="independent",h="independent"))
   expect_equal(sum(f$plan$design$terms=="g:h"),9)
   expect_equal(f$table$logml,sum(-.5*d$status-exp(-.5)*d$time),tolerance=1e-10)
@@ -25,7 +28,9 @@ test_that("interaction-only contrasts and point nulls use a consistent declared 
   for (basis in c("orthonormal","meandif","independent")) {
     law <- prior_factor(if (basis=="independent") "normal" else "mnormal",list(0,.35),contrast=basis)
     models <- check_setup(Surv(time,status)~g:h,d,distributions="exp-aft",
-                          priors=list("g:h"=law),models=TRUE)
+                          prior_factor_alt=law,models=TRUE)
+    # the prior of an interaction sets no contrast
+    expect_error(check_setup(Surv(time,status)~g:h,d,priors=list("g:h"=law),silent=TRUE),class="BayesTools_contrast_prior")
     design <- models[[1L]]$design
     expect_identical(design,models[[2L]]$design)
     expect_equal(unname(design$contrast),rep(basis,2L))
@@ -42,37 +47,36 @@ test_that("interaction-only contrasts and point nulls use a consistent declared 
     expect_equal(unname(design$matrix[,design$terms=="g:h"]),unname(product),tolerance=1e-10)
     mixed <- check_setup(Surv(time,status)~g+g:h,d,distributions="exp-aft",
                          priors=list(g=law,"g:h"=law),models=TRUE)
-    expect_equal(unname(mixed[[1L]]$design$contrast),rep(basis,2L))
+    expect_identical(mixed[[1L]]$design$contrast,c(g=basis,h="treatment"))
   }
 })
 
-test_that("unowned axes use explicit coding independent of input order", {
+test_that("the prior of the main effect alone sets the contrast of a factor", {
   d <- .axis_data()
   centered <- prior_factor("mnormal",list(0,.5),contrast="orthonormal")
   treatment <- prior_factor("normal",list(0,.5),contrast="treatment")
-  plan <- function(priors) RoBSA(Surv(time,status)~x:g+g:z,d,priors=priors,
-    distributions="exp-aft",only_priors=TRUE,rescale_data=TRUE)
-  p <- plan(list("g:z"=centered))
-  q <- plan(list("x:g"=centered))
+  plan <- function(priors,formula=Surv(time,status)~x:g+g:z,...) RoBSA(formula,d,priors=priors,
+    distributions="exp-aft",only_priors=TRUE,rescale_data=TRUE,...)
+  for (key in c("g:z","x:g")) expect_error(plan(setNames(list(centered),key)),class="BayesTools_contrast_prior")
+  expect_identical(plan(list("g:z"=treatment))$design$contrast,c(g="treatment"))
+  p <- plan(list("g:z"=centered),prior_factor_alt=centered)
   expect_identical(p$design$contrast,c(g="orthonormal"))
-  expect_identical(p$design$matrix,q$design$matrix)
-  expect_equal(p$choices[["x:g"]]$alt$parameters,list(mean=0,sd=1))
-  expect_error(plan(list("x:g"=centered,"g:z"=treatment)),class="RoBSA_contrast_error")
-  expect_error(plan(list("g:z"=list(alt=centered,null=treatment))),class="RoBSA_contrast_error")
-  declared_null <- plan(list("g:z"=list(alt=prior("point",list(0)),null=centered)))
-  expect_identical(declared_null$design$contrast,c(g="orthonormal"))
-  expect_error(check_setup(Surv(time,status)~g*h,d,
-    priors=list(g=centered,h=treatment,"g:h"=centered)),class="RoBSA_contrast_error")
-  # A zero point has no basis preference against a nonzero law.
-  neutral <- prior_factor("point",list(0),contrast="treatment")
-  point_main <- check_setup(Surv(time,status)~g+g:h,d,models=TRUE,
-    priors=list(g=neutral,"g:h"=centered),distributions="exp-aft",test_predictors=FALSE)
-  expect_identical(point_main[[1L]]$design$contrast,c(g="orthonormal",h="orthonormal"))
-  # With no conflicting explicit interaction law the main effects own
-  # their individual bases and the default normal applies on the product.
-  fit <- RoBSA(Surv(time,status)~g*h,d,priors=list(g=centered,h=treatment),
-               distributions="exp-aft",only_priors=TRUE)
-  expect_identical(fit$design$contrast,c(g="orthonormal",h="treatment"))
+  expect_error(plan(list("g:z"=list(alt=centered,null=treatment)),prior_factor_alt=centered),class="BayesTools_contrast_prior")
+  # both hypotheses of a main effect have one contrast
+  expect_error(plan(list(g=list(alt=centered,null=treatment)),Surv(time,status)~g*x),"orthonormal and treatment",class="RoBSA_contrast_error")
+  expect_identical(plan(list(g=list(alt=prior("point",list(0)),null=centered)),Surv(time,status)~g*x)$design$contrast,c(g="orthonormal"))
+  # a prior of zero states no contrast
+  neutral <- prior_factor("point",list(0),contrast="independent")
+  expect_identical(plan(list(g=neutral),Surv(time,status)~g*x)$design$contrast,c(g="treatment"))
+  # A product with a centered factor has a multivariate prior, by default the standard normal.
+  for (formula in list(Surv(time,status)~g*h,Surv(time,status)~h*g)) {
+    both <- plan(list(g=centered,h=treatment),formula)
+    expect_identical(both$design$contrast[c("g","h")],c(g="orthonormal",h="treatment"))
+    product <- setdiff(names(both$choices),c("g","h"))
+    expect_identical(both$choices[[product]]$alt,prior_factor("mnormal",list(0,1),contrast="orthonormal"))
+    expect_identical(plan(setNames(list(centered,treatment,centered),c("g","h",product)),formula)$choices[[product]]$alt,centered)
+    expect_error(plan(setNames(list(centered,treatment,treatment),c("g","h",product)),formula),class="BayesTools_contrast_prior")
+  }
 })
 
 test_that("adding families preserves reversed interaction axes, priors and original likelihoods", {
@@ -127,12 +131,12 @@ test_that("reactivated components retain or retry failed chains as requested", {
   expect_error(update(relaxed,seed=98),class="RoBSA_input_error")
 })
 
-test_that("a Normal template supplies scales and weights on the fitted mixed basis", {
+test_that("stated default priors supply scales and weights of a product", {
   d <- .axis_data()
   g <- prior_factor("mnormal",list(0,.35),contrast="orthonormal")
   h <- prior_factor("normal",list(0,.35),contrast="treatment")
-  alt <- prior_factor("normal",list(0,.75),contrast="independent",prior_weights=4)
-  null <- prior_factor("normal",list(0,.08),contrast="treatment",prior_weights=3)
+  alt <- prior_factor("mnormal",list(0,.75),contrast="orthonormal",prior_weights=4)
+  null <- prior_factor("mnormal",list(0,.08),contrast="orthonormal",prior_weights=3)
   plan <- RoBSA(Surv(time,status)~g*h,d,priors=list(g=g,h=h),
     prior_factor_alt=alt,prior_factor_null=null,distributions="exp-aft",
     test_predictors="g:h",only_priors=TRUE)
@@ -144,8 +148,8 @@ test_that("a Normal template supplies scales and weights on the fitted mixed bas
   expect_identical(plan$choices$g$alt,g)
   expect_identical(plan$choices$h$alt,h)
   expect_error(check_setup(Surv(time,status)~g*h,d,distributions="exp-aft",
-    priors=list(g=g,h=h),prior_factor_alt=prior_factor("gamma",list(1,1),contrast="treatment")),
-    class="RoBSA_contrast_error")
+    priors=list(g=g,h=h),prior_factor_alt=prior_factor("normal",list(0,.75),contrast="treatment")),
+    class="BayesTools_contrast_prior")
   invalid <- list(intercept=list("weibull-aft"="malformed"))
   expect_error(check_setup(Surv(time,status)~1,d,distributions="exp-aft",priors=invalid),
                class="RoBSA_input_error")
@@ -165,9 +169,8 @@ test_that("the contrasts of a factor decide between univariate and multivariate 
     expect_identical(fitted$choices[["g:x"]]$alt,prior_factor("mnormal",list(0,1),contrast=basis))
     for (sd in c(.5,1)) {
       template <- prior_factor("normal",list(0,sd),contrast="treatment")
-      expect_error(plan(list(g=g),prior_factor_alt=template),"factor coding of this term",class="RoBSA_contrast_error")
-      expect_error(plan(list(g=g),prior_factor_null=template),"factor coding of this term",class="RoBSA_contrast_error")
-      expect_error(check_setup(Surv(time,status)~g*x,d,priors=list(g=g),distributions="exp-aft",rescale_data=TRUE,prior_factor_alt=template),class="RoBSA_contrast_error")
+      expect_error(plan(list(g=g),prior_factor_alt=template),"multivariate prior of g:x",class="BayesTools_contrast_prior")
+      expect_error(check_setup(Surv(time,status)~g*x,d,priors=list(g=g),distributions="exp-aft",rescale_data=TRUE,prior_factor_alt=template),class="BayesTools_contrast_prior")
     }
     expect_s3_class(check_setup(Surv(time,status)~g*x,d,priors=list(g=g),distributions="exp-aft",rescale_data=TRUE,silent=TRUE),"data.frame")
     expect_identical(plan(NULL,prior_factor_alt=g)$choices[["g:x"]]$alt,g)
@@ -200,8 +203,10 @@ test_that("update() keeps the default prior of products of two codings", {
     expect_identical(more$plan$design$contrast,c(g=coding[[1]],h=coding[[2]]))
     expect_equal(more$plan$component_priors[[2L]][["g:h"]],fit$plan$component_priors[[1L]][["g:h"]])
     # a stated template is not converted, also if it equals the default
-    if (!"treatment" %in% coding) {
-      expect_error(update(fit,distribution="weibull-aft",prior_factor_alt=get_default_prior_factor_alt()),class="RoBSA_contrast_error")
+    if ("orthonormal" %in% coding) {
+      expect_error(update(fit,distribution="weibull-aft",prior_factor_alt=get_default_prior_factor_alt()),class="BayesTools_contrast_prior")
     }
+    expect_error(update(fit,distribution="weibull-aft",priors=list(g=prior_factor("mnormal",list(0,1),contrast="meandif"))),
+                 class="RoBSA_contrast_error")
   }
 })

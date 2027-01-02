@@ -54,7 +54,7 @@ order. The first level is the reference under treatment coding.}
 \code{list(null = ..., alt = ...)} to specify both hypotheses. Entries named
 \code{intercept} and \code{aux} are lists indexed by family and take precedence over
 the corresponding defaults. Use priors on the fitted coefficient scale
-without separate multipliers. With a single alternative for a tested
+(per sample SD with \code{rescale_data = TRUE}) without separate multipliers. With a single alternative for a tested
 term, the corresponding default supplies the null. Give a pair only
 for a tested term.}
 
@@ -199,28 +199,23 @@ joint fit manually with \code{\link[BayesTools:bt_model]{BayesTools::bt_refit()}
 }
 \section{Factor coding}{
 
-A main effect sets its factor's coding. Without a main effect, an
-explicit interaction prior can set the coding of each unassigned factor.
-Explicit declarations for a factor must agree across hypotheses and
-terms. A point at zero imposes no restriction. Conflicts raise
-\code{RoBSA_contrast_error}.
+Each factor has one contrast in all terms of the formula. The prior of its main effect
+sets the contrast, e.g. \code{prior_factor("mnormal", list(0, 1), contrast = "meandif")}
+for \code{g}. Priors of both hypotheses of a main effect must have the same contrast
+(otherwise \code{RoBSA_contrast_error}). A point at zero sets none. The prior of an interaction
+such as \code{x:g} sets no contrast either. Without a prior of the main effect, the factor has the contrast of
+\code{prior_factor_alt}, which is \code{"treatment"} by default.
 
-The alternative factor template \code{prior_factor_alt} supplies the default coding.
-The coding decides which priors a term accepts. Mean-difference and
-orthonormal coding need \code{\link[=prior_factor]{prior_factor()}} with an \code{"mnormal"}, \code{"mt"} or
-\code{"mcauchy"} distribution, treatment and independent coding a univariate
+The contrasts decide which priors a term accepts. Mean-difference and
+orthonormal contrasts need \code{\link[=prior_factor]{prior_factor()}} with an \code{"mnormal"}, \code{"mt"} or
+\code{"mcauchy"} distribution, treatment and independent contrasts a univariate
 prior. A point at zero, a flat prior and \code{\link[BayesTools:prior_regularized]{BayesTools::prior_regularized()}} fit every
-coding. Other priors, and stated templates with another contrast, raise an
-error. For a product of two factors, a template with the contrast of one of them
-fits if both or neither have mean-difference or orthonormal coding. Without a stated template the default standard normal has the form
-that fits the coding.
+contrast. Other priors raise an error.
 
-An orthonormal main effect for \code{g} and a treatment-coded main effect for
-\code{h} give products of these bases for \code{g:h}. Such a term also accepts a normal
-prior with mean zero and without truncation, or any prior that is symmetric
-about zero if \code{g} has two levels. State it with \code{\link[=prior]{prior()}}, without a contrast.
-A normal template with mean zero applies its SD and prior weight to the term.
-Coding can change the covariance of level effects.
+If one factor of an interaction has mean-difference or orthonormal contrasts, the interaction needs the
+multivariate prior of that contrast, also if the other factor has treatment
+or independent contrasts. The default standard normal prior takes the form
+that fits each term. A stated \code{prior_factor_alt} is not changed, so state priors of the terms that it does not fit.
 }
 
 \section{Conditions}{

@@ -11,6 +11,7 @@
   plot_type = "base",
   prior = FALSE,
   dots_prior = NULL,
+  standardized_coefficients = FALSE,
   ...
 )
 }
@@ -19,8 +20,7 @@
 
 \item{parameter}{A formula term, coefficient ID, displayed level such as
 \code{"g[B]"}, \code{"intercept"} or \code{"aux"}. Defaults to the first predictor
-term or, without predictors, the intercept. Factor terms omit reference
-levels fixed at zero. Posterior and model plots split intercepts and
+term or, without predictors, the intercept. Factor terms show the effects of the levels. Posterior and model plots split intercepts and
 auxiliaries by family and omit the undefined exponential auxiliary.
 See \code{x$plan$design$ids} for coefficient IDs and \code{\link[=summary.RoBSA]{summary.RoBSA()}}
 for level labels. Specify a nonreference level when selecting one.}
@@ -39,6 +39,11 @@ probability axis. An unavailable prior density can raise
 \item{dots_prior}{Named list of prior styling arguments. Use \code{col},
 \code{lty}, \code{lwd} and \code{col.fill} for line color, type, width and fill color.}
 
+\item{standardized_coefficients}{For posterior and model plots, show coefficients of
+the predictors as they were fitted with \code{rescale_data = TRUE}. The default uses
+the units of the supplied data, as \code{\link[=summary.RoBSA]{summary.RoBSA()}}. Chain diagnostics always show the
+fitted coefficients.}
+
 \item{...}{Graphical settings passed to \code{\link[=draw_survival_plot]{draw_survival_plot()}}, including
 \code{main} for the title, \code{xlab} and \code{ylab} for axis labels, \code{xlim} and
 \code{ylim} for axis limits, \code{col} and \code{col.fill} for line and fill colors,
@@ -51,11 +56,12 @@ specification or list of specifications invisibly.
 }
 \description{
 Display model-averaged or conditional posterior distributions, with
-optional prior curves. A factor term shows a distribution for each
-nonreference level. For predicted curves see \code{\link[=plot_prediction]{plot_prediction()}}.
+optional prior curves. A factor term shows a distribution for the effect of each
+level, without a reference level. For predicted curves see \code{\link[=plot_prediction]{plot_prediction()}}.
 }
 \details{
-Predictor effects are on the fitted log time scale. Within a panel
+Predictor effects are on the log time scale, in the units of the supplied predictors
+unless \code{standardized_coefficients = TRUE}. Within a panel
 the posterior weights sum to one for each displayed quantity. Spikes
 give the probability at fixed values. The continuous curve is a
 weighted kernel density scaled by the remaining probability. Prior

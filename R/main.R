@@ -149,7 +149,7 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #'   `list(null = ..., alt = ...)` to specify both hypotheses. Entries named
 #'   `intercept` and `aux` are lists indexed by family and take precedence over
 #'   the corresponding defaults. Use priors on the fitted coefficient scale
-#'   without separate multipliers. With a single alternative for a tested
+#'   (per sample SD with `rescale_data = TRUE`) without separate multipliers. With a single alternative for a tested
 #'   term, the corresponding default supplies the null. Give a pair only
 #'   for a tested term.
 #' @param test_predictors Character vector of distinct formula term labels
@@ -248,28 +248,23 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' joint fit manually with [BayesTools::bt_refit()], specify `adapt = 500`.
 #'
 #' @section Factor coding:
-#' A main effect sets its factor's coding. Without a main effect, an
-#' explicit interaction prior can set the coding of each unassigned factor.
-#' Explicit declarations for a factor must agree across hypotheses and
-#' terms. A point at zero imposes no restriction. Conflicts raise
-#' `RoBSA_contrast_error`.
+#' Each factor has one contrast in all terms of the formula. The prior of its main effect
+#' sets the contrast, e.g. `prior_factor("mnormal", list(0, 1), contrast = "meandif")`
+#' for `g`. Priors of both hypotheses of a main effect must have the same contrast
+#' (otherwise `RoBSA_contrast_error`). A point at zero sets none. The prior of an interaction
+#' such as `x:g` sets no contrast either. Without a prior of the main effect, the factor has the contrast of
+#' `prior_factor_alt`, which is `"treatment"` by default.
 #'
-#' The alternative factor template `prior_factor_alt` supplies the default coding.
-#' The coding decides which priors a term accepts. Mean-difference and
-#' orthonormal coding need [prior_factor()] with an `"mnormal"`, `"mt"` or
-#' `"mcauchy"` distribution, treatment and independent coding a univariate
+#' The contrasts decide which priors a term accepts. Mean-difference and
+#' orthonormal contrasts need [prior_factor()] with an `"mnormal"`, `"mt"` or
+#' `"mcauchy"` distribution, treatment and independent contrasts a univariate
 #' prior. A point at zero, a flat prior and [BayesTools::prior_regularized()] fit every
-#' coding. Other priors, and stated templates with another contrast, raise an
-#' error. For a product of two factors, a template with the contrast of one of them
-#' fits if both or neither have mean-difference or orthonormal coding. Without a stated template the default standard normal has the form
-#' that fits the coding.
+#' contrast. Other priors raise an error.
 #'
-#' An orthonormal main effect for `g` and a treatment-coded main effect for
-#' `h` give products of these bases for `g:h`. Such a term also accepts a normal
-#' prior with mean zero and without truncation, or any prior that is symmetric
-#' about zero if `g` has two levels. State it with [prior()], without a contrast.
-#' A normal template with mean zero applies its SD and prior weight to the term.
-#' Coding can change the covariance of level effects.
+#' If one factor of an interaction has mean-difference or orthonormal contrasts, the interaction needs the
+#' multivariate prior of that contrast, also if the other factor has treatment
+#' or independent contrasts. The default standard normal prior takes the form
+#' that fits each term. A stated `prior_factor_alt` is not changed, so state priors of the terms that it does not fit.
 #'
 #' @returns A locked `RoBSA` environment. Its `table` has one row per model.
 #'   The columns from [check_setup()] identify the model, family, specified
@@ -501,17 +496,13 @@ update.RoBSA <- function(object, refit_failed=TRUE, formula=NULL, priors=NULL,
         ov_null <- if (is_fac) has_factor_null else has_beta_null
         is_tested <- term %in% tested
         keep_null <- is_tested && !ov_null && !is.null(choice$null)
-        # The coding of the factors is inherited, so these priors do not declare it.
-        if (is_fac) choice <- lapply(choice,function(law) structure(law,RoBSA_template=TRUE))
         if (ov_alt && !keep_null) next
         if (!ov_alt && !keep_null) {
           priors[[term]] <- choice$alt
         } else if (!ov_alt && keep_null) {
           priors[[term]] <- list(alt=choice$alt, null=choice$null)
         } else {
-          alt_law <- if (is_fac) prior_factor_alt else prior_beta_alt
-          if (is_fac && inherits(alt_law, "bt_law")) attr(alt_law, "RoBSA_template") <- TRUE
-          priors[[term]] <- list(alt=alt_law, null=choice$null)
+          priors[[term]] <- list(alt=if (is_fac) prior_factor_alt else prior_beta_alt, null=choice$null)
         }
       }
       priors$intercept <- plan$intercept

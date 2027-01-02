@@ -29,13 +29,16 @@ test_that("factor interaction cell labels use term axes rather than the global o
   expected <- drop(X[,terms,drop=FALSE] %*% coefficients)
   summary <- summary(f)$estimates
   label <- paste0("h[",cells$h,"]:g[",cells$g,"]")
-  expect_equal(summary$Mean[match(label,summary$parameter)],unname(expected))
+  # the reference levels have no rows
+  shown <- cells$h!="A" & cells$g!="A"
+  expect_equal(summary$Mean[match(label[shown],summary$parameter)],unname(expected[shown]))
+  expect_false(any(label[!shown] %in% summary$parameter))
 })
 
 test_that("a conditioning event and a prediction grid can be selected independently", {
   d <- .toy()
-  laws <- list("x:g"=prior_factor("mnormal", list(0,.35),contrast="orthonormal"))
-  f <- RoBSA(Surv(time,status)~x:g,d,rescale_data=TRUE,priors=laws,distributions="exp-aft",
+  law <- prior_factor("mnormal", list(0,.35),contrast="orthonormal")
+  f <- RoBSA(Surv(time,status)~x:g,d,rescale_data=TRUE,prior_factor_alt=law,distributions="exp-aft",
              seed=15L,chains=1,sample=250L,burnin=100L,adapt=500L,autofit=FALSE,convergence_checks=NULL)
   expect_identical(f$plan$design$contrast[["g"]],"orthonormal")
   grid <- data.frame(x=c(.3,.5),g=c("A","B"))
@@ -163,12 +166,13 @@ test_that("transformed predictors have summaries and predictions", {
   ids <- f$plan$design$ids[f$plan$design$terms=="poly(x, 2)"]
   draws <- as.matrix(survival_samples(f))
   expect_length(ids,2L)
-  expect_equal(unname(coef(f)[c("poly(x, 2)1","poly(x, 2)2")]),unname(colMeans(draws[,ids])))
-  expect_true(all(c("poly(x, 2)1","poly(x, 2)2") %in% summary(f)$estimates$parameter))
+  columns <- paste0("poly(x, 2)[",1:2,"]")
+  expect_equal(unname(coef(f,standardized_coefficients=TRUE)[columns]),unname(colMeans(draws[,ids])))
+  expect_true(all(columns %in% summary(f)$estimates$parameter))
   expect_true(all(is.finite(coef(f))))
   expect_equal(predict(f,type="mean",new_data=at)$Mean,mean_at(f,at))
   expect_equal(coef(fit(Surv(time,status)~poly(x,2)*g,save="min")),coef(f))
-  expect_s3_class(plot(f,"poly(x, 2)1",plot_type="ggplot"),"ggplot")
+  expect_s3_class(plot(f,"poly(x, 2)[1]",plot_type="ggplot"),"ggplot")
 
   # x and its square use the same x
   f <- fit(Surv(time,status)~x+I(x^2))

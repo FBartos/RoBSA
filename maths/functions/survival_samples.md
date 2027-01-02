@@ -7,7 +7,7 @@ Supplies posterior rows for summaries and plots.
 | --- | --- |
 | Function | `survival_samples()` in [R/ensemble.R](../../R/ensemble.R) |
 | Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md), [`.term_estimates()`](dot-term_estimates.md) |
-| Referred to by | [`.predict_population()`](dot-predict_population.md), [`.quantity_draws()`](dot-quantity_draws.md) |
+| Referred to by | [`.predict_population()`](dot-predict_population.md) |
 | Name also occurs in | `.quantity_draws()` |
 
 ## Model and estimand of the selected population

@@ -22,10 +22,11 @@ draw_survival_plot <- function(panel, plot_type = "base", dots_prior = NULL, ...
 #' Plot a posterior distribution
 #'
 #' Display model-averaged or conditional posterior distributions, with
-#' optional prior curves. A factor term shows a distribution for each
-#' nonreference level. For predicted curves see [plot_prediction()].
+#' optional prior curves. A factor term shows a distribution for the effect of each
+#' level, without a reference level. For predicted curves see [plot_prediction()].
 #'
-#' Predictor effects are on the fitted log time scale. Within a panel
+#' Predictor effects are on the log time scale, in the units of the supplied predictors
+#' unless `standardized_coefficients = TRUE`. Within a panel
 #' the posterior weights sum to one for each displayed quantity. Spikes
 #' give the probability at fixed values. The continuous curve is a
 #' weighted kernel density scaled by the remaining probability. Prior
@@ -72,8 +73,10 @@ draw_survival_plot <- function(panel, plot_type = "base", dots_prior = NULL, ...
 #' # Model-averaged log time ratio for the new treatment versus standard
 #' plot(fit, parameter = "treatment")
 #' }
-plot.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",prior=FALSE,dots_prior=NULL,...) {
-  panel <- prepare_survival_plot(x,"posterior",parameter,conditional,prior)
+plot.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",prior=FALSE,dots_prior=NULL,
+                       standardized_coefficients=FALSE,...) {
+  panel <- prepare_survival_plot(x,"posterior",parameter,conditional,prior,
+                                 standardized_coefficients=standardized_coefficients)
   draw_survival_plot(panel,plot_type,dots_prior=dots_prior,...)
 }
 
@@ -122,8 +125,9 @@ plot.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",prior
 #' plot_models(fit, parameter = "treatment")
 #' }
 plot_models.RoBSA <- function(x,parameter=NULL,conditional=FALSE,plot_type="base",
-                        order="decreasing",order_by="model",...) {
-  panel <- prepare_survival_plot(x,"models",parameter,conditional,order=order,order_by=order_by)
+                        order="decreasing",order_by="model",standardized_coefficients=FALSE,...) {
+  panel <- prepare_survival_plot(x,"models",parameter,conditional,order=order,order_by=order_by,
+                                 standardized_coefficients=standardized_coefficients)
   draw_survival_plot(panel,plot_type,...)
 }
 

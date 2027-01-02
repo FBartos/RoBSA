@@ -105,11 +105,12 @@
   do.call(rbind,lapply(colnames(events),report))
 }
 
-.model_diagnostics <- function(components) {
+.model_diagnostics <- function(components, design) {
+  labels <- .fitted_labels(design)
   output <- lapply(seq_along(components), function(i) {
     table <- components[[i]]$diagnostics
     if (is.null(table)) return(NULL)
-    table$parameter <- .coefficient_label(table$parameter)
+    table$parameter <- unname(labels[table$parameter])
     data.frame(component=paste0("diagnostics/",i),table,row.names=NULL)
   })
   if (!any(lengths(output))) return(data.frame(component=character(),parameter=character(),
@@ -196,7 +197,7 @@
     names(blocks) <- as.character(rows)
     population <- BayesTools::bt_ensemble(blocks,log(prior[rows])+table$logml[rows])
   }
-  diagnostics <- .model_diagnostics(components)
+  diagnostics <- .model_diagnostics(components, plan$design)
   comp_warnings <- unlist(lapply(components, function(z) z$warnings), use.names=FALSE)
   warnings <- unique(c(plan$warnings, comp_warnings))
   warnings <- warnings[!is.na(warnings) & nzchar(warnings)]
@@ -212,16 +213,7 @@
   # The compact contract retains precomputed summaries and diagnostics,
   # with neither model chains nor bridge arrays held via closures.
   retained <- if (!is.null(inference)) {
-    est <- .term_estimates(fit, FALSE)
-    cond <- .term_estimates(fit, TRUE)
-    list(
-      estimates = est,
-      estimates_axes = if (!is.null(est)) .robsa_estimates_axes(plan$design, as.character(est$parameter)) else NULL,
-      conditional = cond,
-      conditional_axes = if (!is.null(cond)) .robsa_estimates_axes(plan$design, as.character(cond$parameter)) else NULL,
-      family = .family_estimates(fit),
-      individual = .model_estimates(fit)
-    )
+    .estimate_tables(fit, c("estimates", "conditional", "family", "individual"))
   }
   BayesTools::bt_record("RoBSA", c(details,list(retained=retained,capabilities=character())))
 }
@@ -284,6 +276,10 @@ NULL
 #'   rows with replacement and return equal weights.
 #' @param seed Optional nonnegative integer for resampling. Requires `n`.
 #' @param object A [RoBSA()] fit.
+#' @param standardized_coefficients Report coefficients of the predictors as they were fitted
+#'   with `rescale_data = TRUE`. The default uses the units of the supplied data.
+#' @param coefficient_coding Use `"effects"` for the effect of each factor level or
+#'   `"raw"` for the coefficients of the design columns, see [summary.RoBSA()].
 #' @param row.names Optional row names for the resulting data frame.
 #' @param optional,stringsAsFactors Accepted for compatibility. Columns
 #'   retain their table names and character labels regardless of these settings.
@@ -295,8 +291,8 @@ NULL
 #' the event and divided equally among its rows. A fully fixed model supplies
 #' one row. Use `exp(info$log_weight)` for the weights of the returned rows.
 #'
-#' The columns are the fitted design coefficients (`x$plan$design$ids`)
-#' and `aux`. A term absent from a model contributes zero. For a term
+#' The columns are the fitted design coefficients (`x$plan$design$ids`), in
+#' the units of the fit, and `aux`. A term absent from a model contributes zero. For a term
 #' under its null hypothesis, the rows contain posterior draws under the
 #' declared null prior. A point null contributes its fixed value. The exponential
 #' auxiliary is undefined (`NA`). The meaning of `aux` varies by family.
@@ -312,9 +308,8 @@ NULL
 #'   numbers. A source row can occur more than once after resampling.
 #'
 #'   `coef()` returns a named numeric vector of predictor means, including
-#'   factor level contributions, on the fitted log time scale. These are
-#'   the ensemble estimates from [summary.RoBSA()] with the default factor
-#'   transformation. The vector is empty for an intercept-only
+#'   factor level contributions, on the log time scale. These are
+#'   the ensemble estimates from [summary.RoBSA()] with the same arguments. The vector is empty for an intercept-only
 #'   model. Intercepts and auxiliaries are available by family through
 #'   `summary(object, parameters = TRUE)`.
 #'

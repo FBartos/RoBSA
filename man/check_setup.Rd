@@ -54,7 +54,7 @@ order. The first level is the reference under treatment coding.}
 \code{list(null = ..., alt = ...)} to specify both hypotheses. Entries named
 \code{intercept} and \code{aux} are lists indexed by family and take precedence over
 the corresponding defaults. Use priors on the fitted coefficient scale
-without separate multipliers. With a single alternative for a tested
+(per sample SD with \code{rescale_data = TRUE}) without separate multipliers. With a single alternative for a tested
 term, the corresponding default supplies the null. Give a pair only
 for a tested term.}
 

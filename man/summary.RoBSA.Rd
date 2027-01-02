@@ -13,7 +13,8 @@
   probs = c(0.025, 0.975),
   logBF = FALSE,
   BF01 = FALSE,
-  transform_factors = TRUE,
+  standardized_coefficients = FALSE,
+  coefficient_coding = "effects",
   short_name = FALSE,
   remove_spike_0 = FALSE,
   ...
@@ -50,12 +51,18 @@ column. Use \code{NULL} for no additional quantiles.}
 \item{BF01}{Report evidence against inclusion or family membership
 instead of evidence in favor.}
 
-\item{transform_factors}{Report ensemble contributions by factor level,
-including reference levels, using the fitted coding. Centered contrasts
-give deviations from the unweighted grand mean across levels. Treatment
-coding gives differences from the first level. For interactions,
-slopes are per fitted design unit. Use \code{FALSE} for the underlying
-coefficients. Individual summaries use fitted coefficients.}
+\item{standardized_coefficients}{Report coefficients of the predictors as they were
+fitted. This matters for fits with \code{rescale_data = TRUE}. The default
+converts the coefficients to the units of the supplied data, and the intercept to
+predictors of zero. \code{TRUE} gives coefficients per sample SD
+and the intercept at the means of the predictors, which are the
+parameters that have the stated priors.}
+
+\item{coefficient_coding}{Coefficients of factors. \code{"effects"} reports the effect of each level, as
+\code{g[dif: a]} for the deviation of a level from the average of the levels under meandif and orthonormal
+contrasts, \code{g[b]} for the difference from the first level under treatment
+contrasts and \code{g[a]} for every level under independent contrasts.
+\code{"raw"} reports the coefficients of the design columns, as \verb{g\{1\}}.}
 
 \item{short_name}{Use short prior labels in the model overview.}
 
@@ -94,9 +101,14 @@ the weights separately for each term. Intercept and auxiliary summaries
 condition on family, regardless of \code{conditional}. The exponential family
 has no auxiliary. Within each model the draws have equal weight.
 
-Predictor contributions and intercepts are on the fitted log time
-scale. With \code{rescale_data = TRUE}, a numeric main effect is per sample
-SD. An interaction row gives only that term's contribution. For example,
+Predictor contributions and intercepts are on the log time scale, in the units of the
+supplied predictors unless \code{standardized_coefficients = TRUE}. With \code{rescale_data = TRUE} the
+predictors were centered for the fit. In original units a coefficient then
+contains parts of its interactions, and a formula without a lower-order term,
+such as \code{~ x:z}, has rows for \code{x} and \code{z}, too. Conditional rows
+use the models in which one of these terms has its alternative. Notes below the table say so.
+The tests and the priors in the model overview refer to the predictors as fitted.
+An interaction row gives only that term's contribution. For example,
 under treatment coding, add the main slope to the interaction slope
 to obtain a level-specific slope. Use \code{\link[=predict.RoBSA]{predict.RoBSA()}} to combine
 terms within each draw. Auxiliary parameters are on their original
@@ -109,8 +121,8 @@ for the model fields. The diagnostic table reports \code{MCMC_error},
 its ratio to posterior SD (\code{MCMC_SD_error}), \code{ESS} and \code{R_hat} for
 retained free coefficients, including those from excluded models
 with diagnostics. The model and diagnostic tables remain available
-when averaging fails. Compact fits require the default quantiles and
-factor transformation for estimate summaries. Use \code{\link[=check_RoBSA]{check_RoBSA()}}
+when averaging fails. Compact fits require the default quantiles,
+units and coding for estimate summaries. Use \code{\link[=check_RoBSA]{check_RoBSA()}}
 to retrieve fit warnings. The summary tables omit these messages.
 }
 \examples{

@@ -77,8 +77,11 @@ test_that("nonzero nulls and explicit model weights are retained through updates
   fit <- RoBSA(Surv(time,status)~x,.toy(),distributions="exp-aft",rescale_data=TRUE,
                priors=laws,autofit=FALSE)
   expect_equal(fit$table$prior_prob,c(.75,.25))
-  expect_equal(summary(fit,conditional=TRUE)$estimates_conditional$Mean[1],.6)
-  expect_equal(summary(fit)$estimates$Mean[1],sum(fit$table$post_prob*c(.2,.6)))
+  average <- sum(fit$table$post_prob*c(.2,.6))
+  fitted <- summary(fit,conditional=TRUE,standardized_coefficients=TRUE)
+  expect_equal(fitted$estimates_conditional$Mean[1],.6)
+  expect_equal(fitted$estimates$Mean[1],average)
+  expect_equal(summary(fit)$estimates$Mean[1],average/sd(.toy()$x))
   # An intervening estimation-only addition must not erase the null
   # prior or its prior weight for later tests of the same term.
   added <- update(fit,distribution="exp-aft")
@@ -160,10 +163,13 @@ test_that("prior curves are the declared densities weighted by prior model proba
     layer <- Filter(function(z) z$role==role && z$type=="line",panel$layers)[[1L]]
     layer$data
   }
-  x <- curve(plot(fit,"x",prior=TRUE,plot_type="data"),"prior")
-  expect_equal(x$y,.5*dnorm(x$x),tolerance=1e-8)
-  x <- curve(plot(fit,"x",prior=TRUE,conditional=TRUE,plot_type="data"),"prior")
-  expect_equal(x$y,dnorm(x$x),tolerance=1e-8)
+  for (fitted in c(TRUE,FALSE)) {
+    spread <- if (fitted) 1 else 1/sd(.toy()$x)
+    x <- curve(plot(fit,"x",prior=TRUE,plot_type="data",standardized_coefficients=fitted),"prior")
+    expect_equal(x$y,.5*dnorm(x$x,0,spread),tolerance=1e-8)
+    x <- curve(plot(fit,"x",prior=TRUE,conditional=TRUE,plot_type="data",standardized_coefficients=fitted),"prior")
+    expect_equal(x$y,dnorm(x$x,0,spread),tolerance=1e-8)
+  }
   # Curves and point masses share one panel and add up to one.
   panel <- plot(fit,"x",plot_type="data")
   x <- curve(panel,"posterior")
@@ -191,7 +197,7 @@ test_that("a plot shows one printed level of a factor", {
   level <- prepare_survival_plot(fit, "posterior", "g[B]")
   curve <- function(panel) Filter(function(layer) layer$type == "line" && layer$group == "g[B]", panel$layers)[[1L]]$data
   expect_equal(curve(level), curve(term))
-  expect_error(prepare_survival_plot(fit, "posterior", "g[A]"), "reference level", class = "RoBSA_input_error")
+  expect_error(prepare_survival_plot(fit, "posterior", "g[A]"), "summary() prints", fixed = TRUE, class = "RoBSA_input_error")
   expect_error(prepare_survival_plot(fit, "posterior", "g[C]"), "summary() prints", fixed = TRUE, class = "RoBSA_input_error")
 })
 

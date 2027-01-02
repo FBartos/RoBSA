@@ -22,7 +22,8 @@ It lists R functions whose bodies or defaults contain the symbol or exact string
 | Name | Computes |
 | --- | --- |
 | [`.outcomes()`](functions/dot-outcomes.md) | Censoring events for the AFT likelihood |
-| [`.factor_choices()`](functions/dot-factor_choices.md) | Factor bases and priors for interaction terms |
+| [`.factor_contrasts()`](functions/dot-factor_contrasts.md) | Contrasts of the factors in a survival model |
+| [`.default_factor_prior()`](functions/dot-default_factor_prior.md) | Form of the default prior of a factor term |
 | [`.term_plan()`](functions/dot-term_plan.md) | AFT predictor and hypothesis priors |
 
 ## R/distribution.R
@@ -84,6 +85,7 @@ It lists R functions whose bodies or defaults contain the symbol or exact string
 
 | Name | Computes |
 | --- | --- |
+| [`.coefficient_map()`](functions/dot-coefficient_map.md) | Reported coefficients as sums of fitted ones |
 | [`.estimate_table()`](functions/dot-estimate_table.md) | Moments and quantiles of a weighted posterior column |
 | [`.term_estimates()`](functions/dot-term_estimates.md) | Posterior contributions of predictor terms |
 | [`summary.RoBSA()`](functions/summary.RoBSA.md) | Family, model and ensemble summaries |

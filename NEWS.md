@@ -10,7 +10,10 @@
 - tables print Bayes factors with digits that suit their size, and those below one as `1/x`
 - report fit and evidence failures separately from excluded and constant models
 - priors of factors with orthonormal or meandif contrasts need an `mnormal`, `mt` or `mcauchy` distribution, and others a univariate one
-- `coef()` and conditional tables show the effect of each factor level, in the declared coding, instead of the contrast coordinates
+- the prior of a factor's main effect sets the contrast of the factor in all terms, priors of interactions no longer do
+- `summary()`, `coef()` and plots show coefficients in the units of the data, `standardized_coefficients = TRUE` gives those of the fit with `rescale_data = TRUE`
+- `summary()`, `coef()` and conditional tables show the effect of each factor level, as `g[dif: a]` or `g[b]`, without the reference level, and `coefficient_coding = "raw"` the coefficients of the contrasts
+- `coefficient_coding` replaces `transform_factors` in `summary()`
 
 ### fixes
 - `summary()`, `coef()` and `predict()` work with transformed predictors such as `log(x)`, `poly(x, 2)` and `factor(k)`

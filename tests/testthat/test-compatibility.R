@@ -23,7 +23,7 @@ test_that("prior_factor defaults to orthonormal contrasts with exact level and d
   d <- data.frame(time = seq_len(12) / 3, status = rep(1, 12),
                   g = factor(rep(LETTERS[1:3], 4)), h = factor(rep(LETTERS[1:3], each = 4)))
   plan_int <- RoBSA(Surv(time, status) ~ g:h, d, distributions = "exp-aft",
-                    priors = list("g:h" = prior_factor("mnormal", list(0, 1))),
+                    prior_factor_alt = prior_factor("mnormal", list(0, 1)),
                     only_priors = TRUE)
   expect_identical(plan_int$design$contrast, c(g = "orthonormal", h = "orthonormal"))
   C_prod <- kronecker(contr.orthonormal(3), contr.orthonormal(3))
@@ -290,7 +290,7 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
                        prior_factor_null = prior_factor("normal", list(0, 0.2), contrast = "treatment"))
   expect_identical(g_add_null$plan$design$contrast[["g"]], "treatment")
   for (other in list(prior_factor("cauchy", list(0, 0.5), contrast = "independent"), prior_factor("mnormal", list(0, 0.35)))) {
-    expect_error(update(g_fit, distribution = "exp-aft", prior_factor_alt = other), class = "RoBSA_contrast_error")
+    expect_error(update(g_fit, distribution = "exp-aft", prior_factor_alt = other), class = "BayesTools_contrast_prior")
   }
 
   # coef.RoBSA() preserves genuine 'mu_' prefixes in factor names (full and compact storage)
@@ -309,7 +309,7 @@ test_that("update.RoBSA honors replacement priors and preserves per-component pr
     test_predictors = FALSE
   )
   cf <- coef(fm)
-  expect_identical(names(cf), c("arm[A]", "arm[B]", "mu_arm[A]", "mu_arm[B]", "mu_x"))
+  expect_identical(names(cf), c("arm[B]", "mu_arm[B]", "mu_x"))
   expect_equal(unname(cf["mu_arm[B]"]), -0.75)
   expect_equal(unname(cf["mu_x"]), 0.5)
   fm_min <- update(fm, save = "min")

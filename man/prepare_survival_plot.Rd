@@ -21,7 +21,8 @@ prepare_survival_plot(
   predictor = NULL,
   covariates_data = NULL,
   samples = 10000L,
-  title = TRUE
+  title = TRUE,
+  standardized_coefficients = FALSE
 )
 
 draw_survival_plot(panel, plot_type = "base", dots_prior = NULL, ...)
@@ -39,8 +40,7 @@ corresponds to \code{"event_density"} here.}
 
 \item{parameter}{A formula term, coefficient ID, displayed level such as
 \code{"g[B]"}, \code{"intercept"} or \code{"aux"}. Defaults to the first predictor
-term or, without predictors, the intercept. Factor terms omit reference
-levels fixed at zero. Posterior and model plots split intercepts and
+term or, without predictors, the intercept. Factor terms show the effects of the levels. Posterior and model plots split intercepts and
 auxiliaries by family and omit the undefined exponential auxiliary.
 See \code{x$plan$design$ids} for coefficient IDs and \code{\link[=summary.RoBSA]{summary.RoBSA()}}
 for level labels. Specify a nonreference level when selecting one.}
@@ -102,6 +102,11 @@ curves. The default resamples 10,000 rows with replacement and uses
 the fit seed when available. Use \code{NULL} for all weighted draws.}
 
 \item{title}{Show titles for family and diagnostic panels.}
+
+\item{standardized_coefficients}{For posterior and model plots, show coefficients of
+the predictors as they were fitted with \code{rescale_data = TRUE}. The default uses
+the units of the supplied data, as \code{\link[=summary.RoBSA]{summary.RoBSA()}}. Chain diagnostics always show the
+fitted coefficients.}
 
 \item{panel}{A specification or collection from \code{prepare_survival_plot()}.}
 

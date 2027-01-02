@@ -9,7 +9,12 @@
 \usage{
 survival_samples(x, event = NULL, n = NULL, seed = NULL)
 
-\method{coef}{RoBSA}(object, ...)
+\method{coef}{RoBSA}(
+  object,
+  standardized_coefficients = FALSE,
+  coefficient_coding = "effects",
+  ...
+)
 
 \method{as.data.frame}{summary.RoBSA}(
   x,
@@ -44,6 +49,12 @@ rows with replacement and return equal weights.}
 
 \item{object}{A \code{\link[=RoBSA]{RoBSA()}} fit.}
 
+\item{standardized_coefficients}{Report coefficients of the predictors as they were fitted
+with \code{rescale_data = TRUE}. The default uses the units of the supplied data.}
+
+\item{coefficient_coding}{Use \code{"effects"} for the effect of each factor level or
+\code{"raw"} for the coefficients of the design columns, see \code{\link[=summary.RoBSA]{summary.RoBSA()}}.}
+
 \item{...}{Reserved. Additional arguments are rejected.}
 
 \item{row.names}{Optional row names for the resulting data frame.}
@@ -59,9 +70,8 @@ For draws from fit \code{x}, \code{x$rows[info$model]} gives the original model
 numbers. A source row can occur more than once after resampling.
 
 \code{coef()} returns a named numeric vector of predictor means, including
-factor level contributions, on the fitted log time scale. These are
-the ensemble estimates from \code{\link[=summary.RoBSA]{summary.RoBSA()}} with the default factor
-transformation. The vector is empty for an intercept-only
+factor level contributions, on the log time scale. These are
+the ensemble estimates from \code{\link[=summary.RoBSA]{summary.RoBSA()}} with the same arguments. The vector is empty for an intercept-only
 model. Intercepts and auxiliaries are available by family through
 \code{summary(object, parameters = TRUE)}.
 
@@ -80,8 +90,8 @@ fit. Each contributes its posterior probability, renormalized within
 the event and divided equally among its rows. A fully fixed model supplies
 one row. Use \code{exp(info$log_weight)} for the weights of the returned rows.
 
-The columns are the fitted design coefficients (\code{x$plan$design$ids})
-and \code{aux}. A term absent from a model contributes zero. For a term
+The columns are the fitted design coefficients (\code{x$plan$design$ids}), in
+the units of the fit, and \code{aux}. A term absent from a model contributes zero. For a term
 under its null hypothesis, the rows contain posterior draws under the
 declared null prior. A point null contributes its fixed value. The exponential
 auxiliary is undefined (\code{NA}). The meaning of \code{aux} varies by family.

@@ -5,32 +5,30 @@
 
 # Rows of the basis map coefficients to the displayed quantities.
 # See `.quantity_draws()` for the model and estimand.
-.resolve_plot <- function(x, parameter) {
+.resolve_plot <- function(x, parameter, standardized) {
   design <- x$plan$design
   if (is.null(parameter)) parameter <- c(names(x$plan$choices), "intercept")[1L]
   if (!is.character(parameter) || length(parameter) != 1L || is.na(parameter)) .fail("Specify one parameter.")
   if (parameter == "aux") {
     return(list(basis = matrix(1, 1L, 1L, dimnames = list("aux", "aux")), per_family = TRUE))
   }
-  if (parameter %in% design$terms) {
-    term <- parameter
-    basis <- .term_basis(design, term)
-    # A reference level is fixed at zero in every model.
-    basis <- basis[rowSums(basis != 0) > 0, , drop = FALSE]
-  } else if (parameter %in% design$ids) {
-    term <- design$terms[match(parameter, design$ids)]
-    basis <- matrix(1, 1L, 1L, dimnames = list(.coefficient_label(parameter), parameter))
-  } else {
-    # One level of a factor term, as summary() prints it: g[B]
-    blocks <- lapply(stats::setNames(nm = unique(design$terms)), function(term) .term_basis(design, term))
-    term <- names(blocks)[vapply(blocks, function(block) parameter %in% rownames(block), NA)]
-    if (length(term) != 1L) {
-      .fail(paste0("Unknown parameter '", parameter, "'. Use a term or a coefficient that summary() prints, 'intercept' or 'aux'."))
-    }
-    basis <- blocks[[term]][parameter, , drop = FALSE]
-    if (!any(basis != 0)) .fail(paste0("'", parameter, "' is the reference level and is fixed at zero."))
+  map <- .coefficient_map(x, standardized)
+  # A term, or else one coefficient as summary() prints it: g[B], g{1} or its ID
+  rows <- map$terms == parameter
+  if (!any(rows)) rows <- map$labels == parameter
+  if (!any(rows)) {
+    map <- .coefficient_map(x, standardized, "raw")
+    label <- if (parameter %in% design$ids) .fitted_labels(design)[[parameter]] else parameter
+    rows <- map$labels == label
   }
-  list(basis = basis, event = term, per_family = term == "intercept")
+  term <- unique(map$terms[rows])
+  if (length(term) != 1L) {
+    added <- standardized && parameter %in% .coefficient_map(x)$terms
+    .fail(paste0("Unknown parameter '", parameter, "'. Use ", if (added) "'standardized_coefficients = FALSE' for this term, ",
+                 "a term or a coefficient that summary() prints, 'intercept' or 'aux'."))
+  }
+  list(basis = map$matrix[rows, , drop = FALSE], term = term, sources = setdiff(map$sources[[term]], "intercept"),
+       per_family = term == "intercept")
 }
 
 # A quantity is a point mass in the rows where all its coefficients are fixed.
@@ -48,10 +46,8 @@
 #' point mass occurs when every contributing coordinate is fixed in that row.
 #'
 #' @section Derivation:
-#' 1. `.resolve_plot()` constructs `basis` with rows \eqn{c^\top},
-#'    dropping zero reference rows. `survival_samples()` selects the event.
-#'    Map `BayesTools::bt_sample_info()` indices to original models.
-#'    Omit exponential rows for `aux`.
+#' 1. `.coefficient_map()` supplies `basis` with rows \eqn{c^\top}. Omit exponential rows for `aux`.
+#'    With `sources` keep the models in which one of these terms has its alternative.
 #' 2. Multiply joint draws by the transpose of `basis`. From
 #'    `BayesTools::bt_sample_masks()`, `free` marks non-atomic coordinates.
 #'    An `atom` is present exactly when
@@ -73,22 +69,24 @@
 #' `tests/testthat/test-ensemble.R` and `tests/testthat/test-event-targets.R`.
 #'
 #' @param x Fitted ensemble.
-#' @param target Resolved basis, term and panel grouping.
-#' @param conditional Whether to select the term alternative.
+#' @param basis Weights of the fitted coefficients, one row for each quantity.
+#' @param sources Terms of which one has its alternative, or `NULL` for all models.
+#' @param family One family, or `NULL` for all.
 #' @return Model indices, log weights, values and atom indicators.
 #' @noRd
-.quantity_draws <- function(x, target, conditional) {
-  if (conditional && target$per_family) .fail("Condition on a predictor term.")
-  joint <- survival_samples(x, if (conditional) target$event)
+.quantity_draws <- function(x, basis, sources = NULL, family = NULL) {
+  joint <- survival_samples(x)
   info <- BayesTools::bt_sample_info(joint)
-  ids <- colnames(target$basis)
+  ids <- colnames(basis)[colSums(basis != 0) > 0]
+  basis <- basis[, ids, drop = FALSE]
   model <- x$rows[info$model]
-  keep <- !identical(ids, "aux") | x$table$family[model] != "exp-aft"
-  if (!any(keep)) .fail("No defined sampled quantities are available for this plot.")
+  keep <- if (!is.null(family)) x$table$family[model] == family else !"aux" %in% ids | x$table$family[model] != "exp-aft"
+  if (!is.null(sources)) keep <- keep & .term_event(x, sources)[info$model]
+  if (!any(keep)) .fail("No active model has the selected quantity.")
   free <- !BayesTools::bt_sample_masks(joint)$atom[keep, ids, drop = FALSE]
   list(model = model[keep], log_weight = info$log_weight[keep],
-       values = as.matrix(joint)[keep, ids, drop = FALSE] %*% t(target$basis),
-       atom = free %*% t(target$basis != 0) == 0)
+       values = as.matrix(joint)[keep, ids, drop = FALSE] %*% t(basis),
+       atom = free %*% t(basis != 0) == 0)
 }
 
 # The intercept and auxiliary have a separate meaning in each family.
@@ -121,7 +119,7 @@
 # See `.prior_layers()` for the model and estimand.
 .quantity_support <- function(laws, weights) {
   ranges <- vapply(laws, function(law) {
-    .sum_range(weights, vapply(law, function(z) c(z$lower, z$upper), numeric(2)))
+    .sum_range(weights[names(law)], vapply(law, function(z) c(z$lower, z$upper), numeric(2)))
   }, numeric(2))
   c(min(ranges[1L, ]), max(ranges[2L, ]))
 }
@@ -241,15 +239,15 @@
 .prior_layers <- function(x, models, laws, weights, window, layer) {
   mass <- x$table$effective_prior[models]
   mass <- mass / sum(mass)
-  location <- vapply(laws, function(law) sum(weights * vapply(law, function(z) {
-    if (is.null(z)) 0 else if (z$distribution == "point") z$lower else NA_real_
+  location <- vapply(laws, function(law) sum(weights[names(law)] * vapply(law, function(z) {
+    if (z$distribution == "point") z$lower else NA_real_
   }, 0)), 0)
   layers <- list()
   free <- which(is.na(location))
   if (length(free)) {
     support <- .quantity_support(laws[free], weights)
     ranges <- lapply(laws[free], function(law) {
-      .sum_range(weights, vapply(law, function(z) BayesTools::bt_law_range(z)$limits, numeric(2)))
+      .sum_range(weights[names(law)], vapply(law, function(z) BayesTools::bt_law_range(z)$limits, numeric(2)))
     })
     ends <- range(unlist(ranges), window)
     grid <- c(seq(ends[1L], ends[2L], length.out = 256L), seq(window[1L], window[2L], length.out = 512L))
@@ -258,7 +256,7 @@
     first <- vapply(free, function(j) Position(function(i) identical(laws[[i]], laws[[j]]), free), 0L)
     for (j in unique(first)) {
       density <- tryCatch(
-        BayesTools::bt_linear_density(x$plan$models[[models[free[j]]]], weights, grid)$density,
+        BayesTools::bt_linear_density(x$plan$models[[models[free[j]]]], weights[names(laws[[free[j]]])], grid)$density,
         BayesTools_linear_target_unavailable = function(e) {
           .fail(sprintf("The prior density of '%s' is unavailable. Use 'prior = FALSE'.", layer$group),
                 "RoBSA_prior_unavailable")
@@ -278,9 +276,10 @@
 }
 
 # See `.quantity_draws()` for the model and estimand.
-.posterior_panels <- function(x, parameter, conditional, prior, title) {
-  target <- .resolve_plot(x, parameter)
-  draws <- .quantity_draws(x, target, conditional)
+.posterior_panels <- function(x, parameter, conditional, prior, title, standardized) {
+  target <- .resolve_plot(x, parameter, standardized)
+  if (conditional && target$per_family) .fail("Condition on a predictor term.")
+  draws <- .quantity_draws(x, target$basis, if (conditional) target$sources)
   labels <- rownames(target$basis)
   colours <- BayesTools::bt_palette(length(labels))
   panels <- .panel_rows(x, target, draws)
@@ -292,7 +291,10 @@
     for (k in seq_along(labels)) {
       weights <- setNames(target$basis[k, ], colnames(target$basis))
       weights <- weights[weights != 0]
-      laws <- lapply(models, function(i) x$plan$models[[i]]$priors[names(weights)])
+      laws <- lapply(models, function(i) {
+        priors <- x$plan$models[[i]]$priors
+        priors[intersect(names(weights), names(priors))]
+      })
       values <- draws$values[rows, k]
       atom <- draws$atom[rows, k]
       window <- range(values)
@@ -314,7 +316,7 @@
     }
     BayesTools::bt_plot_spec("distribution", c(priors, posteriors), id = paste0("RoBSA:posterior:", name),
       title = if (title && target$per_family) name,
-      axes = list(x = list(title = if (length(labels) == 1L) labels else target$event),
+      axes = list(x = list(title = if (length(labels) == 1L) labels else target$term),
                   y = list(title = "Density")))
   }, panels, names(panels))
 }
@@ -354,13 +356,15 @@
 #' @param parameter,conditional Displayed quantity and event selection.
 #' @param order,order_by Direction and model sorting key.
 #' @param title Whether to label family panels.
+#' @param standardized Whether to keep the units of the fitted predictors.
 #' @return Interval plot specifications.
 #' @noRd
-.model_panels <- function(x, parameter, conditional, order, order_by, title) {
+.model_panels <- function(x, parameter, conditional, order, order_by, title, standardized) {
   if (!order_by %in% c("model", "estimate", "probability", "BF") ||
       !order %in% c("increasing", "decreasing")) .fail("Unknown model order or sorting key.")
-  target <- .resolve_plot(x, parameter)
-  draws <- .quantity_draws(x, target, conditional)
+  target <- .resolve_plot(x, parameter, standardized)
+  if (conditional && target$per_family) .fail("Condition on a predictor term.")
+  draws <- .quantity_draws(x, target$basis, if (conditional) target$sources)
   labels <- rownames(target$basis)
   panels <- .panel_rows(x, target, draws)
   specs <- lapply(names(panels), function(name) lapply(seq_along(labels), function(k) {
@@ -440,7 +444,8 @@
 #' @return Diagnostic specifications by model and coordinate.
 #' @noRd
 .diagnostic_panels <- function(x, parameter, type, show_models, lags, title) {
-  basis <- .resolve_plot(x, parameter)$basis
+  basis <- .resolve_plot(x, parameter, TRUE)$basis
+  labels <- .fitted_labels(x$plan$design)
   # one level of a factor needs only the coefficients that it consists of
   ids <- colnames(basis)[colSums(basis != 0) > 0]
   models <- if (is.null(show_models)) seq_len(nrow(x$table)) else show_models
@@ -457,7 +462,7 @@
     colours <- BayesTools::bt_palette(length(chains))
     for (id in intersect(ids, colnames(draws))) {
       if (fit$model$priors[[id]]$distribution == "point") next
-      support <- .quantity_support(list(fit$model$priors[id]), 1)
+      support <- .quantity_support(list(fit$model$priors[id]), stats::setNames(1, id))
       layers <- Map(function(rows, chain, colour) {
         y <- draws[rows, id]
         curve <- switch(type,
@@ -471,7 +476,7 @@
         c(list(type = "line", role = if (type == "density") "posterior" else "series",
                group = paste("Chain", chain), style = list(col = colour)), curve)
       }, chains, names(chains), colours)
-      label <- .coefficient_label(id)
+      label <- labels[[id]]
       name <- if (length(ids) == 1L) paste("Model", i) else paste("Model", i, label)
       specs[[name]] <- BayesTools::bt_plot_spec(if (type == "density") "distribution" else "series",
         unname(layers), id = paste("RoBSA", type, name, sep = ":"), title = if (title) name,
@@ -571,8 +576,7 @@
 #'   corresponds to `"event_density"` here.
 #' @param parameter A formula term, coefficient ID, displayed level such as
 #'   `"g[B]"`, `"intercept"` or `"aux"`. Defaults to the first predictor
-#'   term or, without predictors, the intercept. Factor terms omit reference
-#'   levels fixed at zero. Posterior and model plots split intercepts and
+#'   term or, without predictors, the intercept. Factor terms show the effects of the levels. Posterior and model plots split intercepts and
 #'   auxiliaries by family and omit the undefined exponential auxiliary.
 #'   See `x$plan$design$ids` for coefficient IDs and [summary.RoBSA()]
 #'   for level labels. Specify a nonreference level when selecting one.
@@ -605,6 +609,10 @@
 #'   curves. The default resamples 10,000 rows with replacement and uses
 #'   the fit seed when available. Use `NULL` for all weighted draws.
 #' @param title Show titles for family and diagnostic panels.
+#' @param standardized_coefficients For posterior and model plots, show coefficients of
+#'   the predictors as they were fitted with `rescale_data = TRUE`. The default uses
+#'   the units of the supplied data, as [summary.RoBSA()]. Chain diagnostics always show the
+#'   fitted coefficients.
 #' @param panel A specification or collection from `prepare_survival_plot()`.
 #' @param plot_type Use `"base"` for base graphics, `"ggplot"` for ggplot2
 #'   or `"data"` to return the prepared specification without drawing.
@@ -627,16 +635,17 @@
 prepare_survival_plot <- function(x, type = "posterior", parameter = NULL, conditional = FALSE, prior = FALSE,
                                   show_models = NULL, lags = 30L, order = "decreasing", order_by = "model",
                                   time_range = NULL, new_data = NULL, predictor = NULL, covariates_data = NULL,
-                                  samples = 10000L, title = TRUE) {
+                                  samples = 10000L, title = TRUE, standardized_coefficients = FALSE) {
   .require_fit(x, "plots")
   if (!is.character(type) || length(type) != 1L || !type %in% .plot_types) .fail("Unknown survival or diagnostic plot.")
   if (!type %in% c("survival", "hazard", "event_density")) .flag(conditional, "conditional")
   .flag(prior, "prior")
   .flag(title, "title")
+  .flag(standardized_coefficients, "standardized_coefficients")
   if (!type %in% c("trace", "density", "autocorrelation")) .check_evidence(x)
   panels <- switch(type,
-    posterior = .posterior_panels(x, parameter, conditional, prior, title),
-    models = .model_panels(x, parameter, conditional, order, order_by, title),
+    posterior = .posterior_panels(x, parameter, conditional, prior, title, standardized_coefficients),
+    models = .model_panels(x, parameter, conditional, order, order_by, title, standardized_coefficients),
     survival = , hazard = , event_density = list(.prediction_panel(
       x, if (type == "event_density") "density" else type,
       time_range, new_data, predictor, covariates_data, conditional, samples)),

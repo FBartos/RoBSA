@@ -6,9 +6,9 @@ Selects joint rows for `.posterior_panels()` and [`.model_panels()`](dot-model_p
 | | |
 | --- | --- |
 | Function | `.quantity_draws()` in [R/prepare-plot.R](../../R/prepare-plot.R) |
-| Refers to | [`.kernel_density()`](dot-kernel_density.md), [`.model_panels()`](dot-model_panels.md), [`.term_estimates()`](dot-term_estimates.md), [`survival_samples()`](survival_samples.md) |
-| Referred to by | [`.kernel_density()`](dot-kernel_density.md), [`.model_panels()`](dot-model_panels.md) |
-| Name also occurs in | `.model_panels()`, `.posterior_panels()` |
+| Refers to | [`.coefficient_map()`](dot-coefficient_map.md), [`.kernel_density()`](dot-kernel_density.md), [`.model_panels()`](dot-model_panels.md), [`.term_estimates()`](dot-term_estimates.md) |
+| Referred to by | [`.kernel_density()`](dot-kernel_density.md), [`.model_panels()`](dot-model_panels.md), [`.term_estimates()`](dot-term_estimates.md), [`summary.RoBSA()`](summary.RoBSA.md) |
+| Name also occurs in | `.family_estimates()`, `.model_panels()`, `.posterior_panels()`, `.term_estimates()` |
 
 ## Model and estimand of the plotted contribution
 
@@ -20,10 +20,8 @@ point mass occurs when every contributing coordinate is fixed in that row.
 
 ## Derivation
 
-**Step 1.** `.resolve_plot()` constructs `basis` with rows $`c^\top`$,
-dropping zero reference rows. [`survival_samples()`](survival_samples.md) selects the event.
-Map `BayesTools::bt_sample_info()` indices to original models.
-Omit exponential rows for `aux`.
+**Step 1.** [`.coefficient_map()`](dot-coefficient_map.md) supplies `basis` with rows $`c^\top`$. Omit exponential rows for `aux`.
+With `sources` keep the models in which one of these terms has its alternative.
 
 **Step 2.** Multiply joint draws by the transpose of `basis`. From
 `BayesTools::bt_sample_masks()`, `free` marks non-atomic coordinates.

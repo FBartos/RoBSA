@@ -1,10 +1,71 @@
-# Coefficients drop the sampler's location prefix in every table and plot.
-.coefficient_label <- function(id) BayesTools::bt_term_label(sub("^mu_", "", id))
+# The names of the fitted coefficients, as with `coefficient_coding = "raw"`
+# See `.coefficient_map()` for the model and estimand.
+.fitted_labels <- function(design) {
+  c(stats::setNames(BayesTools::bt_coefficients(design, "raw")$labels, design$ids), aux = "aux")
+}
 
-# Rows map the coefficients of a term to its displayed quantities: one row per
-# cell for factors or per coefficient for a numeric term, which poly(x, 2) has two of.
-# See `.term_estimates()` for the model and estimand.
-.term_basis <- function(design, term) BayesTools::bt_term_cells(design, term, keep_reference = TRUE)$block
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Reported coefficients as sums of fitted ones
+#'
+#' Gives the rows of `summary.RoBSA()`, `coef.RoBSA()` and the posterior plots.
+#'
+#' @section Model and estimand of the reported coefficients:
+#' The fitted predictor is \eqn{\eta=X b}, where numeric predictors have been centered and scaled
+#' with `rescale_data = TRUE`. In original units \eqn{\eta=X_0 b_0} for the design \eqn{X_0} of the
+#' supplied data, with \eqn{b_0=Tb}. The reported values are \eqn{v=CTb}, where \eqn{C} gives the
+#' effect of each factor level for `"effects"` and is the identity for `"raw"`. In fitted
+#' units \eqn{T} is the identity.
+#'
+#' @section Derivation:
+#' 1. `BayesTools::bt_original_design()` supplies \eqn{X_0} and `basis` \eqn{T} with \eqn{X=X_0T}.
+#'    A formula without a lower-order term, such as `~ x:z`, gets this term in \eqn{X_0}, because
+#'    centering moves a part of the interaction into it.
+#' 2. `BayesTools::bt_coefficients()` multiplies the level effects of each term with \eqn{T}.
+#'    Rows of reference levels, which are zero in every model, are left out.
+#' 3. `sources` are the fitted terms with a nonzero weight in the rows of a term.
+#'
+#' @section What must not change:
+#' The map applies to joint draws, before any summary. The fitted parameters and
+#' their priors do not depend on it.
+#'
+#' @section Decisions:
+#' `2027-01-01-two-modes-of-factor-summaries`,
+#' `2027-01-01-formula-parsing-changes-treatment-factors-only`
+#'
+#' @section Checks:
+#' `tests/testthat/test-coefficient-coding.R`.
+#'
+#' @param x Fitted ensemble.
+#' @param standardized Whether to keep the units of the fitted predictors.
+#' @param coding Effects of the levels or coefficients of the design columns.
+#' @return Weights of the fitted coefficients with the term, cells and source terms of each row, and notes.
+#' @noRd
+.coefficient_map <- function(x, standardized = FALSE, coding = "effects") {
+  design <- x$plan$design
+  original <- if (standardized) list(design = design) else BayesTools::bt_original_design(design, x$plan$data)
+  map <- BayesTools::bt_coefficients(original$design, coding, basis = original$basis)
+  colnames(map$matrix) <- design$ids
+  sources <- lapply(stats::setNames(nm = unique(map$terms)), function(term) {
+    unique(design$terms[colSums(map$matrix[map$terms == term, , drop = FALSE] != 0) > 0])
+  })
+  c(map[c("matrix", "labels", "terms", "cells")],
+    list(sources = sources, notes = if (standardized) character() else .unit_notes(x, original, sources)))
+}
+
+# Notes on the terms that only original units have, and on those that have a part of an
+# interaction in models without the term
+# See `.coefficient_map()` for the model and estimand.
+.unit_notes <- function(x, original, sources) {
+  included <- x$plan$grid$included[x$rows, , drop = FALSE]
+  possible <- colnames(included)[colSums(included) > 0]
+  optional <- possible[colSums(included[, possible, drop = FALSE]) < nrow(included)]
+  mixed <- Filter(function(term) length(intersect(setdiff(sources[[term]], term), possible)), intersect(names(sources), optional))
+  c(BayesTools::bt_added_terms(original, x$plan$design)$note, if (length(mixed)) paste0(
+    "The inclusion of ", paste(mixed, collapse = ", "), " refers to the means of the other predictors. In original units ",
+    if (length(mixed) > 1L) "these coefficients have parts of their interactions" else "this coefficient has a part of its interactions",
+    ", also in models without ", if (length(mixed) > 1L) "these terms." else "this term."))
+}
 
 # MODEL AND ESTIMAND: ask the maintainer before changing them.
 # Record the decision in BayesToolsVerse (.agents/decisions/).
@@ -55,78 +116,90 @@
 #' Supplies term summaries and the means returned by `coef.RoBSA()`.
 #'
 #' @section Model and estimand of the contribution of a term:
-#' In \eqn{\eta=\alpha+\sum_k X_k b_k}, report the marginal posterior
-#' of \eqn{v_k=C_k b_k} for each term. For factors, \eqn{C_k} evaluates
-#' the fitted contrast products at each level combination, with numeric
-#' multipliers set to one fitted unit. For a numeric term it is the identity,
-#' with one coefficient or the several of a basis such as `poly(x, 2)`.
-#' Use the full ensemble or condition separately on \eqn{H_k=1} for
-#' each term. Raw coordinates use the identity in place of \eqn{C_k}.
+#' For the rows \eqn{v=Mb} of a term in `.coefficient_map()`, report the marginal posterior of
+#' each \eqn{v_j}, in the full ensemble or given
+#' \eqn{\bigcup_{k\in S}\{H_k=1\}}, where \eqn{S} are the fitted terms with a weight in
+#' these rows. In fitted units \eqn{S} is the term itself.
 #'
 #' @section Derivation:
-#' 1. Select the coefficient `ids` and optional event `term` with
-#'    `BayesTools::bt_samples()`. Conditional output skips terms with no
-#'    active alternative. Absent terms contribute zero to the full average.
-#' 2. `.term_basis()` takes the block from `BayesTools::bt_term_cells()`
-#'    with reference rows retained for factors. Each row of `values`
-#'    is a draw, so the transformed matrix is \eqn{B_k C_k^\top}.
-#' 3. Give this matrix and the log weights from `BayesTools::bt_sample_info()`
-#'    to `.estimate_table()`. `coef.RoBSA()` takes the unconditional mean
-#'    column, including fixed reference rows and excluding the intercept.
+#' 1. `.quantity_draws()` multiplies the joint draws by \eqn{M^\top}. Absent terms
+#'    contribute zero to the full average.
+#' 2. For conditional rows it keeps the models with a term of \eqn{S} under its alternative.
+#'    Terms without such a model are left out.
+#' 3. `.estimate_table()` summarizes each column with the log weights of the draws.
+#'    `coef.RoBSA()` takes the unconditional means without the intercept.
 #'
 #' @section What must not change:
 #' Transform joint draws before computing quantiles. Conditional rows
 #' for different terms need not describe the same population.
 #'
 #' @section Decisions:
-#' None recorded
+#' `2027-01-01-two-modes-of-factor-summaries`,
+#' `2027-01-01-formula-parsing-changes-treatment-factors-only`
 #'
 #' @section Checks:
 #' `tests/testthat/test-event-targets.R`, `tests/testthat/test-ensemble.R`
-#' and `tests/testthat/test-compatibility.R`.
+#' and `tests/testthat/test-coefficient-coding.R`.
 #'
 #' @param x Fitted ensemble.
+#' @param map Result of `.coefficient_map()`.
 #' @param conditional Whether to select each alternative in turn.
 #' @param probs Additional quantile probabilities.
-#' @param transform Whether to report level contributions.
-#' @return A table by term and displayed coordinate.
+#' @return The table by term and displayed coordinate, its cells and its notes, or `NULL`.
 #' @noRd
-.term_estimates <- function(x, conditional, probs = c(.025, .975), transform = TRUE) {
-  design <- x$plan$design
-  terms <- setdiff(unique(design$terms), "intercept")
-  if (conditional) terms <- terms[vapply(terms, function(term) any(x$plan$grid$included[x$rows, term]), NA)]
-  do.call(rbind, lapply(terms, function(term) {
-    ids <- design$ids[design$terms == term]
-    draws <- BayesTools::bt_samples(x$population, ids, if (conditional) term)
-    values <- as.matrix(draws)
-    if (transform) values <- values %*% t(.term_basis(design, term))
-    else colnames(values) <- .coefficient_label(ids)
+.term_estimates <- function(x, map, conditional = FALSE, probs = c(.025, .975)) {
+  terms <- setdiff(unique(map$terms), "intercept")
+  if (conditional) terms <- terms[vapply(terms, function(term) any(.term_event(x, map$sources[[term]])), NA)]
+  if (!length(terms)) return(NULL)
+  table <- do.call(rbind, lapply(terms, function(term) {
+    draws <- .quantity_draws(x, map$matrix[map$terms == term, , drop = FALSE], if (conditional) map$sources[[term]])
     data.frame(component = if (conditional) paste0("conditional/", term) else "ensemble",
-               .estimate_table(values, BayesTools::bt_sample_info(draws)$log_weight, probs), check.names = FALSE)
+               .estimate_table(draws$values, draws$log_weight, probs), check.names = FALSE)
   }))
+  list(table = table, axes = .map_cells(map, map$terms %in% terms), notes = map$notes)
+}
+
+# The cells of the selected rows of a map
+# See `.coefficient_map()` for the model and estimand.
+.map_cells <- function(map, rows) {
+  cells <- map$cells[map$cells$row %in% which(rows), , drop = FALSE]
+  cells$row <- cumsum(rows)[cells$row]
+  rownames(cells) <- NULL
+  cells
+}
+
+# The active models in which one of the terms has its alternative
+# See `.term_estimates()` for the model and estimand.
+.term_event <- function(x, terms) {
+  included <- x$plan$grid$included[x$rows, , drop = FALSE]
+  rowSums(included[, intersect(terms, colnames(included)), drop = FALSE]) > 0
 }
 
 # The intercept and auxiliary have a separate meaning in each family.
 # See `summary.RoBSA()` for the model and estimand.
-.family_estimates <- function(x, probs = c(.025, .975)) {
+.family_estimates <- function(x, map, probs = c(.025, .975)) {
+  weights <- rbind(cbind(map$matrix[map$terms == "intercept", , drop = FALSE], aux = 0), aux = 0)
+  weights["aux", "aux"] <- 1
   do.call(rbind, lapply(unique(x$table$family[x$rows]), function(family) {
-    ids <- c("mu_intercept", if (family != "exp-aft") "aux")
-    draws <- BayesTools::bt_samples(x$population, ids, paste0("family:", family))
-    values <- as.matrix(draws)
-    colnames(values) <- .coefficient_label(ids)
+    own <- weights[if (family == "exp-aft") "intercept" else c("intercept", "aux"), , drop = FALSE]
+    draws <- .quantity_draws(x, own, family = family)
     data.frame(component = paste0("family/", family),
-               .estimate_table(values, BayesTools::bt_sample_info(draws)$log_weight, probs), check.names = FALSE)
+               .estimate_table(draws$values, draws$log_weight, probs), check.names = FALSE)
   }))
 }
 
+# The terms of a model are those that it declares, and the rows with a part of them.
 # See `summary.RoBSA()` for the model and estimand.
-.model_estimates <- function(x, probs = c(.025, .975)) {
+.model_estimates <- function(x, map, probs = c(.025, .975)) {
   do.call(rbind, lapply(x$rows, function(i) {
     component <- x$components[[i]]
     ids <- names(x$plan$models[[i]]$priors)
     values <- if (component$status == "exact") t(component$values[ids]) else as.matrix(component$fit$population)[, ids, drop = FALSE]
-    colnames(values) <- .coefficient_label(ids)
-    table <- .estimate_table(values, numeric(nrow(values)), probs)
+    fitted <- intersect(colnames(map$matrix), ids)
+    terms <- x$plan$design$terms[match(fitted, x$plan$design$ids)]
+    rows <- map$terms %in% names(Filter(function(own) any(own %in% terms), map$sources))
+    reported <- values[, fitted, drop = FALSE] %*% t(map$matrix[rows, fitted, drop = FALSE])
+    table <- .estimate_table(cbind(reported, values[, setdiff(ids, fitted), drop = FALSE]), numeric(nrow(values)), probs)
     data.frame(component = paste0("model/", i), parameter = table$parameter, family = x$table$family[i],
                table[-1L], check.names = FALSE)
   }))
@@ -157,13 +230,40 @@
   table
 }
 
+# The coding of the reported coefficients
+.coefficient_coding <- function(x) {
+  if (!is.character(x) || length(x) != 1L || !x %in% c("effects", "raw")) {
+    .fail("Use 'coefficient_coding = \"effects\"' for the effect of each factor level or '\"raw\"' for the coefficients of the design.")
+  }
+  x
+}
+
+# The estimate tables of a fit, which compact fits keep for the default settings
+# See `.term_estimates()` for the model and estimand.
+.estimate_tables <- function(x, tables, standardized = FALSE, coding = "effects", probs = c(.025, .975)) {
+  if (!is.null(x$retained)) {
+    if (standardized || coding != "effects" || !setequal(probs, c(.025, .975))) {
+      .fail("Compact storage only retains the default estimate summaries.", "RoBSA_storage_error")
+    }
+    return(x$retained[tables])
+  }
+  map <- .coefficient_map(x, standardized, coding)
+  lapply(stats::setNames(nm = tables), function(table) switch(table,
+    estimates = .term_estimates(x, map, FALSE, probs),
+    conditional = .term_estimates(x, map, TRUE, probs),
+    family = .family_estimates(x, map, probs),
+    individual = .model_estimates(x, map, probs)))
+}
+
 # See `.term_estimates()` for the model and estimand.
 #' @rdname survival_samples
-coef.RoBSA <- function(object, ...) {
+coef.RoBSA <- function(object, standardized_coefficients = FALSE, coefficient_coding = "effects", ...) {
   .require_fit(object)
   .no_dots(...)
+  .flag(standardized_coefficients, "standardized_coefficients")
+  .coefficient_coding(coefficient_coding)
   .check_evidence(object)
-  table <- if (object$controls$save == "min") object$retained$estimates else .term_estimates(object, FALSE)
+  table <- .estimate_tables(object, "estimates", standardized_coefficients, coefficient_coding)$estimates$table
   if (is.null(table)) return(setNames(numeric(), character()))
   setNames(table$Mean, table$parameter)
 }
@@ -174,29 +274,7 @@ coef.RoBSA <- function(object, ...) {
   estimates_intercept = "Distribution estimates (intercept)", estimates_aux = "Distribution estimates (auxiliary)",
   models = "Models overview", diagnostics = "Diagnostics overview", individual = "Individual model estimates")
 
-.robsa_estimates_axes <- function(design, param_labels) {
-  if (is.null(design) || !length(design$levels) || !length(param_labels)) return(NULL)
-  parts <- list()
-  for (tm in setdiff(unique(design$terms), "intercept")) {
-    used <- design$variables[design$columns[match(tm, design$terms), ] > 0]
-    if (!any(used %in% names(design$levels))) next
-    tc <- tryCatch(BayesTools::bt_term_cells(design, tm, keep_reference = TRUE), error = function(e) NULL)
-    if (is.null(tc) || !length(tc$labels)) next
-    pos <- match(tc$labels, param_labels)
-    ok <- which(!is.na(pos))
-    if (!length(ok)) next
-    sub_cells <- tc$cells[tc$cells$row %in% ok, , drop = FALSE]
-    if (!nrow(sub_cells)) next
-    sub_cells$row <- pos[sub_cells$row]
-    parts[[length(parts) + 1L]] <- sub_cells
-  }
-  if (!length(parts)) return(NULL)
-  out <- do.call(rbind, parts)
-  rownames(out) <- NULL
-  out
-}
-
-.robsa_bt_table <- function(df, id, title, axes = NULL) {
+.robsa_bt_table <- function(df, id, title, axes = NULL, notes = character()) {
   if (is.null(df) || !is.data.frame(df)) return(NULL)
   n <- nrow(df)
   comp_vec <- if ("component" %in% names(df)) as.character(df$component) else rep(id, n)
@@ -256,7 +334,7 @@ coef.RoBSA <- function(object, ...) {
   BayesTools::bt_table(
     id = id, data = clean, columns = col_specs, rows = rows_df,
     title = title, component = if (n) comp_vec[1L] else id,
-    axes = axes,
+    axes = axes, footnotes = as.list(notes),
     metadata = list(show_row_names = FALSE)
   )
 }
@@ -268,21 +346,20 @@ coef.RoBSA <- function(object, ...) {
 #' Combines the parameter estimates and model comparisons of a survival fit.
 #'
 #' @section Model and estimand of the reported posterior populations:
-#' In the AFT mixture, terms share the fitted scale in `.term_estimates()`.
+#' In the AFT mixture, terms share the units of `.coefficient_map()`.
 #' For each family \eqn{d}, summarize its log scale and, where defined,
 #' auxiliary under \eqn{P(\theta\mid y,D=d)}. Individual estimates use
 #' \eqn{P(\theta\mid y,M=i)} for one model at a time. Report comparisons
 #' of families and tested alternatives using `.inference()`.
 #'
 #' @section Derivation:
-#' 1. `.family_estimates()` requests `mu_intercept` and any `aux` from
-#'    `BayesTools::bt_samples()` under the family event. Thus each model
-#'    receives \eqn{w_i/\sum_{k:D_k=d}w_k} within its family.
-#' 2. `.model_estimates()` takes the model's fitted coordinates, with
+#' 1. `.family_estimates()` requests the intercept of the map and any `aux` from
+#'    `.quantity_draws()` under the family event. Thus each model
+#'    receives \eqn{w_i/\sum_{k:D_k=d}w_k} within its family. In original units the
+#'    intercept is the log scale at zero of the numeric predictors.
+#' 2. `.model_estimates()` applies the map to the draws of one model, with
 #'    one exact row or equal log weights for its chain rows. Both paths
 #'    use `.estimate_table()`. Compact records supply stored default tables.
-#'    `transform_factors` affects ensemble term summaries only.
-#'    Individual summaries use fitted coefficients.
 #' 3. For `BF01`, negate the log Bayes factor. Unless `logBF` is set,
 #'    exponentiate the result. The event probabilities keep their orientation.
 #' 4. For `exp`, `.add_exp_columns()` maps each reported mean, median
@@ -298,7 +375,8 @@ coef.RoBSA <- function(object, ...) {
 #' which generally differs from \eqn{E[\exp b\mid y]}.
 #'
 #' @section Decisions:
-#' None recorded
+#' `2027-01-01-two-modes-of-factor-summaries`,
+#' `2027-01-01-formula-parsing-changes-treatment-factors-only`
 #'
 #' @section Checks:
 #' `tests/testthat/test-event-targets.R`, `tests/testthat/test-compatibility.R`
@@ -311,7 +389,7 @@ coef.RoBSA <- function(object, ...) {
 #' @param parameters Whether to include family parameters.
 #' @param probs Quantile probabilities.
 #' @param logBF,BF01 Scale and orientation of the Bayes factors.
-#' @param transform_factors Whether to show level contributions in term summaries.
+#' @param standardized_coefficients,coefficient_coding Units and coding of `.coefficient_map()`.
 #' @param short_name,remove_spike_0 Prior label settings.
 #' @param ... Reserved.
 #' @return A set of summary tables.
@@ -346,12 +424,17 @@ NULL
 #' @param logBF Report natural logarithms of ensemble Bayes factors.
 #' @param BF01 Report evidence against inclusion or family membership
 #'   instead of evidence in favor.
-#' @param transform_factors Report ensemble contributions by factor level,
-#'   including reference levels, using the fitted coding. Centered contrasts
-#'   give deviations from the unweighted grand mean across levels. Treatment
-#'   coding gives differences from the first level. For interactions,
-#'   slopes are per fitted design unit. Use `FALSE` for the underlying
-#'   coefficients. Individual summaries use fitted coefficients.
+#' @param standardized_coefficients Report coefficients of the predictors as they were
+#'   fitted. This matters for fits with `rescale_data = TRUE`. The default
+#'   converts the coefficients to the units of the supplied data, and the intercept to
+#'   predictors of zero. `TRUE` gives coefficients per sample SD
+#'   and the intercept at the means of the predictors, which are the
+#'   parameters that have the stated priors.
+#' @param coefficient_coding Coefficients of factors. `"effects"` reports the effect of each level, as
+#'   `g[dif: a]` for the deviation of a level from the average of the levels under meandif and orthonormal
+#'   contrasts, `g[b]` for the difference from the first level under treatment
+#'   contrasts and `g[a]` for every level under independent contrasts.
+#'   `"raw"` reports the coefficients of the design columns, as `g{1}`.
 #' @param short_name Use short prior labels in the model overview.
 #' @param remove_spike_0 Suppress zero point labels in the model overview.
 #' @param ... Reserved. Additional arguments are rejected.
@@ -373,9 +456,14 @@ NULL
 #' condition on family, regardless of `conditional`. The exponential family
 #' has no auxiliary. Within each model the draws have equal weight.
 #'
-#' Predictor contributions and intercepts are on the fitted log time
-#' scale. With `rescale_data = TRUE`, a numeric main effect is per sample
-#' SD. An interaction row gives only that term's contribution. For example,
+#' Predictor contributions and intercepts are on the log time scale, in the units of the
+#' supplied predictors unless `standardized_coefficients = TRUE`. With `rescale_data = TRUE` the
+#' predictors were centered for the fit. In original units a coefficient then
+#' contains parts of its interactions, and a formula without a lower-order term,
+#' such as `~ x:z`, has rows for `x` and `z`, too. Conditional rows
+#' use the models in which one of these terms has its alternative. Notes below the table say so.
+#' The tests and the priors in the model overview refer to the predictors as fitted.
+#' An interaction row gives only that term's contribution. For example,
 #' under treatment coding, add the main slope to the interaction slope
 #' to obtain a level-specific slope. Use [predict.RoBSA()] to combine
 #' terms within each draw. Auxiliary parameters are on their original
@@ -388,8 +476,8 @@ NULL
 #' its ratio to posterior SD (`MCMC_SD_error`), `ESS` and `R_hat` for
 #' retained free coefficients, including those from excluded models
 #' with diagnostics. The model and diagnostic tables remain available
-#' when averaging fails. Compact fits require the default quantiles and
-#' factor transformation for estimate summaries. Use [check_RoBSA()]
+#' when averaging fails. Compact fits require the default quantiles,
+#' units and coding for estimate summaries. Use [check_RoBSA()]
 #' to retrieve fit warnings. The summary tables omit these messages.
 #'
 #' @returns A `summary.RoBSA` object inheriting from `bt_table_set`.
@@ -439,7 +527,7 @@ NULL
 #' }
 summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
                           parameters=FALSE, probs=c(.025,.975), logBF=FALSE, BF01=FALSE,
-                          transform_factors=TRUE, short_name=FALSE, remove_spike_0=FALSE, ...) {
+                          standardized_coefficients=FALSE, coefficient_coding="effects", short_name=FALSE, remove_spike_0=FALSE, ...) {
   .require_fit(object)
   .no_dots(...)
   choices <- c("ensemble", "models", "diagnostics", "individual")
@@ -447,26 +535,20 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
     .fail("Use 'ensemble', 'individual', 'models' or 'diagnostics' as the summary type.")
   }
   type <- choices[pmatch(type, choices)]
-  for (id in c("conditional", "exp", "parameters", "logBF", "BF01", "transform_factors",
+  for (id in c("conditional", "exp", "parameters", "logBF", "BF01", "standardized_coefficients",
                "short_name", "remove_spike_0")) .flag(get(id), id)
+  .coefficient_coding(coefficient_coding)
   if (is.null(probs)) probs <- numeric()
   if (!is.numeric(probs) || !is.null(dim(probs)) || any(!is.finite(probs) | probs < 0 | probs > 1)) {
     .fail("Use finite quantile probabilities between zero and one.")
   }
   # The median has its own column.
   probs <- setdiff(probs, .5)
-  build_set <- function(raw_tables) {
+  build_set <- function(raw_tables, details = list()) {
     tbls <- list()
     for (nm in names(raw_tables)) {
       if (!is.null(raw_tables[[nm]])) {
-        ax <- if (nm %in% c("estimates", "estimates_conditional") && isTRUE(transform_factors)) {
-          if (!is.null(object$plan$design)) {
-            .robsa_estimates_axes(object$plan$design, as.character(raw_tables[[nm]]$parameter))
-          } else if (!is.null(object$retained)) {
-            if (nm == "estimates") object$retained$estimates_axes else object$retained$conditional_axes
-          } else NULL
-        } else NULL
-        tbls[[nm]] <- .robsa_bt_table(raw_tables[[nm]], nm, .summary_titles[[nm]], axes = ax)
+        tbls[[nm]] <- .robsa_bt_table(raw_tables[[nm]], nm, .summary_titles[[nm]], details[[nm]]$axes, details[[nm]]$notes)
       }
     }
     call_txt <- if (!is.null(object$call)) paste(deparse(object$call), collapse = "\n") else NULL
@@ -481,35 +563,30 @@ summary.RoBSA <- function(object, type="ensemble", conditional=FALSE, exp=FALSE,
   if (type == "models") return(build_set(list(models = .model_overview(object, parameters, short_name, remove_spike_0))))
   if (type == "diagnostics") return(build_set(list(diagnostics = object$diagnostics)))
   .check_evidence(object)
-  retained <- object$retained
-  if (!is.null(retained) && (!transform_factors || !setequal(probs, c(.025, .975)))) {
-    .fail("Compact storage only retains the default estimate summaries.", "RoBSA_storage_error")
-  }
   finish <- if (exp) .add_exp_columns else identity
+  estimates <- function(tables) .estimate_tables(object, tables, standardized_coefficients, coefficient_coding, probs)
   if (type == "individual") {
     if (conditional) .fail("Use 'type = \"ensemble\"' for conditioning.")
-    return(build_set(list(individual = finish(if (is.null(retained)) .model_estimates(object, probs) else retained$individual))))
+    return(build_set(list(individual = finish(estimates("individual")$individual))))
   }
   inference <- object$inference
   if (BF01) inference$log_BF <- -inference$log_BF
   if (!logBF) inference$log_BF <- base::exp(inference$log_BF)
   names(inference)[names(inference) == "log_BF"] <- paste0(if (logBF) "log_", if (BF01) "BF01" else "BF10")
   tested <- inference$component == "inclusion" & inference$parameter %in% object$tested_terms
+  own <- estimates(c("estimates", if (conditional) "conditional", if (parameters) "family"))
   raw_tables <- list(
     components_distributions = inference[inference$component == "distribution", ],
-    components = if (any(tested)) inference[tested, ] else NULL,
-    estimates = finish(if (is.null(retained)) .term_estimates(object, FALSE, probs, transform_factors) else retained$estimates)
+    components = if (any(tested)) inference[tested, ],
+    estimates = finish(own$estimates$table),
+    estimates_conditional = finish(own$conditional$table)
   )
-  if (conditional) {
-    raw_tables$estimates_conditional <- finish(
-      if (is.null(retained)) .term_estimates(object, TRUE, probs, transform_factors) else retained$conditional)
-  }
   if (parameters) {
-    family <- finish(if (is.null(retained)) .family_estimates(object, probs) else retained$family)
+    family <- finish(own$family)
     raw_tables$estimates_intercept <- family[family$parameter == "intercept", ]
     raw_tables$estimates_aux <- family[family$parameter == "aux", ]
   }
-  build_set(raw_tables)
+  build_set(raw_tables, list(estimates = own$estimates, estimates_conditional = own$conditional))
 }
 
 #' Extract the call or a table from a survival summary

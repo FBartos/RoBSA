@@ -481,14 +481,6 @@ NULL
 #' contr.independent(c(1, 2, 3))
 NULL
 
-# A contrast belongs to a factor axis, not to whichever coefficient is
-# visited last. A point at zero has identical effect in every basis.
-# See `.factor_choices()` for the model and estimand.
-.contrast_law <- function(law) {
-  if (is.null(law$contrast) || (law$distribution=="point" && law$lower==0)) return(NULL)
-  law$contrast
-}
-
 #' Medical fields for informed priors
 #'
 #' Names from the Cochrane database of systematic reviews, re-exported
@@ -507,128 +499,86 @@ NULL
 
 # MODEL AND ESTIMAND: ask the maintainer before changing them.
 # Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Factor bases and priors for interaction terms
+#' Contrasts of the factors in a survival model
 #'
 #' Resolves the coefficient coordinates used by `.term_plan()`.
 #'
 #' @section Model and estimand of a factor contribution:
 #' For an AFT term with level matrix \eqn{C} and coefficient vector
 #' \eqn{b}, level contributions to log time are \eqn{Cb}. A product term
-#' uses products of contrast entries in fitted axis order. Under an
-#' isotropic normal template \eqn{b\sim N(0,\sigma^2 I)}, its level law has
-#' \deqn{E[Cb]=0,\qquad \mathrm{Cov}(Cb)=C(\sigma^2 I)C^\top.}
+#' uses products of contrast entries in fitted axis order. Each factor has one
+#' matrix \eqn{C} in all terms.
 #'
 #' @section Derivation:
-#' 1. For each axis, combine inherited coding or its main effect declaration
-#'    with explicit declarations from terms sharing that axis. `.contrast_law()`
-#'    ignores a zero spike because \eqn{C0=0} for every basis.
-#' 2. Require agreement. For an unconstrained axis use a unique explicit
-#'    alternative preference when available, then the alternative template.
-#' 3. For each `basis` compare both hypotheses with the resolved `coding`.
-#'    The default standard normal takes the form of the fitted coding,
-#'    multivariate for centered contrasts. A centered untruncated normal
-#'    template also applies to a product of centered and other contrasts.
-#'    A template with the contrast of one factor applies to a product of
-#'    two factors with centered, or two without centered contrasts.
-#'    The covariance above follows by pulling the fixed matrix outside
-#'    the expectation of the outer product. Refuse other mismatches.
-#'    `BayesTools::bt_regression()` refuses a law that does not fit the
-#'    contrasts of its term.
+#' 1. `BayesTools::bt_factor_contrasts()` takes the contrast of a factor from the priors of its main
+#'    effect under both hypotheses.
+#' 2. A factor without such a prior has the contrast of the default prior of the alternative.
+#' 3. In an update, the contrast of the earlier fit replaces the one of the default prior, and
+#'    a main effect with another one is refused.
 #'
 #' @section What must not change:
-#' Keep one basis per axis. The same coefficient SD can imply different
-#' level variances after a change of basis. Never convert a stated prior.
+#' Keep one basis per factor. The same coefficient SD can imply different
+#' level variances after a change of basis. The prior of an interaction sets no contrast.
+#'
+#' @section Decisions:
+#' `2027-01-01-contrasts-decide-the-prior-family`,
+#' `2027-01-01-formula-parsing-changes-treatment-factors-only`
+#'
+#' @section Checks:
+#' `tests/testthat/test-axis-ownership.R` and `tests/testthat/test-compatibility.R`.
+#'
+#' @param factors Names of the factors.
+#' @param priors Explicit declarations.
+#' @param template Default prior of the alternative for factors.
+#' @param inherited Existing factor coding.
+#' @return Named contrasts.
+#' @noRd
+.factor_contrasts <- function(factors, priors, template, inherited) {
+  stated <- priors[intersect(factors, names(priors))]
+  sides <- list(lapply(stated, function(x) if (inherits(x, "bt_law")) x else x$alt),
+                lapply(stated, function(x) if (!inherits(x, "bt_law")) x$null))
+  kept <- intersect(factors, names(inherited))
+  setting <- if (is.null(template$contrast)) "treatment" else template$contrast
+  contrasts <- tryCatch(c(
+    BayesTools::bt_factor_contrasts(kept, if (length(kept)) inherited[kept] else setting, sides),
+    BayesTools::bt_factor_contrasts(setdiff(factors, kept), setting, sides)
+  ), BayesTools_contrast_conflict = function(e) .fail(conditionMessage(e), "RoBSA_contrast_error"))
+  contrasts[factors]
+}
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Form of the default prior of a factor term
+#'
+#' Gives the standard normal default of `RoBSA()` the family that the contrasts of a term need.
+#'
+#' @section Model and estimand of the default prior of a factor term:
+#' The coefficients of a term with level matrix \eqn{C} are \eqn{b\sim N(0,\sigma^2I)}, so that
+#' \deqn{E[Cb]=0,\qquad \mathrm{Cov}(Cb)=\sigma^2CC^\top.}
+#'
+#' @section Derivation:
+#' 1. With a mean-difference or orthonormal factor in the term use the multivariate normal prior
+#'    \eqn{N(0,\sigma^2I)}, which does not depend on the order of the levels.
+#' 2. Otherwise use independent normal priors, which have the same density.
+#'
+#' @section What must not change:
+#' Only the default takes this form. `BayesTools::bt_regression()` refuses a stated
+#' prior that does not fit the contrasts.
 #'
 #' @section Decisions:
 #' `2027-01-01-contrasts-decide-the-prior-family`
 #'
 #' @section Checks:
-#' `tests/testthat/test-axis-ownership.R` and `tests/testthat/test-compatibility.R`.
+#' `tests/testthat/test-axis-ownership.R`.
 #'
-#' @param initial Preliminary fitted design.
-#' @param choices Candidate laws by term and hypothesis.
-#' @param priors Explicit declarations.
-#' @param defaults Factor templates. `standard` marks the default alternative.
-#' @param inherited Existing factor coding.
-#' @return Resolved coding and laws.
+#' @param law Default prior.
+#' @param contrasts Contrasts of the factors in the term.
+#' @return The prior for the coefficients of the term.
 #' @noRd
-.factor_choices <- function(initial, choices, priors, defaults, inherited) {
-  coding <- initial$contrast
-  if (!length(coding)) return(list(coding=coding,choices=choices))
-  axes <- lapply(initial$term_contrast[names(choices)], names)
-  main <- intersect(names(coding), names(choices))
-  # A main effect fixes its axis. In its absence all explicit priors
-  # sharing that factor must agree before the default is considered.
-  for (axis in names(coding)) {
-    terms <- names(axes)[vapply(axes,function(z) axis %in% z,TRUE)]
-    declared <- intersect(terms,names(priors))
-    direct <- unique(unlist(lapply(declared,function(term) {
-      law <- priors[[term]]
-      if (inherits(law,"bt_law")) {
-        if (isTRUE(attr(law, "RoBSA_template", exact=TRUE))) NULL else .contrast_law(law)
-      } else {
-        lapply(law, function(x) if (isTRUE(attr(x, "RoBSA_template", exact=TRUE))) NULL else .contrast_law(x))
-      }
-    }),use.names=FALSE))
-    if (axis %in% names(inherited)) {
-      direct <- unique(c(inherited[[axis]],direct))
-    } else if (axis %in% main) {
-      owner <- choices[[axis]]
-      basis <- .contrast_law(owner$alt)
-      if (is.null(basis)) basis <- .contrast_law(owner$null)
-      if (!is.null(basis)) direct <- unique(c(basis,direct))
-    }
-    if (length(direct)>1L) {
-      .fail(sprintf("Conflicting contrast declarations for factor '%s'. Use a single basis across its terms and hypotheses.",axis),
-            "RoBSA_contrast_error")
-    }
-    if (length(direct)) {
-      coding[axis] <- direct
-    } else {
-      # A zero alternative can still specify the preferred layout when
-      # no nonzero law constrains the axis. A default zero null cannot.
-      preferred <- unique(unlist(lapply(choices[declared],function(x) x$alt$contrast),
-                                 use.names=FALSE))
-      if (length(preferred)==1L) coding[axis] <- preferred else if (!is.null(defaults$alt$contrast)) {
-        coding[axis] <- defaults$alt$contrast
-      }
-    }
-  }
-
-  # The default prior takes the form of the fitted coding, which is the same
-  # isotropic normal law. A centered normal template also applies to products of
-  # centered and other contrasts. Refuse every other mismatch.
-  for (term in names(choices)) {
-    if (!length(axes[[term]])) next
-    basis <- coding[axes[[term]]]
-    for (side in names(choices[[term]])) {
-      law <- choices[[term]][[side]]
-      is_template <- isTRUE(attr(law, "RoBSA_template", exact=TRUE))
-      if (is_template) {
-        attr(law, "RoBSA_template") <- NULL
-        choices[[term]][[side]] <- law
-      }
-      contrast <- .contrast_law(law)
-      centered <- basis %in% c("meandif","orthonormal")
-      mixed <- any(centered) && !all(centered)
-      # The contrast of a prior is that of at least one of the factors.
-      if (is.null(contrast) || all(contrast==basis) || !mixed && contrast %in% basis) next
-      supplied <- priors[[term]]
-      explicit <- !is_template && !is.null(supplied) && (side=="alt" || !inherits(supplied,"bt_law"))
-      normal <- law$distribution=="normal" && law$parameters$mean==0 && law$lower == -Inf && law$upper == Inf
-      if (!explicit && mixed && normal) {
-        choices[[term]][[side]] <- prior("normal",law$parameters,prior_weights=law$weight)
-      } else if (!explicit && side=="alt" && isTRUE(defaults$standard)) {
-        choices[[term]][[side]] <- prior_factor(if (all(centered)) "mnormal" else "normal",law$parameters,contrast=basis[[1L]])
-      } else {
-        .fail(sprintf("The %s prior of '%s' has the contrast '%s', and the factor coding of this term is %s. State a prior of this term in 'priors', %s.",
-                      side,term,contrast,paste0("'",unique(basis),"'",collapse=" and "),
-                      if (mixed) "as prior(\"normal\", list(0, 1))" else "with prior_factor() and the contrast of its coding"),
-              "RoBSA_contrast_error")
-      }
-    }
-  }
-  list(coding=coding,choices=choices)
+.default_factor_prior <- function(law, contrasts) {
+  centered <- contrasts[contrasts %in% c("meandif","orthonormal")]
+  prior_factor(if (length(centered)) "mnormal" else "normal", law$parameters,
+               contrast=c(centered,contrasts)[[1L]])
 }
 
 # MODEL AND ESTIMAND: ask the maintainer before changing them.
@@ -661,7 +611,8 @@ NULL
 #' 3. `RoBSA::prior_factor()` defaults to orthonormal coding and passes
 #'    the contrast explicitly to `BayesTools::prior_factor()`, whose default
 #'    is `meandif`. The fitting templates in `RoBSA()` use treatment coding.
-#'    Rebuild `design` if `.factor_choices()` changes the contrasts.
+#'    Rebuild `design` if `.factor_contrasts()` changes the contrasts.
+#' 4. `.default_factor_prior()` adapts the default of the alternative to the contrasts of each term.
 #'
 #' @section What must not change:
 #' A term is one hypothesis even with multiple coefficients. Preserve
@@ -721,14 +672,23 @@ NULL
     warnings <- c(warnings, msg)
     .warn(msg, "RoBSA_scaling_warning")
   }
-  choices <- setNames(vector("list",length(terms)),terms)
-  for (term in terms) {
-    template <- if (length(initial$term_contrast[[term]])) defaults$factor else defaults$beta
+  for (term in intersect(terms,names(priors))) {
     entry <- priors[[term]]
-    single <- is.null(entry) || inherits(entry,"bt_law")
-    if (!single && (!is.list(entry) || length(entry)!=2L || !setequal(names(entry),c("alt","null")))) {
+    if (!is.null(entry) && !inherits(entry,"bt_law") &&
+        (!is.list(entry) || length(entry)!=2L || !setequal(names(entry),c("alt","null")))) {
       .fail(sprintf("Use one prior or a named null and alt pair for '%s'.",term))
     }
+  }
+  contrasts <- .factor_contrasts(names(initial$contrast),priors,defaults$factor$alt,inherited)
+  design <- if (identical(contrasts,initial$contrast) || !length(contrasts)) initial else
+    BayesTools::bt_design(rhs,data,scale=scale,contrast=contrasts)
+  choices <- setNames(vector("list",length(terms)),terms)
+  for (term in terms) {
+    coding <- design$term_contrast[[term]]
+    template <- if (length(coding)) defaults$factor else defaults$beta
+    if (length(coding) && isTRUE(defaults$factor$standard)) template$alt <- .default_factor_prior(template$alt,coding)
+    entry <- priors[[term]]
+    single <- is.null(entry) || inherits(entry,"bt_law")
     alt <- if (is.null(entry)) template$alt else if (single) entry else entry$alt
     .check_law(alt,term)
     choices[[term]] <- list(alt=alt)
@@ -737,8 +697,5 @@ NULL
       choices[[term]]$null <- .check_law(null,term)
     } else if (!single) .fail(sprintf("The null prior for '%s' requires a tested term.",term))
   }
-  resolved <- .factor_choices(initial,choices,priors,defaults$factor,inherited)
-  design <- if (identical(resolved$coding,initial$contrast)) initial else
-    BayesTools::bt_design(rhs,data,scale=scale,contrast=resolved$coding)
-  list(design=design, choices=resolved$choices, tests=tests, warnings=warnings)
+  list(design=design, choices=choices, tests=tests, warnings=warnings)
 }
