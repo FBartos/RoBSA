@@ -11,6 +11,36 @@
   make.unique(raw, sep = "#")
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Prior mass of each survival model
+#'
+#' Enumerates the family and predictor hypotheses used by `.plan()`.
+#'
+#' @section Model and estimand of the model grid:
+#' Given family weights \eqn{w_f} and one prior weight \eqn{w_{jh}} per
+#' term and hypothesis, a component \eqn{(f,h)} has prior probability
+#' proportional to \eqn{w_f\prod_j w_{j h_j}}. A compulsory term always
+#' takes its alternative. A zero weight excludes the component.
+#'
+#' @section Derivation:
+#' 1. With `k` tests there are \eqn{2^k} assignments per family. Cycle
+#'    `family` fastest. The bits of `index` select the alternatives in
+#'    `plan$tests` order and fill `included`.
+#' 2. Start `log_weight` at the log family weight. Add the log alternative
+#'    weight for each compulsory term, then the log weight of each selected
+#'    hypothesis. `.weights()` normalizes the full grid.
+#'
+#' @section What must not change:
+#' Keep compulsory terms in the product when comparing nested formulas.
+#' A model label records the declared hypothesis, even at a nonzero null.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-compatibility.R` and `tests/testthat/test-maths.R`.
+#' @noRd
 .model_grid <- function(plan, families, weights) {
   if (!is.numeric(weights) || !is.null(dim(weights)) || length(weights)!=length(families) ||
       any(!is.finite(weights) | weights<0) || !any(weights>0)) {
@@ -50,6 +80,32 @@
        log_weight=log_weight, warnings=warnings)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Prior laws of one component
+#'
+#' Selects the specification for `.model()`.
+#'
+#' @section Model and estimand of the conditional prior:
+#' Given the family and hypothesis row `i` of `.model_grid()`, the prior
+#' uses that family's intercept and auxiliary and each term's selected law
+#' on its fitted basis. A term may have several dependent coefficients.
+#'
+#' @section Derivation:
+#' 1. Select the intercept by `family`. Use `included` to choose `alt` or
+#'    `null` for each term in `choices`.
+#' 2. Add `aux` for each family except exponential, whose shape equals one.
+#'
+#' @section What must not change:
+#' Keep the declared joint law and its contrast. A null can have a continuous
+#' prior. Intercept and auxiliary prior weights do not enter the model odds.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-axis-ownership.R` and `tests/testthat/test-policy.R`.
+#' @noRd
 .priors_for <- function(plan, i) {
   family <- plan$grid$family[i]
   priors <- list(intercept=plan$intercept[[family]])
@@ -61,21 +117,206 @@
   priors
 }
 
-.model <- function(plan, i) {
-  family <- plan$grid$family[i]
-  aux <- if (family=="exp-aft") "1" else "aux"
-  observation <- sprintf("for(i in 1:N){ time[i] ~ drobsa_aft(eta[i], %s, family, status[i], end[i]) }",aux)
-  data <- c(as.list(plan$outcomes),list(family=match(family,.families)))
-  model <- BayesTools::bt_regression(plan$design,observation,data,.priors_for(plan,i))
-  BayesTools::bt_model_modules(model,"RoBSA")
+# Equal rows of `columns` get the same id in `.cell_likelihood()`. Formatting the
+# numbers directly could merge distinct values.
+.row_ids <- function(columns) {
+  key <- do.call(paste, unname(lapply(columns, function(x) match(x, unique(x)))))
+  match(key, unique(key))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' An AFT likelihood on repeated design rows
+#'
+#' Builds the JAGS observation and data for `Cells::logDensity()`.
+#'
+#' @section Model and estimand of the partition of survival observations:
+#' Given the final design `design$matrix` \eqn{X}, term priors and family,
+#' the observed likelihood is the product of `.score()` contributions on
+#' the probability scale with \eqn{\eta_i=X_i\beta}. The response `y`
+#' has exact events and right, left or interval censoring. The partition
+#' must preserve this product at every allowed parameter vector.
+#'
+#' @section Derivation:
+#' 1. Delete only columns whose term is fixed at zero when forming `active`.
+#'    Identical remaining rows give the same predictor for all coefficients.
+#'    `.row_ids()` assigns `cell` in first occurrence order. `first` selects
+#'    the representative predictors in the original design. With no active
+#'    columns all predictors equal zero.
+#' 2. Positive events and right censors share a cumulative hazard sum for
+#'    exponential and Weibull. For log-normal and Gamma only events enter
+#'    `group`. Log-logistic rows stay in `raw`. Collapse repeated raw rows
+#'    only if cell, time, status and upper endpoint all match. Their `count`
+#'    is the power of that likelihood contribution.
+#' 3. Put one grouped row per occupied group before the raw rows. Its
+#'    `count` is the number of events \eqn{n}. With `top` \eqn{h} the maximum
+#'    log time in the group, let `shift` \eqn{u_i=\log t_i-h}. For Weibull
+#'    and log-normal, store `logTime` \eqn{=h} and, in the unused `end` field,
+#'    `distance` \eqn{=-\sum_{\rm events}u_i/n}. Their difference is the mean
+#'    event log time. With no events set the unused distance to zero.
+#' 4. For log-normal, `moment` is the sum of \eqn{(u_i+\mathrm{distance})^2}.
+#'    For Weibull, store \eqn{h} and let `PowerSum::evaluate()` sum powers
+#'    for the current shape. Its `group` indices refer to the packed rows.
+#' 5. For exponential and Gamma, `moment` stores
+#'    \eqn{\log\sum_i t_i=h+\log\sum_i e^{u_i}}. Gamma also needs the
+#'    mean log event time. Pass `M` packed rows and `K` predictors to
+#'    the same observation node for sampling and replay.
+#'
+#' @section What must not change:
+#' Keep fixed nonzero effects, transformed columns and fitted contrasts.
+#' A censored maximum can exceed every event. Never use an interval endpoint
+#' as a distance or interchange predictor and packed row indices.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-cells.R` and `maths/checks/cells.py`.
+#' @noRd
+.cell_likelihood <- function(design, priors, y, family) {
+  active <- vapply(design$terms, function(term) {
+    law <- priors[[term]]
+    !(identical(law$distribution, "point") && law$lower == 0)
+  }, TRUE)
+  cell <- if (any(active)) {
+    .row_ids(as.data.frame(design$matrix[, active, drop=FALSE]))
+  } else rep.int(1L, nrow(y))
+  first <- which(!duplicated(cell))
+  lt <- numeric(nrow(y))
+  positive <- y$time > 0
+  lt[positive] <- log(y$time[positive])
+
+  # Right censoring adds to the cumulative hazard for the exponential
+  # and Weibull families. Elsewhere only events have sufficient statistics.
+  group <- switch(family,
+    "exp-aft"=, "weibull-aft"=positive & y$status <= 1L,
+    "lnorm-aft"=, "gamma-aft"=y$status == 1L,
+    rep(FALSE, nrow(y)))
+  raw <- which(!group)
+  rows <- data.frame(y, cell=cell, count=1L, logTime=lt, moment=0)
+  extra <- list()
+  power <- "0"
+  if (length(raw)) {
+    # Other rows may still be identical, including both interval endpoints.
+    id <- .row_ids(rows[raw, c("cell","time","status","end")])
+    raw <- raw[!duplicated(id)]
+    rows$count[raw] <- tabulate(id)
+  }
+  keep <- raw
+  if (any(group)) {
+    index <- which(group)
+    id <- match(cell[index], unique(cell[index]))
+    totals <- function(x) as.vector(rowsum(x, id, reorder=FALSE))
+    representative <- index[!duplicated(id)]
+    keep <- c(representative, raw)
+    observed <- as.numeric(y$status[index] == 1L)
+    count <- totals(observed)
+    times <- lt[index]
+    rows$status[representative] <- 4L
+    rows$count[representative] <- count
+    top <- vapply(split(times, id), max, 0)
+    shift <- times - top[id]
+    if (family %in% c("lnorm-aft","weibull-aft")) {
+      # Subtract an anchor before summing nearly equal log times. Grouped
+      # rows have no interval endpoint. Store the distance from the anchor
+      # to the event mean there, keeping both parts separate for scoring.
+      distance <- -totals(observed * shift) / pmax(1, count)
+      rows$logTime[representative] <- top
+      rows$end[representative] <- distance
+    } else {
+      rows$logTime[representative] <- totals(observed * times) / pmax(1, count)
+    }
+    if (family == "lnorm-aft") {
+      rows$moment[representative] <- totals((shift + distance[id])^2)
+    } else {
+      # Normalize by the largest log time to keep sums representable.
+      if (family == "weibull-aft") {
+        rows$moment[representative] <- top
+        extra <- list(shift=unname(shift), group=id)
+        power <- "robsapower(aux, shift, group, moment)"
+      } else {
+        rows$moment[representative] <- top + log(totals(exp(shift)))
+      }
+    }
+  }
+  rows <- rows[keep, , drop=FALSE]
+  aux <- if (family == "exp-aft") "1" else "aux"
+  observation <- sprintf(paste0("time[1:M] ~ drobsa_cells(eta[first[1:K]], %s, family, ",
+    "status, end, cell, count, logTime, moment, %s)"), aux, power)
+  data <- c(as.list(rows), list(first=first, K=length(first), M=nrow(rows),
+                                 family=match(family, .families)), extra)
+  list(observation=observation, data=data)
+}
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Regression declaration for one survival model
+#'
+#' Combines the chosen priors and observed likelihood.
+#'
+#' @section Model and estimand of the component posterior:
+#' For grid row `i` with parameters \eqn{\theta=(\beta,a)} (omitting
+#' \eqn{a} for exponential), the posterior measure is proportional to
+#' \eqn{L(y\mid X,\theta)\,dP_i(\theta)}.
+#'
+#' @section Derivation:
+#' 1. `.priors_for()` selects \eqn{P_i} and `.cell_likelihood()` compiles
+#'    the observed data factor \eqn{L}.
+#' 2. `BayesTools::bt_regression()` expands the term laws on the full design.
+#'    Register the RoBSA module for the observation node and its deterministic
+#'    parents.
+#'
+#' @section What must not change:
+#' Reducing the likelihood rows must preserve the design used for prior
+#' expansion, exact scores, evidence and prediction.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-cells.R` and `tests/testthat/test-ensemble.R`.
+#' @noRd
+.model <- function(plan, i) {
+  family <- plan$grid$family[i]
+  priors <- .priors_for(plan, i)
+  likelihood <- .cell_likelihood(plan$design, priors, plan$outcomes, family)
+  model <- BayesTools::bt_regression(plan$design, likelihood$observation, likelihood$data, priors)
+  BayesTools::bt_model_modules(model, "RoBSA")
+}
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Normalized discrete weights
+#'
+#' Converts log masses to probabilities.
+#'
+#' @section Model and estimand of the normalized model masses:
+#' Given log weights \eqn{l_i} with a finite maximum, return
+#' \eqn{p_i=e^{l_i}/\sum_j e^{l_j}}.
+#'
+#' @section Derivation:
+#' 1. Divide numerator and denominator by \eqn{\exp(\max_j l_j)}.
+#' 2. Normalize the resulting `x` by its sum. A log weight of negative
+#'    infinity gives zero mass.
+#'
+#' @section What must not change:
+#' A finite log mass that underflows is an error. Only declared zero masses
+#' may disappear.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-maths.R`.
+#' @noRd
 .weights <- function(log_weights) {
   x <- exp(log_weights-max(log_weights))
   if (any(is.finite(log_weights) & x==0)) .fail("The range of model prior weights exceeds numerical precision.")
   x/sum(x)
 }
 
+# One `.model()` for every row of `.model_grid()`, including models with zero
+# weight that an update can activate, on the same observations and design.
 .plan <- function(formula, data, priors, tests, families, weights, defaults, scale, inherited=NULL) {
   families <- .check_families(families)
   outcomes <- .outcomes(formula,data)
@@ -169,10 +410,34 @@
   plan
 }
 
+# See `.check_improper()` for the kernels whose constants must cancel.
 .improper_law <- function(law) law$distribution %in% c("flat","reciprocal","gammashape")
 
-# Whole-model events are separate from atom membership. A nonzero
-# point null is still the declared null, never an included coefficient.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Membership of model-level inclusion events
+#'
+#' Defines the events used in `.bind_ensemble()`.
+#'
+#' @section Model and estimand of the component indicators:
+#' For each model, a term indicator equals one for the declared alternative.
+#' A family indicator equals one for membership in that family. The posterior
+#' probability of an event is the sum of the probabilities of its member models.
+#'
+#' @section Derivation:
+#' 1. Compare `grid$family` with each distinct family to form `by_family`.
+#' 2. Append these columns to `grid$included` in unchanged component order.
+#'
+#' @section What must not change:
+#' Preserve the distinction between an alternative and a realized nonzero
+#' coefficient. A point null need not equal zero.
+#'
+#' @section Decisions:
+#' None recorded
+#'
+#' @section Checks:
+#' `tests/testthat/test-event-targets.R` and `tests/testthat/test-maths.R`.
+#' @noRd
 .events <- function(grid) {
   families <- unique(grid$family)
   by_family <- outer(grid$family,families,"==")
@@ -180,6 +445,7 @@
   cbind(grid$included,by_family)
 }
 
+# See `.model_grid()` for the order of the displayed hypotheses.
 .grid_table <- function(grid) {
   tab <- data.frame(model=seq_along(grid$family), family=grid$family,
                     prior_prob=.weights(grid$log_weight))
@@ -191,11 +457,8 @@
   tab
 }
 
-# R orders the axes of a product by first appearance in the formula.
-# Rebuilding the formula from main effects first can rename h:g as g:h
-# and permute the coefficients of an already fitted term. Retain the
-# existing design whenever it covers the new terms. Otherwise construct
-# a union respecting the declared axis order of every interaction.
+# A design with the columns of both plans, with interactions ordered so that the
+# coefficients keep their labels. `.append_plan()` checks the columns.
 .union_design <- function(old, extra, keys) {
   current <- old$design
   added <- extra$design
@@ -231,9 +494,8 @@
                         contrast=if (length(contrast)) contrast else "treatment")
 }
 
-# Existing components retain their original likelihood declarations.
-# A new predictor is absent from earlier components, so its contribution
-# is the structural zero. Different coordinate systems cannot be joined.
+# Add models on a common design without refitting. Terms absent from a model have
+# a zero effect there. The weights of both sets are normalized together.
 .append_plan <- function(old, extra) {
   if (!identical(old$outcomes,extra$outcomes)) .fail("Additional models must use the same observed outcomes.")
   keys <- union(names(old$choices),names(extra$choices))

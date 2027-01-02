@@ -7,7 +7,7 @@ Combines component records for `RoBSA()` and updates.
 | --- | --- |
 | Function | `.bind_ensemble()` in [R/ensemble.R](../../R/ensemble.R) |
 | Refers to | [`.check_improper()`](dot-check_improper.md), [`.inference()`](dot-inference.md), [`.score()`](dot-score.md) |
-| Referred to by | [`.check_improper()`](dot-check_improper.md), [`.inference()`](dot-inference.md), [`.term_plan()`](dot-term_plan.md), [`survival_samples()`](survival_samples.md) |
+| Referred to by | [`.check_improper()`](dot-check_improper.md), [`.events()`](dot-events.md), [`.fit_component()`](dot-fit_component.md), [`.inference()`](dot-inference.md), [`.term_plan()`](dot-term_plan.md), [`survival_samples()`](survival_samples.md) |
 | Name also occurs in | `RoBSA()`, `update.RoBSA()` |
 
 ## Model and estimand of the model average

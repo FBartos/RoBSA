@@ -5,7 +5,7 @@
 #' Observed time likelihood for five accelerated failure time families
 #'
 #' Scores one row for `.aft()` and exact components. The same likelihood
-#' enters the sampling and evidence calculations through `drobsa_aft`.
+#' enters the sampling and evidence calculations through `.cell_likelihood()`.
 #'
 #' @section Model and estimand of the censored time score:
 #' Given a family and coefficients, independent lifetimes have
@@ -21,7 +21,7 @@
 #' 1. For positive `t`, set \eqn{u=t/s}, \eqn{z=\log u} and write \eqn{a} for `aux`.
 #'    If \eqn{g} is the density of \eqn{\log U}, change variables using
 #'    \deqn{f(t)=g(z)\left|\frac{dz}{dt}\right|=g(z)/t=f_U(u)/s.}
-#'    Thus `contribution` subtracts `lt` (log time) from the log density of
+#'    Thus `contribution()` subtracts `lt` (log time) from the log density of
 #'    log time. Its arguments come through `C_aft_log` in family order.
 #' 2. Weibull has \eqn{U^a} unit exponential. Exponential fixes \eqn{a=1}.
 #'    With \eqn{v=az} the cumulative hazard is \eqn{\exp(v)}. Differentiating gives
@@ -37,7 +37,7 @@
 #'    When \eqn{e^z} underflows, the code uses \eqn{az-\log\Gamma(a+1)}
 #'    for \eqn{\log F} but returns zero for \eqn{\log S}, which can be
 #'    inaccurate for small shapes.
-#' 6. For intervals `aft_score` takes \eqn{(A,B)=(F(b),F(t))} when
+#' 6. For intervals `aft_score()` takes \eqn{(A,B)=(F(b),F(t))} when
 #'    \eqn{F(b)\le 1/2}, else \eqn{(S(t),S(b))}. For \eqn{A>B},
 #'    \deqn{\log L_3=\log A+\log[-\mathrm{expm1}(\log B-\log A)].}
 #' 7. At zero, survival is one. The log-normal density tends to zero.
