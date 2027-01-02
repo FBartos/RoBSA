@@ -6,8 +6,8 @@ Builds the JAGS observation and data for [`Cells::logDensity()`](Cells__logDensi
 | | |
 | --- | --- |
 | Function | `.cell_likelihood()` in [R/models.R](../../R/models.R) |
-| Refers to | [`.row_ids()`](dot-row_ids.md), [`.score()`](dot-score.md), [`Cells::logDensity()`](Cells__logDensity.md), [`PowerSum::evaluate()`](PowerSum__evaluate.md) |
-| Referred to by | [`.model()`](dot-model.md), [`.row_ids()`](dot-row_ids.md), [`.score()`](dot-score.md), [`Cells::logDensity()`](Cells__logDensity.md), [`PowerSum::evaluate()`](PowerSum__evaluate.md) |
+| Refers to | [`.score()`](dot-score.md), [`Cells::logDensity()`](Cells__logDensity.md), [`PowerSum::evaluate()`](PowerSum__evaluate.md) |
+| Referred to by | [`.model()`](dot-model.md), [`.score()`](dot-score.md), [`Cells::logDensity()`](Cells__logDensity.md), [`PowerSum::evaluate()`](PowerSum__evaluate.md) |
 | Name also occurs in | `.model()` |
 
 ## Model and estimand of the partition of survival observations
@@ -22,7 +22,7 @@ must preserve this product at every allowed parameter vector.
 
 1. Delete only columns whose term is fixed at zero when forming `active`.
    Identical remaining rows give the same predictor for all coefficients.
-   [`.row_ids()`](dot-row_ids.md) assigns `cell` in first occurrence order. `first` selects
+   `.row_ids()` assigns `cell` in first occurrence order. `first` selects
    the representative predictors in the original design. With no active
    columns all predictors equal zero.
 2. Positive events and right censors share a cumulative hazard sum for

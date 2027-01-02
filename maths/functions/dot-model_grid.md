@@ -1,13 +1,13 @@
 <!-- Generated from the code by maths-pages.R. Edit the block above the function. -->
 # Prior mass of each survival model
 
-Enumerates the family and predictor hypotheses used by [`.plan()`](dot-plan.md).
+Enumerates the family and predictor hypotheses used by `.plan()`.
 
 | | |
 | --- | --- |
 | Function | `.model_grid()` in [R/models.R](../../R/models.R) |
-| Refers to | [`.plan()`](dot-plan.md), [`.weights()`](dot-weights.md) |
-| Referred to by | [`.plan()`](dot-plan.md), [`.priors_for()`](dot-priors_for.md) |
+| Refers to | [`.weights()`](dot-weights.md) |
+| Referred to by | [`.priors_for()`](dot-priors_for.md) |
 | Name also occurs in | `.plan()` |
 
 ## Model and estimand of the model grid

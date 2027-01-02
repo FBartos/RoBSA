@@ -123,34 +123,8 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
                              BayesTools::bt_sample_info(fit$population)$chain)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Convergence criteria for a component
-#'
-#' Applies the adaptive or final limits to `.chain_diagnostics()`.
-#'
-#' @section Model and estimand of the diagnostic decision:
-#' For each free parameter compare the estimated mean error and its ratio
-#' to posterior SD with their maxima, ESS with its minimum and the scale
-#' ratio with its maximum. Only enabled limits count.
-#'
-#' @section Derivation:
-#' 1. Mark parameters with missing ESS as `required`. A missing enabled
-#'    statistic then fails. A missing scale ratio alone with available ESS
-#'    is allowed, as for a single chain.
-#' 2. `BayesTools::bt_check_convergence()` returns all violations and the
-#'    requested growth factor for automatic extension.
-#'
-#' @section What must not change:
-#' Check unrounded values. Keep final failure removal separate from the
-#' decision to extend sampling.
-#'
-#' @section Decisions:
-#' None recorded
-#'
-#' @section Checks:
-#' `tests/testthat/test-policy.R` and `tests/testthat/test-compatibility.R`.
-#' @noRd
+# A parameter without an ESS fails. A missing scale ratio of a single chain
+# does not.
 .check_diagnostics <- function(diagnostics, limits) {
   BayesTools::bt_check_convergence(diagnostics,limits,required=diagnostics$parameter[is.na(diagnostics$ESS)])
 }
@@ -261,35 +235,8 @@ set_autofit_control <- function(max_Rhat=1.05, min_ESS=500, max_error=NULL, max_
   list(model=BayesTools::bt_sampler_program(model, list(block), sites), inits=inits)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Retained posterior chains for a component
-#'
-#' Runs the selected sampler with the declared adaptation and extension policy.
-#'
-#' @section Model and estimand of the sampled component:
-#' Given the model, data and settings, target the joint posterior of `.model()`
-#' and retain the draw order and chain membership for evidence and prediction.
-#'
-#' @section Derivation:
-#' 1. Pass `inits`, the component seed and sampling counts to
-#'    `BayesTools::bt_autofit()`. With automatic fitting disabled set
-#'    `restarts` and `max_extend` to zero.
-#' 2. The assessment uses `.chain_diagnostics()` and `.check_diagnostics()`.
-#'    Extensions append draws after a new adaptation with the supplied budget.
-#' 3. Recompute diagnostics on the retained sample and record any unmet
-#'    adaptive limits before the separate final assessment.
-#'
-#' @section What must not change:
-#' Keep warm-up out of the posterior sample. Do not silently drop warnings
-#' or replace the requested sample size.
-#'
-#' @section Decisions:
-#' None recorded
-#'
-#' @section Checks:
-#' `tests/testthat/test-policy.R` and `tests/testthat/test-gamma-block.R`.
-#' @noRd
+# Sample `.model()` with the requested settings. Extensions adapt again and
+# append their draws.
 .sample_component <- function(model, index, control, cores = 1L, retry = 0L, inits = NULL) {
   policy <- control$autofit_control
   if (!control$autofit) policy[c("restarts","max_extend")] <- 0L

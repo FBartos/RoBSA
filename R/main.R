@@ -237,7 +237,8 @@ check_setup <- function(formula, data, priors=NULL, test_predictors=NULL,
 #' `adapt * thin` gives at least 500 adaptation updates per chain and
 #' the usual JAGS samplers otherwise. The joint sampler requires a free
 #' intercept and shape, at most 32 free parameters and normal priors
-#' with usable initial widths. At least one recorded time must be positive.
+#' with usable initial widths. At least one event time, one-sided
+#' censoring time or lower endpoint of an interval must be positive.
 #' Each chain must be able to start within the prior bounds, with the
 #' intercept near the mean of the logged positive times and shape near one.
 #'

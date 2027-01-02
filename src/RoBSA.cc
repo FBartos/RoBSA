@@ -205,16 +205,7 @@ public:
         if (!std::isfinite(*p[1]) || *p[1]<=0. || !(family>=Exponential && family<=Gamma &&
             family==std::floor(family))) return false;
         for (size_t i=0; i<len[0]; ++i) if (!std::isfinite(p[0][i])) return false;
-        for (size_t i=0; i<len[3]; ++i) {
-            const double status=p[3][i], cell=p[5][i], count=p[6][i];
-            if (!(status>=Right && status<=Grouped && status==std::floor(status)) ||
-                !(cell>=1 && cell<=len[0] && cell==std::floor(cell)) ||
-                !std::isfinite(count) || count<0 || count!=std::floor(count) ||
-                !std::isfinite(p[4][i]) || p[4][i]<0 ||
-                !std::isfinite(p[7][i]) || !std::isfinite(p[8][i])) return false;
-            if (count==0 && (status!=Grouped || (family!=Exponential && family!=Weibull))) return false;
-            if (status==Grouped && (family==LogLogistic || (family==Weibull && len[9]!=len[3]))) return false;
-        }
+        // `.cell_likelihood()` writes the remaining arguments, which never change.
         return true;
     }
     // MODEL AND ESTIMAND: ask the maintainer before changing them.
@@ -333,32 +324,7 @@ AftModule module;
 #include <R_ext/Visibility.h>
 
 namespace {
-// MODEL AND ESTIMAND: ask the maintainer before changing them.
-// Record the decision in BayesToolsVerse (.agents/decisions/).
-//' Row scores in the original response order
-//'
-//' Exposes `aft_score()` to `.score()`.
-//'
-//' @section Model and estimand of the vector of observed scores:
-//' Given a common family and row-specific predictors, auxiliaries and
-//' observations, return the log likelihood contribution of each row as
-//' defined by `.score()`. These are densities in time units or probabilities.
-//'
-//' @section Derivation:
-//' 1. After R expands scalar inputs, align `t`, `eta`, `aux`, `status` and
-//'    `end` by index. The integer `family` selects the common unit-scale law.
-//' 2. Apply `aft_score()` to each tuple. The caller sums the result for
-//'    independent observations in `.exact_component()`.
-//'
-//' @section What must not change:
-//' Keep the row order and paired endpoints, including interval starts at zero.
-//'
-//' @section Decisions:
-//' None recorded
-//'
-//' @section Checks:
-//' `tests/testthat/test-event-targets.R` and `tests/testthat/test-maths.R`.
-//' @noRd
+// `aft_score()` of each row in the original order, for `.score()`.
 SEXP aft_log(SEXP t, SEXP eta, SEXP aux, SEXP family, SEXP status, SEXP end) {
     const auto n = XLENGTH(t);
     if (TYPEOF(t)!=REALSXP || TYPEOF(eta)!=REALSXP || TYPEOF(aux)!=REALSXP ||

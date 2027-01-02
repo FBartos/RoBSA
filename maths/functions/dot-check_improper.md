@@ -7,7 +7,7 @@ Refuses ensembles whose model odds depend on an arbitrary constant.
 | --- | --- |
 | Function | `.check_improper()` in [R/models.R](../../R/models.R) |
 | Refers to | [`.bind_ensemble()`](dot-bind_ensemble.md) |
-| Referred to by | [`.assess_sample()`](dot-assess_sample.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.plan()`](dot-plan.md), [`.term_plan()`](dot-term_plan.md) |
+| Referred to by | [`.assess_sample()`](dot-assess_sample.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.term_plan()`](dot-term_plan.md) |
 | Name also occurs in | `RoBSA()`, `update.RoBSA()` |
 
 ## Model and estimand of comparable models

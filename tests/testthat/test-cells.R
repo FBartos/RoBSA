@@ -1,10 +1,11 @@
 test_that("cell likelihoods replay each original row with changing shape and predictor", {
   # Interleaved groups include tied events, right censoring at zero, a cell
-  # without events, and interval endpoints shared by different observations.
+  # without events, interval endpoints shared by different observations, and a
+  # repeated observation of each censoring type.
   d <- data.frame(
-    lo=c(.4,.1,.4,0,NA,1,.1,.3,0,.7,1,.2,.1,.6),
-    hi=c(.4,NA,.4,.6,.3,1,.8,NA,NA,.7,1,.2,.9,NA),
-    g=factor(c(1,2,1,1,1,2,2,3,2,1,2,1,2,3)))
+    lo=c(.4,.1,.4,0,NA,1,.1,.3,0,.7,1,.2,.1,.6,NA,0,.3),
+    hi=c(.4,NA,.4,.6,.3,1,.8,NA,NA,.7,1,.2,.9,NA,.3,.6,NA),
+    g=factor(c(1,2,1,1,1,2,2,3,2,1,2,1,2,3,1,1,3)))
   plan <- RoBSA(Surv(lo,hi,type="interval2")~g, d, only_priors=TRUE)
   for (i in seq_along(plan$models)) {
     m <- plan$models[[i]]

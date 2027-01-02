@@ -7,7 +7,7 @@ Encodes the response for model construction and [`.score()`](dot-score.md).
 | --- | --- |
 | Function | `.outcomes()` in [R/core.R](../../R/core.R) |
 | Refers to | [`.score()`](dot-score.md) |
-| Referred to by | [`.plan()`](dot-plan.md), [`.score()`](dot-score.md) |
+| Referred to by | [`.score()`](dot-score.md) |
 | Name also occurs in | `.plan()` |
 
 ## Model and estimand of the observed time and event

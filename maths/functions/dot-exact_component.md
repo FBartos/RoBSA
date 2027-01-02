@@ -7,7 +7,7 @@ Evaluates the original outcomes directly.
 | --- | --- |
 | Function | `.exact_component()` in [R/fit.R](../../R/fit.R) |
 | Refers to | [`.score()`](dot-score.md) |
-| Referred to by | [`.fit_component()`](dot-fit_component.md), [`aft_log()`](aft_log.md) |
+| Referred to by | [`.fit_component()`](dot-fit_component.md) |
 | Name also occurs in | `.fit_component()` |
 
 ## Model and estimand of the point-prior integral

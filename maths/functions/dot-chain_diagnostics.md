@@ -1,13 +1,13 @@
 <!-- Generated from the code by maths-pages.R. Edit the block above the function. -->
 # Monte Carlo diagnostics within a survival component
 
-Selects the sampled coordinates for [`.check_diagnostics()`](dot-check_diagnostics.md).
+Selects the sampled coordinates for `.check_diagnostics()`.
 
 | | |
 | --- | --- |
 | Function | `.chain_diagnostics()` in [R/fit.R](../../R/fit.R) |
-| Refers to | [`.check_diagnostics()`](dot-check_diagnostics.md) |
-| Referred to by | [`.check_diagnostics()`](dot-check_diagnostics.md), [`.sample_component()`](dot-sample_component.md) |
+| Refers to | none |
+| Referred to by | none |
 | Name also occurs in | `.sample_component()` |
 
 ## Model and estimand of the monitored parameters

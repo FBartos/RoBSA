@@ -117,32 +117,8 @@
   priors
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Exact classes of equal rows
-#'
-#' Indexes shared predictors and repeated observations for `.cell_likelihood()`.
-#'
-#' @section Model and estimand of the row partition:
-#' Given the supplied `columns`, rows belong to one class exactly when
-#' their entries agree in every column.
-#'
-#' @section Derivation:
-#' 1. Match each value to its first distinct value within a column. This
-#'    replaces each finite numeric value by an integer with the same equality
-#'    relation.
-#' 2. Join the integers with separators and match the resulting `key` in
-#'    order of first appearance. Equal keys have identical integer tuples.
-#'
-#' @section What must not change:
-#' Formatting doubles directly can merge distinct predictor values or times.
-#'
-#' @section Decisions:
-#' None recorded
-#'
-#' @section Checks:
-#' `tests/testthat/test-cells.R`.
-#' @noRd
+# Equal rows of `columns` get the same id in `.cell_likelihood()`. Formatting the
+# numbers directly could merge distinct values.
 .row_ids <- function(columns) {
   key <- do.call(paste, unname(lapply(columns, function(x) match(x, unique(x)))))
   match(key, unique(key))
@@ -339,35 +315,8 @@
   x/sum(x)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Common observations and declarations for an ensemble
-#'
-#' Constructs the component space before estimation.
-#'
-#' @section Model and estimand of the ensemble specification:
-#' All components condition on the same observations and design. Given a
-#' formula, priors and possible families, each component consists of its
-#' hypotheses, conditional prior, likelihood and unnormalized model weight.
-#'
-#' @section Derivation:
-#' 1. `.outcomes()` fixes the response and `.term_plan()` resolves transformations,
-#'    contrasts and term hypotheses. `.model_grid()` enumerates their weights.
-#' 2. Resolve family laws with explicit priors taking precedence over defaults.
-#'    Retain laws declared for later additions.
-#' 3. Store `.model()` and `.priors_for()` for every row, including zero-weight
-#'    rows that a later update can activate.
-#'
-#' @section What must not change:
-#' Resolve the final design before grouping. Preserve prior provenance for
-#' `.check_improper()` and additions to an existing fit.
-#'
-#' @section Decisions:
-#' None recorded
-#'
-#' @section Checks:
-#' `tests/testthat/test-axis-ownership.R` and `tests/testthat/test-improper-priors.R`.
-#' @noRd
+# One `.model()` for every row of `.model_grid()`, including models with zero
+# weight that an update can activate, on the same observations and design.
 .plan <- function(formula, data, priors, tests, families, weights, defaults, scale, inherited=NULL) {
   families <- .check_families(families)
   outcomes <- .outcomes(formula,data)
@@ -508,36 +457,8 @@
   tab
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Common coefficient basis for nested formulas
-#'
-#' Finds a design for pooling the rows of `.append_plan()`.
-#'
-#' @section Model and estimand of the common predictor:
-#' A component on its original coordinates \eqn{J} must retain
-#' \eqn{X_J\beta_J} in a common design. Added coordinates have coefficient
-#' zero in that component.
-#'
-#' @section Derivation:
-#' 1. Check common factor contrasts and reuse either design if it contains
-#'    all `keys`.
-#' 2. Otherwise, each ordered interaction requires its first remaining
-#'    variable to precede the others. Repeatedly emit unblocked variables
-#'    into `order`. A cycle prevents a common ordering.
-#' 3. Construct the formula with that order, remove absent main effects
-#'    and rebuild on the original data and scaling with the combined contrasts.
-#'
-#' @section What must not change:
-#' Reordering an interaction can change the coordinate labels of fitted
-#' coefficients. The caller checks the resulting columns against both designs.
-#'
-#' @section Decisions:
-#' None recorded
-#'
-#' @section Checks:
-#' `tests/testthat/test-axis-ownership.R` and `tests/testthat/test-compatibility.R`.
-#' @noRd
+# A design with the columns of both plans, with interactions ordered so that the
+# coefficients keep their labels. `.append_plan()` checks the columns.
 .union_design <- function(old, extra, keys) {
   current <- old$design
   added <- extra$design
@@ -573,37 +494,8 @@
                         contrast=if (length(contrast)) contrast else "treatment")
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them.
-# Record the decision in BayesToolsVerse (.agents/decisions/).
-#' Combining previously fitted and additional models
-#'
-#' Extends the component grid without refitting earlier successful models.
-#'
-#' @section Model and estimand of the expanded model space:
-#' For identical observed outcomes, the new space is the concatenation of
-#' the original and added components. Their unnormalized weights and conditional
-#' parameters retain their original meanings on the shared predictor basis.
-#'
-#' @section Derivation:
-#' 1. Form `keys` and obtain `.union_design()`. Check each original set of
-#'    columns by ID and value before extending its inclusion matrix.
-#' 2. Assign absent terms zero effect and false inclusion. Stack the two
-#'    matrices, families and log weights. Preserve both sets of models and
-#'    component priors.
-#' 3. A term is tested when any model omits its alternative. Keep the latest
-#'    declarations for future additions, inheriting a previous null when the
-#'    added model specifies only the alternative.
-#'
-#' @section What must not change:
-#' Keep each component's own observation graph and cell partition. Normalize
-#' the combined weights together and check improper priors across the union.
-#'
-#' @section Decisions:
-#' None recorded
-#'
-#' @section Checks:
-#' `tests/testthat/test-compatibility.R` and `tests/testthat/test-improper-priors.R`.
-#' @noRd
+# Add models on a common design without refitting. Terms absent from a model have
+# a zero effect there. The weights of both sets are normalized together.
 .append_plan <- function(old, extra) {
   if (!identical(old$outcomes,extra$outcomes)) .fail("Additional models must use the same observed outcomes.")
   keys <- union(names(old$choices),names(extra$choices))

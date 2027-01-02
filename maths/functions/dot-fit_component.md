@@ -6,7 +6,7 @@ Uses the current settings when fitting, activating or retrying one model.
 | | |
 | --- | --- |
 | Function | `.fit_component()` in [R/fit.R](../../R/fit.R) |
-| Refers to | [`.assess_sample()`](dot-assess_sample.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.exact_component()`](dot-exact_component.md), [`.gamma_block()`](dot-gamma_block.md), [`.sample_component()`](dot-sample_component.md) |
+| Refers to | [`.assess_sample()`](dot-assess_sample.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.exact_component()`](dot-exact_component.md), [`.gamma_block()`](dot-gamma_block.md) |
 | Referred to by | [`.gamma_block()`](dot-gamma_block.md) |
 | Name also occurs in | `.fit_components()`, `.run_component_worker()` |
 
@@ -25,7 +25,7 @@ Every sampling route targets the same declared component posterior.
    for learning directions. Even a long adaptation from near shape one
    can give poor directions at a large, tightly concentrated shape.
 3. For an eligible block use its local model and starts. Otherwise pass
-   the original model and default starts to [`.sample_component()`](dot-sample_component.md).
+   the original model and default starts to `.sample_component()`.
    Record the failure stage or proceed to [`.assess_sample()`](dot-assess_sample.md).
 
 ## What must not change

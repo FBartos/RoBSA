@@ -8,7 +8,7 @@ enters the sampling and evidence calculations through [`.cell_likelihood()`](dot
 | --- | --- |
 | Function | `.score()` in [R/distribution.R](../../R/distribution.R) |
 | Refers to | [`.aft()`](dot-aft.md), [`.cell_likelihood()`](dot-cell_likelihood.md), [`.outcomes()`](dot-outcomes.md), [`aft_score()`](aft_score.md), [`contribution()`](contribution.md) |
-| Referred to by | [`.aft()`](dot-aft.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.cell_likelihood()`](dot-cell_likelihood.md), [`.exact_component()`](dot-exact_component.md), [`.flex_parameters()`](dot-flex_parameters.md), [`.outcomes()`](dot-outcomes.md), [`.predict_population()`](dot-predict_population.md), [`.term_plan()`](dot-term_plan.md), [`aft_log()`](aft_log.md), [`contribution()`](contribution.md) |
+| Referred to by | [`.aft()`](dot-aft.md), [`.bind_ensemble()`](dot-bind_ensemble.md), [`.cell_likelihood()`](dot-cell_likelihood.md), [`.exact_component()`](dot-exact_component.md), [`.flex_parameters()`](dot-flex_parameters.md), [`.outcomes()`](dot-outcomes.md), [`.predict_population()`](dot-predict_population.md), [`.term_plan()`](dot-term_plan.md), [`contribution()`](contribution.md) |
 | Name also occurs in | `.aft()`, `.exact_component()` |
 
 ## Model and estimand of the censored time score

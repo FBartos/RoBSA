@@ -1,13 +1,13 @@
 <!-- Generated from the code by maths-pages.R. Edit the block above the function. -->
 # Log likelihood of one observed lifetime
 
-Handles the two endpoints of an interval for [`aft_log()`](aft_log.md) and [`Cells::logDensity()`](Cells__logDensity.md).
+Handles the two endpoints of an interval for `aft_log()` and [`Cells::logDensity()`](Cells__logDensity.md).
 
 | | |
 | --- | --- |
 | Function | `aft_score()` in [src/RoBSA.cc](../../src/RoBSA.cc) |
-| Refers to | [`Cells::logDensity()`](Cells__logDensity.md), [`aft_log()`](aft_log.md), [`contribution()`](contribution.md) |
-| Referred to by | [`.score()`](dot-score.md), [`Cells::logDensity()`](Cells__logDensity.md), [`aft_log()`](aft_log.md), [`contribution()`](contribution.md) |
+| Refers to | [`Cells::logDensity()`](Cells__logDensity.md), [`contribution()`](contribution.md) |
+| Referred to by | [`.score()`](dot-score.md), [`Cells::logDensity()`](Cells__logDensity.md), [`contribution()`](contribution.md) |
 | Name also occurs in | `src/RoBSA.cc` |
 
 ## Model and estimand of the interval probability

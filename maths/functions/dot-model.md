@@ -7,7 +7,7 @@ Combines the chosen priors and observed likelihood.
 | --- | --- |
 | Function | `.model()` in [R/models.R](../../R/models.R) |
 | Refers to | [`.cell_likelihood()`](dot-cell_likelihood.md), [`.priors_for()`](dot-priors_for.md) |
-| Referred to by | [`.plan()`](dot-plan.md), [`.priors_for()`](dot-priors_for.md), [`.sample_component()`](dot-sample_component.md) |
+| Referred to by | [`.priors_for()`](dot-priors_for.md) |
 | Name also occurs in | `.plan()` |
 
 ## Model and estimand of the component posterior

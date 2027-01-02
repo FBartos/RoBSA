@@ -7,7 +7,7 @@ Selects the specification for [`.model()`](dot-model.md).
 | --- | --- |
 | Function | `.priors_for()` in [R/models.R](../../R/models.R) |
 | Refers to | [`.model()`](dot-model.md), [`.model_grid()`](dot-model_grid.md) |
-| Referred to by | [`.model()`](dot-model.md), [`.plan()`](dot-plan.md) |
+| Referred to by | [`.model()`](dot-model.md) |
 | Name also occurs in | `.model()`, `.plan()` |
 
 ## Model and estimand of the conditional prior
