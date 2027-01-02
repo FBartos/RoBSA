@@ -205,7 +205,16 @@ public:
         if (!std::isfinite(*p[1]) || *p[1]<=0. || !(family>=Exponential && family<=Gamma &&
             family==std::floor(family))) return false;
         for (size_t i=0; i<len[0]; ++i) if (!std::isfinite(p[0][i])) return false;
-        // `.cell_likelihood()` writes the remaining arguments, which never change.
+        for (size_t i=0; i<len[3]; ++i) {
+            const double status=p[3][i], cell=p[5][i], count=p[6][i];
+            if (!(status>=Right && status<=Grouped && status==std::floor(status)) ||
+                !(cell>=1 && cell<=len[0] && cell==std::floor(cell)) ||
+                !std::isfinite(count) || count<0 || count!=std::floor(count) ||
+                !std::isfinite(p[4][i]) || p[4][i]<0 ||
+                !std::isfinite(p[7][i]) || !std::isfinite(p[8][i])) return false;
+            if (count==0 && (status!=Grouped || (family!=Exponential && family!=Weibull))) return false;
+            if (status==Grouped && (family==LogLogistic || (family==Weibull && len[9]!=len[3]))) return false;
+        }
         return true;
     }
     // MODEL AND ESTIMAND: ask the maintainer before changing them.
